@@ -39,6 +39,12 @@ Pré-requisitos: Node.js 22 ou mais novo, npm e Docker com Docker Compose.
 
    A conexão usa os valores padrão do `docker-compose.yml`. Para mudar, copie `backend/.env.example` para `backend/.env` e ajuste.
 
+   Com o banco no ar, carregue os dados de exemplo (fictícios) em `backend/`. O comando limpa as tabelas e insere sempre o mesmo conjunto, então pode rodar de novo quando quiser:
+
+   ```bash
+   npm run seed
+   ```
+
 3. Em outro terminal, suba o front, na porta 4200:
 
    ```bash
