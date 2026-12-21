@@ -7,8 +7,8 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
 | Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | A decidir | | |
-| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | A decidir | | |
-| Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | A decidir | | |
+| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Entra simplificado | 2 | Por enquanto os cadastros existem só pelos dados de exemplo; as telas vêm depois da OS (abordagem C) |
+| Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. API e telas prontas na branch `feature/ordem-de-servico` |
 | Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | A decidir | | |
 | Aprovação | Valida ou recusa o que foi apontado | A decidir | | |
 | Períodos e fechamento | Fecha o período e consolida o que foi aprovado | A decidir | | |
@@ -24,6 +24,12 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 21/12/2026 | Visual próprio e sóbrio, com o saldo de horas e a situação da OS em destaque | Escolha do Fabio. As telas são da reconstrução, não cópia das do Riple |
+| 21/12/2026 | Perfis do contrato sem grupos (DN-08) | Simplificação para caber na semana; todo perfil pode receber alocação |
+| 21/12/2026 | Sem login até o módulo "Acesso e perfis": a API não exige login e a tela age como administrador | A OS vem antes; login e permissões são um módulo próprio |
+| 21/12/2026 | Fora da OS nesta semana: PDF da OS, alertas de consumo (80%, 90%, 100%), renovação de ESP e termo do contrato | Não são necessários para o fluxo de ponta a ponta |
+| 21/12/2026 | OS só do tipo horas. Por pontos de função, mista e provisória ficam de fora | O tipo horas basta para o fluxo de ponta a ponta |
+| 21/12/2026 | Abordagem C: banco da cadeia inteira com dados de exemplo, OS completa primeiro, telas de cadastro depois | O fluxo de ponta a ponta e as regras aplicadas pesam mais; as telas de cadastro são parecidas entre si |
 | 21/12/2026 | Banco de dados: PostgreSQL | Decimais exatos para horas e saldos, transações e dado relacional (detalhe no README) |
 
 ## Simplificações
@@ -32,4 +38,4 @@ O que no Riple depende de sistema externo e aqui foi simulado.
 
 | Item | Como é no Riple | Como ficou aqui |
 | --- | --- | --- |
-| | | |
+| Processo SEI da OS | Integração com o SEI, o sistema de processos do governo | O número do processo é só um texto com o formato conferido. Não há consulta ao SEI |

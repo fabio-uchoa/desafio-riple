@@ -1,6 +1,6 @@
 # Módulo de Ordem de Serviço: design
 
-Data: 21/12/2026. Situação: aguardando aprovação.
+Data: 21/12/2026. Situação: aprovado por Fabio em 21/12/2026, com as decisões provisórias registradas em `docs/REGRAS_DE_NEGOCIO.md`.
 
 ## Intenção
 

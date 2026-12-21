@@ -8,7 +8,7 @@ Mudanças nas instruções, skills ou artefatos do agente.
 
 | Data | Ajuste | Motivo |
 | --- | --- | --- |
-| | | |
+| 21/12/2026 | Instaladas as skills selecionadas do Superpowers (brainstorming, plano, execução com subagentes, TDD, depuração, verificação e revisão), o Impeccable e as skills do NestJS | Trabalhar com o agente como uma equipe: design, plano, implementação por subagentes e revisão a cada tarefa |
 
 ## Diário de uso
 
@@ -16,6 +16,9 @@ Mais recente primeiro.
 
 | Data | O que pedi | O que o agente fez | Funcionou? | Observação |
 | --- | --- | --- | --- | --- |
+| 21/12/2026 | Telas Angular da OS (lista, formulário e detalhe), com subagentes, uma tarefa por vez com revisão e o Impeccable; depois, rever o fluxo e comparar com as regras | Fez as três telas e o contexto de design. Cada tarefa passou por revisão de código, e no fim houve revisão de código e revisão visual da branch, seguidas de ondas de correção. Conferiu o fluxo no navegador com a API real e comparou cada regra com a fonte | Sim, com ajustes | A revisão achou problemas que os testes não pegavam (resposta antiga sobrescrevendo outra OS, foco perdido, rolagem horizontal no celular). O agente também achou regras do Riple que divergem das nossas decisões, registradas como DN-06 a DN-08 |
+| 21/12/2026 | Executar o plano da OS no backend com subagentes, uma tarefa por vez com revisão | Fez a cadeia no banco, os dados de exemplo, as consultas, a criação com trava de saldo, a edição, a situação e a alocação, com testes de ponta a ponta | Sim | |
+| 21/12/2026 | Brainstorming do módulo de OS, design curto e plano | Propôs três abordagens. Com a C escolhida, escreveu o design, o plano e as regras em `REGRAS_DE_NEGOCIO.md` | Sim | |
 | 21/12/2026 | Montar o esqueleto: Angular, NestJS e PostgreSQL via Docker Compose, com README de como subir | Gerou os dois projetos com os CLIs oficiais, ligou API e banco com uma rota de saúde e a tela inicial a ela, escreveu testes e subiu tudo junto para conferir | Sim | Precisou contornar um erro do npm no NestJS 12 e removeu a telemetria externa que o gerador do NestJS inclui |
 | 21/12/2026 | Criar o commit inicial com README, .gitignore e estes arquivos de docs | Criou a estrutura inicial e enviou para a `main` | Sim | |
 | 21/12/2026 | Primeiros passos do desafio e conferir o repositório | Leu a página do desafio, viu que o repositório estava vazio e propôs os primeiros passos | Sim | O agente só consegue trabalhar no repositório depois do primeiro commit na `main` |
