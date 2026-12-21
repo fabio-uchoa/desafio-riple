@@ -1,9 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { migrations } from './database/migrations/index.js';
 import { HealthModule } from './health/health.module.js';
 import { ConsultasModule } from './consultas/consultas.module.js';
+import { OrdensServicoModule } from './ordens-servico/ordens-servico.module.js';
 
 @Module({
   imports: [
@@ -26,6 +28,9 @@ import { ConsultasModule } from './consultas/consultas.module.js';
     }),
     HealthModule,
     ConsultasModule,
+    OrdensServicoModule,
   ],
+  // Valida só parâmetros que declaram `schema` (400 para entrada malformada).
+  providers: [{ provide: APP_PIPE, useClass: StandardSchemaValidationPipe }],
 })
 export class AppModule {}
