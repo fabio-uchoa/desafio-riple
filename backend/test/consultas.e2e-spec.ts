@@ -23,12 +23,14 @@ describe('Consultas de apoio (e2e)', () => {
     await app.close();
   });
 
-  it('GET /api/contratos traz 2 contratos com horas disponíveis', async () => {
+  it('GET /api/contratos traz 3 contratos com horas disponíveis', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/contratos')
       .expect(200);
-    expect(res.body).toHaveLength(2);
-    const itens = res.body.flatMap((c: { itens: unknown[] }) => c.itens);
+    expect(res.body).toHaveLength(3);
+    const itens = res.body
+      .filter((c: { numero: string }) => c.numero === '0001')
+      .flatMap((c: { itens: unknown[] }) => c.itens);
     const dev = itens.find(
       (i: { perfil: string }) => i.perfil === 'Desenvolvedor',
     );
@@ -43,7 +45,7 @@ describe('Consultas de apoio (e2e)', () => {
   it('horas de OS canceladas voltam a ficar disponíveis', async () => {
     const [item] = await ds.query(
       `SELECT i.id, c.id AS contrato_id FROM itens_contrato i
-         JOIN contratos c ON c.id = i.contrato_id WHERE i.perfil = 'Desenvolvedor'`,
+         JOIN contratos c ON c.id = i.contrato_id WHERE i.perfil = 'Desenvolvedor' AND c.numero = '0001'`,
     );
     const [{ projeto_id, esp_id, unidade_id }] = await ds.query(
       `SELECT p.id AS projeto_id, pe.esp_id, (SELECT id FROM unidades LIMIT 1) AS unidade_id

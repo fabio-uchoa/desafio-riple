@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
 import { migrations } from './migrations/index.js';
-import { semear } from './seed.js';
+import { semearComOrdens } from './seed.js';
 
 // O ConfigModule da API lê o .env; aqui fazemos o mesmo, sem sobrescrever o ambiente.
 try {
@@ -24,7 +24,7 @@ const ds = new DataSource({
 try {
   await ds.initialize();
   await ds.runMigrations();
-  await semear(ds);
+  await semearComOrdens(ds);
   console.log('Dados de exemplo carregados.');
 } finally {
   if (ds.isInitialized) await ds.destroy();
