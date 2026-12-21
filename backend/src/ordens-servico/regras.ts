@@ -1,5 +1,13 @@
 export type SituacaoOs = 'ativa' | 'suspensa' | 'concluida' | 'cancelada';
 
+/** Rótulo em português de cada situação, para mensagens. */
+export const ROTULO_SITUACAO: Readonly<Record<SituacaoOs, string>> = {
+  ativa: 'Ativa',
+  suspensa: 'Suspensa',
+  concluida: 'Concluída',
+  cancelada: 'Cancelada',
+};
+
 const NUMERO_OS = /^(0|[1-9][0-9]*)\/[0-9]{4}$/;
 const PROCESSO_SEI = /^359\.\d{8}\/\d{4}-\d{2}$/;
 

@@ -308,7 +308,7 @@ describe('Editar OS e mudar situação (e2e)', () => {
     const res = await patch(osId, { situacao: 'cancelada' }).expect(422);
     expect(res.body).toEqual({
       codigo: 'OS_TRANSICAO_INVALIDA',
-      mensagem: expect.any(String),
+      mensagem: 'Não é possível mudar a OS de Cancelada para Cancelada.',
     });
     expect(await esp(ids.esp1)).toBe('0.00');
     expect(await movs(ids.esp1, 'cancelamento_os')).toHaveLength(1);
@@ -334,7 +334,10 @@ describe('Editar OS e mudar situação (e2e)', () => {
     expect(volta.body).toEqual({ id: osId, situacao: 'ativa' });
     await patch(osId, { situacao: 'concluida' }).expect(200);
     const res = await patch(osId, { situacao: 'ativa' }).expect(422);
-    expect(res.body.codigo).toBe('OS_TRANSICAO_INVALIDA');
+    expect(res.body).toEqual({
+      codigo: 'OS_TRANSICAO_INVALIDA',
+      mensagem: 'Não é possível mudar a OS de Concluída para Ativa.',
+    });
     expect(await esp(ids.esp1)).toBe('14000.00');
   });
 

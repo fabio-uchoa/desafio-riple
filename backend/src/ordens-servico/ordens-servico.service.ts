@@ -7,6 +7,7 @@ import {
   numeroOsValido,
   osEditavel,
   processoSeiValido,
+  ROTULO_SITUACAO,
   transicaoPermitida,
   vigenciaDentroDoContrato,
   type SituacaoOs,
@@ -154,7 +155,7 @@ export class OrdensServicoService {
       if (!transicaoPermitida(os.situacao, para)) {
         throw new ErroRegra(
           'OS_TRANSICAO_INVALIDA',
-          `Não é possível mudar a OS de ${os.situacao} para ${para}.`,
+          `Não é possível mudar a OS de ${ROTULO_SITUACAO[os.situacao]} para ${ROTULO_SITUACAO[para]}.`,
         );
       }
       if (para === 'cancelada') {
@@ -178,7 +179,6 @@ export class OrdensServicoService {
     });
   }
 
-  /** RN-19: pessoas lotadas na unidade da OS ou em qualquer unidade abaixo dela. */
   // Totais por OS em SQL. Não há tabela de apontamentos ainda: horasConsumidas é 0 (RN-20).
   listar(): Promise<unknown[]> {
     return this.ds.query(`
@@ -271,6 +271,7 @@ export class OrdensServicoService {
     return rows[0];
   }
 
+  /** RN-19: pessoas lotadas na unidade da OS ou em qualquer unidade abaixo dela. */
   async pessoasElegiveis(
     id: string,
   ): Promise<{ id: string; nome: string; unidadeId: string }[]> {
@@ -517,6 +518,8 @@ async function validarNaTransacao(
     const novas = new Map(
       e.itens.map((i) => [i.itemContratoId, i.horas] as const),
     );
+    // Hoje o consumo é da OS inteira e vale sempre 0, porque ainda não há apontamentos. Quando o
+    // módulo de apontamento chegar, o consumo tem de ser calculado por item (por item_contrato_id).
     const consumido = horasConsumidas([]);
     const abaixo = atuais.find(
       (a) => (novas.get(a.item_contrato_id) ?? 0) < consumido,

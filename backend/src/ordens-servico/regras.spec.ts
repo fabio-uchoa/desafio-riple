@@ -4,6 +4,7 @@ import {
   numeroOsValido,
   osEditavel,
   processoSeiValido,
+  ROTULO_SITUACAO,
   transicaoPermitida,
   vigenciaDentroDoContrato,
   type SituacaoOs,
@@ -95,5 +96,16 @@ describe('horasConsumidas', () => {
   });
   it('três terços dão 1', () => {
     expect(horasConsumidas([1 / 3, 1 / 3, 1 / 3])).toBe(1);
+  });
+});
+
+describe('ROTULO_SITUACAO', () => {
+  it('rótulo em português de cada situação', () => {
+    expect(ROTULO_SITUACAO).toEqual({
+      ativa: 'Ativa',
+      suspensa: 'Suspensa',
+      concluida: 'Concluída',
+      cancelada: 'Cancelada',
+    });
   });
 });
