@@ -33,7 +33,8 @@ export interface ItemOsDetalhe {
   alocados: PessoaAlocada[];
 }
 
-export interface DetalheOs extends ResumoOs {
+export interface DetalheOs extends Omit<ResumoOs, 'projeto'> {
+  projeto: { id: string; codigo: string; nome: string };
   contrato: { id: string; numero: string; vigenciaInicio: string; vigenciaFim: string };
   esp: { id: string; numero: string; saldoDisponivel: string };
   unidade: { id: string; nome: string };

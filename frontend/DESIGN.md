@@ -72,8 +72,8 @@ Um vocabulário só em todas as telas. Se um botão "Salvar" parece diferente em
 | `.alerta`, `.alerta--erro` | Caixa com borda e fundo de erro, texto `--cor-erro`, `role="alert"`. Erro de carregamento traz o botão "Tentar de novo". Erro do servidor no formulário fica logo acima do botão de salvar. |
 | `.vazio` | Estado vazio que ensina: a frase do estado, uma linha do que fazer e a ação principal. |
 | `.esqueleto` | Linhas cinzas no lugar da tabela enquanto carrega, com `aria-busy="true"` no contêiner e texto oculto "Carregando...". Nada de spinner no meio do conteúdo. |
-| `.campo`, `.campo__rotulo`, `.campo__ajuda`, `.campo__erro` | Rótulo visível acima do campo (`--fonte-sm`, 600), campo de 2.5rem com borda forte; obrigatório com `*` visível e `required`; erro abaixo do campo ligado por `aria-describedby`, com `aria-invalid="true"`. |
-| `.grupo` | `<fieldset>` com `<legend>` para agrupar campos ("Identificação", "Vínculos", "Vigência", "Itens"). |
+| `.campo`, `.campo__rotulo`, `.campo__controle`, `.campo__ajuda`, `.campo__erro` | Rótulo visível acima do campo (`--fonte-sm`, 600), campo de 2.5rem com borda forte; obrigatório com `*` visível e `required`; erro abaixo do campo ligado por `aria-describedby`, com `aria-invalid="true"`. |
+| `.grupo`, `.grupo__campos` | `<fieldset>` com `<legend>` para agrupar campos ("Identificação", "Vínculos", "Vigência", "Itens"). `.grupo__campos` dispõe os campos em duas colunas, uma coluna abaixo de 48rem. |
 | `.confirmacao` | Confirmação em linha, nunca `confirm()` nem modal: o texto da pergunta e dois botões ("Sim, cancelar a OS" em perigo cheio, "Voltar" secundário). O foco vai para a confirmação quando ela abre e volta ao botão de origem quando fecha. |
 | `.visualmente-oculto` | Texto só para leitor de tela. |
 

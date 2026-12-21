@@ -1,0 +1,78 @@
+.voltar {
+  display: inline-block;
+  font-size: var(--fonte-sm);
+}
+
+.itens__aviso {
+  margin: var(--esp-2) 0 var(--esp-3);
+  color: var(--cor-texto-2);
+  font-size: var(--fonte-sm);
+}
+
+.itens__acoes {
+  margin-top: var(--esp-4);
+}
+
+.coluna-item {
+  min-width: 14rem;
+}
+
+.coluna-horas {
+  width: 9rem;
+}
+
+.coluna-acao {
+  text-align: right;
+  white-space: nowrap;
+}
+
+// Linhas com campo: a altura mínima de 2.75rem da tabela cresce se houver erro.
+.tabela td {
+  padding-block: var(--esp-2);
+  vertical-align: top;
+}
+
+.tabela td:not(.coluna-item):not(.coluna-horas):not(.coluna-acao) {
+  padding-top: var(--esp-3);
+}
+
+.rodape {
+  display: grid;
+  gap: var(--esp-4);
+  padding: var(--esp-4) var(--esp-6);
+  background: var(--cor-superficie-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-painel);
+}
+
+.rodape__totais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-4) var(--esp-12);
+  margin: 0;
+
+  dt {
+    font-size: var(--fonte-sm);
+    color: var(--cor-texto-2);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--fonte-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rodape__ajuda {
+    max-width: 28rem;
+    font-size: var(--fonte-sm);
+    font-weight: 400;
+    color: var(--cor-texto-2);
+  }
+}
+
+.rodape__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
