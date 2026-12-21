@@ -157,12 +157,18 @@ describe('Alocação de pessoas na OS (e2e)', () => {
       .send({ situacao: 'suspensa' })
       .expect(200);
     await alocar(itemA, ids['Bruno Lima']).expect(201);
-    await ds.query(`UPDATE ordens_servico SET situacao = 'concluida'`);
+    await ds.query(
+      `UPDATE ordens_servico SET situacao = 'concluida' WHERE id = $1`,
+      [osId],
+    );
     const res = await alocar(itemA, ids['Carla Dias']).expect(422);
     expect(res.body.codigo).toBe('OS_NAO_EDITAVEL');
     expect(await total()).toBe(1);
 
-    await ds.query(`UPDATE ordens_servico SET situacao = 'cancelada'`);
+    await ds.query(
+      `UPDATE ordens_servico SET situacao = 'cancelada' WHERE id = $1`,
+      [osId],
+    );
     const res2 = await alocar(itemD, ids['Carla Dias']).expect(422);
     expect(res2.body.codigo).toBe('OS_NAO_EDITAVEL');
     expect(await total()).toBe(1);

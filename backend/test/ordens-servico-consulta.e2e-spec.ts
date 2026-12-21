@@ -42,7 +42,11 @@ describe('Lista e detalhe de OS (e2e)', () => {
   async function carregarIds(): Promise<Ids> {
     const r: Ids = {};
     r.c1 = await um(`SELECT id FROM contratos WHERE numero = '0001'`);
-    for (const perfil of ['Analista de Sistemas', 'Desenvolvedor']) {
+    for (const perfil of [
+      'Analista de Sistemas',
+      'Desenvolvedor',
+      'Gerente de Projetos',
+    ]) {
       r[perfil] = await um(`SELECT id FROM itens_contrato WHERE perfil = $1`, [
         perfil,
       ]);
@@ -54,6 +58,7 @@ describe('Lista e detalhe de OS (e2e)', () => {
     );
     r.bruno = await um(`SELECT id FROM pessoas WHERE nome = 'Bruno Lima'`);
     r.ana = await um(`SELECT id FROM pessoas WHERE nome = 'Ana Souza'`);
+    r.carla = await um(`SELECT id FROM pessoas WHERE nome = 'Carla Dias'`);
     return r;
   }
 
@@ -156,6 +161,89 @@ describe('Lista e detalhe de OS (e2e)', () => {
       alocados: [{ pessoaId: ids.bruno, nome: 'Bruno Lima' }],
     });
     expect(d).toMatchObject({ valorTotal: '4000.00', alocados: [] });
+  });
+
+  async function criarOs(
+    numero: string,
+    itens: { itemContratoId: string; horas: number }[],
+  ): Promise<string> {
+    const res = await http()
+      .post('/api/ordens-servico')
+      .send({ ...base(numero), itens })
+      .expect(201);
+    return res.body.id;
+  }
+
+  it('horas 0,5 e 7,25 somam 7,75 h e R$ 630,00', async () => {
+    // 0,5 h x R$ 100,00 = R$ 50,00; 7,25 h x R$ 80,00 = R$ 580,00.
+    const id = await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 0.5 },
+      { itemContratoId: ids['Desenvolvedor'], horas: 7.25 },
+    ]);
+    const res = await http().get(`/api/ordens-servico/${id}`).expect(200);
+    expect(res.body).toMatchObject({
+      horasTotais: '7.750000',
+      saldoHoras: '7.750000',
+      valorTotal: '630.00',
+    });
+    const valores = res.body.itens
+      .map((i: { horas: string; valorTotal: string }) => [
+        i.horas,
+        i.valorTotal,
+      ])
+      .sort();
+    expect(valores).toEqual([
+      ['0.500000', '50.00'],
+      ['7.250000', '580.00'],
+    ]);
+    const lista = await http().get('/api/ordens-servico').expect(200);
+    expect(lista.body.find((o: { id: string }) => o.id === id)).toMatchObject({
+      horasTotais: '7.750000',
+      valorTotal: '630.00',
+    });
+  });
+
+  it('0,333333 h a R$ 150,00 arredonda o valor ao centavo', async () => {
+    // 0,333333 x 150 = 49,99995 exatos, que arredondam para 50,00 (round(h*v, 2)).
+    const id = await criarOs('2/2026', [
+      { itemContratoId: ids['Gerente de Projetos'], horas: 0.333333 },
+    ]);
+    const res = await http().get(`/api/ordens-servico/${id}`).expect(200);
+    expect(res.body).toMatchObject({
+      horasTotais: '0.333333',
+      valorTotal: '50.00',
+    });
+    expect(res.body.itens).toEqual([
+      expect.objectContaining({
+        horas: '0.333333',
+        valorUnitario: '150.00',
+        valorTotal: '50.00',
+      }),
+    ]);
+    const [mov] = await ds.query(
+      'SELECT valor FROM esp_movimentacoes WHERE os_id = $1',
+      [id],
+    );
+    expect(mov.valor).toBe('50.00');
+  });
+
+  it('duas pessoas no mesmo item aparecem no detalhe', async () => {
+    const itemA: string = await um(
+      'SELECT id FROM itens_os WHERE os_id = $1 AND item_contrato_id = $2',
+      [osId, ids['Analista de Sistemas']],
+    );
+    for (const pessoaId of [ids.carla, ids.bruno]) {
+      await http()
+        .post(`/api/ordens-servico/${osId}/itens/${itemA}/alocacoes`)
+        .send({ pessoaId })
+        .expect(201);
+    }
+    const res = await http().get(`/api/ordens-servico/${osId}`).expect(200);
+    const a = res.body.itens.find((i: { id: string }) => i.id === itemA);
+    expect(a.alocados).toEqual([
+      { pessoaId: ids.bruno, nome: 'Bruno Lima' },
+      { pessoaId: ids.carla, nome: 'Carla Dias' },
+    ]);
   });
 
   it('uuid inexistente é 404 e malformado é 400', async () => {
