@@ -27,3 +27,9 @@ export const entradaOsSchema = z.object({
 });
 
 export type EntradaOs = z.infer<typeof entradaOsSchema>;
+
+export const mudarSituacaoSchema = z.object({
+  situacao: z.enum(['ativa', 'suspensa', 'concluida', 'cancelada']),
+});
+
+export type MudarSituacao = z.infer<typeof mudarSituacaoSchema>;

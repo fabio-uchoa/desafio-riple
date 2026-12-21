@@ -3,12 +3,24 @@ import { DataSource, EntityManager } from 'typeorm';
 import type { EntradaOs } from './dto.js';
 import { ErroRegra } from './erro-regra.js';
 import {
+  horasConsumidas,
   numeroOsValido,
+  osEditavel,
   processoSeiValido,
+  transicaoPermitida,
   vigenciaDentroDoContrato,
+  type SituacaoOs,
 } from './regras.js';
 
 const UNIQUE_VIOLATION = '23505';
+
+type Consulta = Pick<EntityManager, 'query'>;
+
+/** OS que está sendo editada: o saldo do item e o da ESP não contam o que ela mesma já ocupa. */
+interface OsAtual {
+  id: string;
+  espId: string;
+}
 
 function violouUnicidade(erro: unknown): boolean {
   const e = erro as { code?: string; driverError?: { code?: string } };
@@ -22,195 +34,436 @@ export class OrdensServicoService {
   constructor(private readonly ds: DataSource) {}
 
   async criar(entrada: EntradaOs): Promise<{ id: string }> {
-    if (!numeroOsValido(entrada.numero)) {
-      throw new ErroRegra(
-        'OS_NUMERO_INVALIDO',
-        'O número da OS deve ter o formato N/AAAA, por exemplo 1/2026.',
-      );
-    }
-    if (!processoSeiValido(entrada.processoSei)) {
-      throw new ErroRegra(
-        'OS_SEI_INVALIDO',
-        'O processo SEI deve ter o formato 359.00000000/AAAA-00.',
-      );
-    }
-    // Pré-checagem na ordem do brief; a violação 23505 no insert segue como guarda contra corrida.
-    const duplicada: unknown[] = await this.ds.query(
-      'SELECT 1 FROM ordens_servico WHERE numero = $1',
-      [entrada.numero],
-    );
-    if (duplicada.length > 0) throw numeroDuplicado();
-    if (entrada.itens.length === 0) {
-      throw new ErroRegra('OS_SEM_ITENS', 'Informe ao menos um item na OS.');
-    }
-    if (
-      new Set(entrada.itens.map((i) => i.itemContratoId)).size !==
-      entrada.itens.length
-    ) {
-      throw new ErroRegra(
-        'OS_ITEM_REPETIDO',
-        'O mesmo item do contrato não pode aparecer duas vezes na OS.',
-      );
-    }
-    return this.ds.transaction((m) => this.gravar(m, entrada));
+    await preValidar(this.ds, entrada, null);
+    return this.ds.transaction(async (m) => {
+      await travarEspsDoProjeto(m, entrada, [entrada.espId]);
+      const { total } = await validarNaTransacao(m, entrada, null);
+      let osId: string;
+      try {
+        const rows: { id: string }[] = await m.query(
+          `INSERT INTO ordens_servico
+             (numero, processo_sei, contrato_id, projeto_id, esp_id, unidade_id, vigencia_inicio, vigencia_fim, situacao)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ativa') RETURNING id`,
+          [
+            entrada.numero,
+            entrada.processoSei,
+            entrada.contratoId,
+            entrada.projetoId,
+            entrada.espId,
+            entrada.unidadeId,
+            entrada.vigenciaInicio,
+            entrada.vigenciaFim,
+          ],
+        );
+        osId = rows[0].id;
+      } catch (erro) {
+        if (violouUnicidade(erro)) throw numeroDuplicado();
+        throw erro;
+      }
+      await gravarItens(m, osId, entrada);
+      await movimentarEsp(m, entrada.espId, osId, 'criacao_os', total);
+      return { id: osId };
+    });
   }
 
-  private async gravar(
-    m: EntityManager,
-    e: EntradaOs,
-  ): Promise<{ id: string }> {
-    // ESP: precisa estar no projeto; a linha fica travada até o fim da transação.
-    const esps: unknown[] = await m.query(
-      `SELECT e.id FROM esps e
-         JOIN projetos_esps pe ON pe.esp_id = e.id AND pe.projeto_id = $1
-        WHERE e.id = $2
-        FOR UPDATE OF e`,
-      [e.projetoId, e.espId],
-    );
-    if (esps.length === 0) {
-      throw new ErroRegra(
-        'OS_ESP_FORA_DO_PROJETO',
-        'A ESP informada não pertence ao projeto.',
+  async editar(id: string, entrada: EntradaOs): Promise<{ id: string }> {
+    return this.ds.transaction(async (m) => {
+      // Ordem de travas: OS, ESPs (por id), itens de contrato (por id).
+      const os = await travarOs(m, id);
+      if (!osEditavel(os.situacao)) throw naoEditavel();
+      const [{ tem }]: { tem: boolean }[] = await m.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM alocacoes a JOIN itens_os io ON io.id = a.item_os_id
+            WHERE io.os_id = $1) AS tem`,
+        [id],
       );
-    }
+      if (
+        tem &&
+        (os.contrato_id !== entrada.contratoId ||
+          os.projeto_id !== entrada.projetoId ||
+          os.esp_id !== entrada.espId)
+      ) {
+        throw new ErroRegra(
+          'OS_NAO_EDITAVEL',
+          'Contrato, projeto e ESP não podem mudar em OS que já tem pessoas alocadas.',
+        );
+      }
+      await preValidar(m, entrada, id);
+      await travarEspsDoProjeto(m, entrada, [os.esp_id, entrada.espId]);
+      const atual: OsAtual = { id, espId: os.esp_id };
+      const { total, anterior } = await validarNaTransacao(m, entrada, atual);
 
-    const contratos: { inicio: string; fim: string; ativo: boolean }[] =
+      try {
+        await m.query(
+          `UPDATE ordens_servico
+              SET numero = $2, processo_sei = $3, contrato_id = $4, projeto_id = $5,
+                  esp_id = $6, unidade_id = $7, vigencia_inicio = $8, vigencia_fim = $9
+            WHERE id = $1`,
+          [
+            id,
+            entrada.numero,
+            entrada.processoSei,
+            entrada.contratoId,
+            entrada.projetoId,
+            entrada.espId,
+            entrada.unidadeId,
+            entrada.vigenciaInicio,
+            entrada.vigenciaFim,
+          ],
+        );
+      } catch (erro) {
+        if (violouUnicidade(erro)) throw numeroDuplicado();
+        throw erro;
+      }
+
+      // Itens que saíram levam as alocações junto (ON DELETE CASCADE); os que ficam mantêm o id.
       await m.query(
-        `SELECT to_char(c.vigencia_inicio, 'YYYY-MM-DD') AS inicio,
+        'DELETE FROM itens_os WHERE os_id = $1 AND item_contrato_id <> ALL($2::uuid[])',
+        [id, entrada.itens.map((i) => i.itemContratoId)],
+      );
+      await gravarItens(m, id, entrada);
+
+      if (os.esp_id === entrada.espId) {
+        const diferenca = await subtrair(m, total, anterior);
+        await movimentarEsp(m, entrada.espId, id, 'edicao_os', diferenca);
+      } else {
+        await movimentarEsp(
+          m,
+          os.esp_id,
+          id,
+          'edicao_os',
+          await subtrair(m, '0', anterior),
+        );
+        await movimentarEsp(m, entrada.espId, id, 'edicao_os', total);
+      }
+      return { id };
+    });
+  }
+
+  async mudarSituacao(
+    id: string,
+    para: SituacaoOs,
+  ): Promise<{ id: string; situacao: SituacaoOs }> {
+    return this.ds.transaction(async (m) => {
+      const os = await travarOs(m, id);
+      if (!transicaoPermitida(os.situacao, para)) {
+        throw new ErroRegra(
+          'OS_TRANSICAO_INVALIDA',
+          `Não é possível mudar a OS de ${os.situacao} para ${para}.`,
+        );
+      }
+      if (para === 'cancelada') {
+        await m.query('SELECT 1 FROM esps WHERE id = $1 FOR UPDATE', [
+          os.esp_id,
+        ]);
+        const { anterior } = await valorComprometidoDaOs(m, id);
+        await movimentarEsp(
+          m,
+          os.esp_id,
+          id,
+          'cancelamento_os',
+          await subtrair(m, '0', anterior),
+        );
+      }
+      await m.query('UPDATE ordens_servico SET situacao = $2 WHERE id = $1', [
+        id,
+        para,
+      ]);
+      return { id, situacao: para };
+    });
+  }
+}
+
+/** Checagens de forma que não dependem de travas. Na edição, o número só conflita com outra OS. */
+async function preValidar(
+  q: Consulta,
+  e: EntradaOs,
+  excluirOsId: string | null,
+): Promise<void> {
+  if (!numeroOsValido(e.numero)) {
+    throw new ErroRegra(
+      'OS_NUMERO_INVALIDO',
+      'O número da OS deve ter o formato N/AAAA, por exemplo 1/2026.',
+    );
+  }
+  if (!processoSeiValido(e.processoSei)) {
+    throw new ErroRegra(
+      'OS_SEI_INVALIDO',
+      'O processo SEI deve ter o formato 359.00000000/AAAA-00.',
+    );
+  }
+  // Pré-checagem na ordem do brief; a violação 23505 na gravação segue como guarda contra corrida.
+  const duplicada: unknown[] = await q.query(
+    'SELECT 1 FROM ordens_servico WHERE numero = $1 AND id IS DISTINCT FROM $2::uuid',
+    [e.numero, excluirOsId],
+  );
+  if (duplicada.length > 0) throw numeroDuplicado();
+  if (e.itens.length === 0) {
+    throw new ErroRegra('OS_SEM_ITENS', 'Informe ao menos um item na OS.');
+  }
+  if (
+    new Set(e.itens.map((i) => i.itemContratoId)).size !== e.itens.length
+  ) {
+    throw new ErroRegra(
+      'OS_ITEM_REPETIDO',
+      'O mesmo item do contrato não pode aparecer duas vezes na OS.',
+    );
+  }
+}
+
+/** Trava as ESPs em ordem de id (sem deadlock) e confere que a nova está no projeto. */
+async function travarEspsDoProjeto(
+  m: Consulta,
+  e: EntradaOs,
+  espIds: string[],
+): Promise<void> {
+  const ids = [...new Set(espIds)];
+  await m.query(
+    'SELECT id FROM esps WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+    [ids],
+  );
+  const noProjeto: unknown[] = await m.query(
+    'SELECT 1 FROM projetos_esps WHERE projeto_id = $1 AND esp_id = $2',
+    [e.projetoId, e.espId],
+  );
+  if (noProjeto.length === 0) {
+    throw new ErroRegra(
+      'OS_ESP_FORA_DO_PROJETO',
+      'A ESP informada não pertence ao projeto.',
+    );
+  }
+}
+
+/**
+ * Validações da criação e da edição, com as travas já tomadas. `os` é a OS sendo editada
+ * (null na criação). Devolve o valor novo e o valor que a OS já tinha comprometido.
+ */
+async function validarNaTransacao(
+  m: Consulta,
+  e: EntradaOs,
+  os: OsAtual | null,
+): Promise<{ total: string; anterior: string }> {
+  const contratos: { inicio: string; fim: string; ativo: boolean }[] =
+    await m.query(
+      `SELECT to_char(c.vigencia_inicio, 'YYYY-MM-DD') AS inicio,
               to_char(c.vigencia_fim, 'YYYY-MM-DD') AS fim,
               f.ativo
          FROM contratos c JOIN fornecedores f ON f.id = c.fornecedor_id
         WHERE c.id = $1`,
-        [e.contratoId],
-      );
-    // Contrato e unidade inexistentes: 404 (id inválido na rota). Projeto/ESP inexistentes caem em
-    // OS_ESP_FORA_DO_PROJETO, pois a ESP é validada junto do vínculo com o projeto.
-    if (contratos.length === 0)
-      throw new NotFoundException('Contrato não encontrado.');
-    const contrato = contratos[0];
-    const unidade: unknown[] = await m.query(
-      'SELECT 1 FROM unidades WHERE id = $1',
-      [e.unidadeId],
+      [e.contratoId],
     );
-    if (unidade.length === 0)
-      throw new NotFoundException('Unidade não encontrada.');
+  // Contrato e unidade inexistentes: 404 (id inválido na rota). Projeto/ESP inexistentes caem em
+  // OS_ESP_FORA_DO_PROJETO, pois a ESP é validada junto do vínculo com o projeto.
+  if (contratos.length === 0)
+    throw new NotFoundException('Contrato não encontrado.');
+  const contrato = contratos[0];
+  const unidade: unknown[] = await m.query(
+    'SELECT 1 FROM unidades WHERE id = $1',
+    [e.unidadeId],
+  );
+  if (unidade.length === 0)
+    throw new NotFoundException('Unidade não encontrada.');
 
-    if (
-      !vigenciaDentroDoContrato(
-        { inicio: e.vigenciaInicio, fim: e.vigenciaFim },
-        contrato,
-      )
-    ) {
-      throw new ErroRegra(
-        'OS_VIGENCIA_FORA_DO_CONTRATO',
-        'A vigência da OS deve estar dentro da vigência do contrato, com início não posterior ao fim.',
-      );
-    }
-    if (!contrato.ativo) {
-      throw new ErroRegra(
-        'OS_FORNECEDOR_INATIVO',
-        'O fornecedor do contrato está inativo.',
-      );
-    }
-
-    // Itens do contrato: travados em ordem de id para não gerar deadlock.
-    const idsItens = e.itens.map((i) => i.itemContratoId);
-    const itensContrato: { id: string; contrato_id: string }[] = await m.query(
-      'SELECT id, contrato_id FROM itens_contrato WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
-      [idsItens],
+  if (
+    !vigenciaDentroDoContrato(
+      { inicio: e.vigenciaInicio, fim: e.vigenciaFim },
+      contrato,
+    )
+  ) {
+    throw new ErroRegra(
+      'OS_VIGENCIA_FORA_DO_CONTRATO',
+      'A vigência da OS deve estar dentro da vigência do contrato, com início não posterior ao fim.',
     );
-    const doContrato = new Set(
-      itensContrato
-        .filter((i) => i.contrato_id === e.contratoId)
-        .map((i) => i.id),
-    );
-    if (idsItens.some((id) => !doContrato.has(id))) {
-      throw new ErroRegra(
-        'OS_ITEM_DE_OUTRO_CONTRATO',
-        'Há item que não pertence ao contrato da OS.',
-      );
-    }
-
-    const horas = e.itens.map((i) => String(i.horas));
-    const semSaldo: { perfil: string }[] = await m.query(
-      `SELECT ic.perfil
-         FROM itens_contrato ic
-         JOIN unnest($1::uuid[], $2::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id
-        WHERE ic.horas - COALESCE((
-                SELECT sum(io.horas)
-                  FROM itens_os io JOIN ordens_servico o ON o.id = io.os_id
-                 WHERE io.item_contrato_id = ic.id AND o.situacao <> 'cancelada'
-              ), 0) < p.horas
-        LIMIT 1`,
-      [idsItens, horas],
-    );
-    if (semSaldo.length > 0) {
-      throw new ErroRegra(
-        'OS_ITEM_SEM_SALDO',
-        `As horas pedidas para o item "${semSaldo[0].perfil}" passam do saldo do contrato.`,
-      );
-    }
-
-    const [{ total }]: { total: string }[] = await m.query(
-      `SELECT sum(round(p.horas * ic.valor_unitario, 2))::numeric(14,2) AS total
-         FROM itens_contrato ic
-         JOIN unnest($1::uuid[], $2::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id`,
-      [idsItens, horas],
-    );
-    const [esp]: { sem_saldo: boolean; saldo: string }[] = await m.query(
-      `SELECT $2::numeric > (valor_total - valor_comprometido) AS sem_saldo,
-              (valor_total - valor_comprometido) AS saldo
-         FROM esps WHERE id = $1`,
-      [e.espId, total],
-    );
-    if (esp.sem_saldo) {
-      throw new ErroRegra(
-        'OS_ESP_SEM_SALDO',
-        'O valor da OS passa do saldo disponível da ESP.',
-      );
-    }
-
-    let osId: string;
-    try {
-      const rows: { id: string }[] = await m.query(
-        `INSERT INTO ordens_servico
-           (numero, processo_sei, contrato_id, projeto_id, esp_id, unidade_id, vigencia_inicio, vigencia_fim, situacao)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ativa') RETURNING id`,
-        [
-          e.numero,
-          e.processoSei,
-          e.contratoId,
-          e.projetoId,
-          e.espId,
-          e.unidadeId,
-          e.vigenciaInicio,
-          e.vigenciaFim,
-        ],
-      );
-      osId = rows[0].id;
-    } catch (erro) {
-      if (violouUnicidade(erro)) throw numeroDuplicado();
-      throw erro;
-    }
-
-    await m.query(
-      `INSERT INTO itens_os (os_id, item_contrato_id, horas, valor_unitario)
-       SELECT $1, ic.id, p.horas, ic.valor_unitario
-         FROM itens_contrato ic
-         JOIN unnest($2::uuid[], $3::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id`,
-      [osId, idsItens, horas],
-    );
-    await m.query(
-      'UPDATE esps SET valor_comprometido = valor_comprometido + $2 WHERE id = $1',
-      [e.espId, total],
-    );
-    await m.query(
-      `INSERT INTO esp_movimentacoes (esp_id, os_id, tipo, valor, saldo_anterior, saldo_novo)
-       VALUES ($1, $2, 'criacao_os', $3::numeric, $4::numeric, $4::numeric - $3::numeric)`,
-      [e.espId, osId, total, esp.saldo],
-    );
-    return { id: osId };
   }
+  // DN-02: só na criação; OS já existente segue editável com fornecedor inativo.
+  if (os === null && !contrato.ativo) {
+    throw new ErroRegra(
+      'OS_FORNECEDOR_INATIVO',
+      'O fornecedor do contrato está inativo.',
+    );
+  }
+
+  // Itens do contrato: travados em ordem de id para não gerar deadlock.
+  const idsItens = e.itens.map((i) => i.itemContratoId);
+  const itensContrato: { id: string; contrato_id: string }[] = await m.query(
+    'SELECT id, contrato_id FROM itens_contrato WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+    [idsItens],
+  );
+  const doContrato = new Set(
+    itensContrato
+      .filter((i) => i.contrato_id === e.contratoId)
+      .map((i) => i.id),
+  );
+  if (idsItens.some((id) => !doContrato.has(id))) {
+    throw new ErroRegra(
+      'OS_ITEM_DE_OUTRO_CONTRATO',
+      'Há item que não pertence ao contrato da OS.',
+    );
+  }
+
+  const horas = e.itens.map((i) => String(i.horas));
+  const osId = os?.id ?? null;
+  const semSaldo: { perfil: string }[] = await m.query(
+    `SELECT ic.perfil
+       FROM itens_contrato ic
+       JOIN unnest($1::uuid[], $2::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id
+      WHERE ic.horas - COALESCE((
+              SELECT sum(io.horas)
+                FROM itens_os io JOIN ordens_servico o ON o.id = io.os_id
+               WHERE io.item_contrato_id = ic.id AND o.situacao <> 'cancelada'
+                 AND o.id IS DISTINCT FROM $3::uuid
+            ), 0) < p.horas
+      LIMIT 1`,
+    [idsItens, horas, osId],
+  );
+  if (semSaldo.length > 0) {
+    throw new ErroRegra(
+      'OS_ITEM_SEM_SALDO',
+      `As horas pedidas para o item "${semSaldo[0].perfil}" passam do saldo do contrato.`,
+    );
+  }
+
+  // DN-03: nenhum item cai abaixo das horas já consumidas (sem apontamentos ainda, consumo é 0).
+  if (osId !== null) {
+    const atuais: { item_contrato_id: string; perfil: string; horas: string }[] =
+      await m.query(
+        `SELECT io.item_contrato_id, ic.perfil, io.horas::text AS horas
+           FROM itens_os io JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+          WHERE io.os_id = $1`,
+        [osId],
+      );
+    const novas = new Map(
+      e.itens.map((i) => [i.itemContratoId, i.horas] as const),
+    );
+    const consumido = horasConsumidas([]);
+    const abaixo = atuais.find(
+      (a) => (novas.get(a.item_contrato_id) ?? 0) < consumido,
+    );
+    if (abaixo) {
+      throw new ErroRegra(
+        'OS_ITEM_ABAIXO_DO_CONSUMO',
+        `O item "${abaixo.perfil}" não pode ficar abaixo das horas já consumidas.`,
+      );
+    }
+  }
+
+  const [{ total }]: { total: string }[] = await m.query(
+    `SELECT sum(round(p.horas * ic.valor_unitario, 2))::numeric(14,2) AS total
+       FROM itens_contrato ic
+       JOIN unnest($1::uuid[], $2::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id`,
+    [idsItens, horas],
+  );
+  // Na mesma ESP, o que a OS já tem comprometido volta ao saldo antes da comparação.
+  const { anterior } =
+    osId === null
+      ? { anterior: '0.00' }
+      : await valorComprometidoDaOs(m, osId);
+  const devolvido = os !== null && os.espId === e.espId ? anterior : '0.00';
+  const [esp]: { sem_saldo: boolean }[] = await m.query(
+    `SELECT $2::numeric > (valor_total - valor_comprometido + $3::numeric) AS sem_saldo
+       FROM esps WHERE id = $1`,
+    [e.espId, total, devolvido],
+  );
+  if (esp.sem_saldo) {
+    throw new ErroRegra(
+      'OS_ESP_SEM_SALDO',
+      'O valor da OS passa do saldo disponível da ESP.',
+    );
+  }
+  return { total, anterior };
+}
+
+/** Insere os itens com o preço atual do contrato; os que já existem na OS só atualizam. */
+async function gravarItens(
+  m: Consulta,
+  osId: string,
+  e: EntradaOs,
+): Promise<void> {
+  await m.query(
+    `INSERT INTO itens_os (os_id, item_contrato_id, horas, valor_unitario)
+     SELECT $1, ic.id, p.horas, ic.valor_unitario
+       FROM itens_contrato ic
+       JOIN unnest($2::uuid[], $3::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id
+     ON CONFLICT (os_id, item_contrato_id)
+     DO UPDATE SET horas = EXCLUDED.horas, valor_unitario = EXCLUDED.valor_unitario`,
+    [
+      osId,
+      e.itens.map((i) => i.itemContratoId),
+      e.itens.map((i) => String(i.horas)),
+    ],
+  );
+}
+
+async function travarOs(
+  m: Consulta,
+  id: string,
+): Promise<{
+  situacao: SituacaoOs;
+  esp_id: string;
+  contrato_id: string;
+  projeto_id: string;
+}> {
+  const rows: {
+    situacao: SituacaoOs;
+    esp_id: string;
+    contrato_id: string;
+    projeto_id: string;
+  }[] = await m.query(
+    `SELECT situacao, esp_id, contrato_id, projeto_id
+       FROM ordens_servico WHERE id = $1 FOR UPDATE`,
+    [id],
+  );
+  if (rows.length === 0)
+    throw new NotFoundException('Ordem de serviço não encontrada.');
+  return rows[0];
+}
+
+/** Valor hoje comprometido pela OS, a partir dos itens gravados. */
+async function valorComprometidoDaOs(
+  m: Consulta,
+  osId: string,
+): Promise<{ anterior: string }> {
+  const [r]: { anterior: string }[] = await m.query(
+    `SELECT COALESCE(sum(round(horas * valor_unitario, 2)), 0)::numeric(14,2) AS anterior
+       FROM itens_os WHERE os_id = $1`,
+    [osId],
+  );
+  return r;
+}
+
+async function subtrair(m: Consulta, a: string, b: string): Promise<string> {
+  const [r]: { d: string }[] = await m.query(
+    'SELECT ($1::numeric - $2::numeric)::numeric(14,2) AS d',
+    [a, b],
+  );
+  return r.d;
+}
+
+/** Soma `valor` (pode ser negativo) ao comprometido da ESP e registra a movimentação. Valor zero não faz nada. */
+async function movimentarEsp(
+  m: Consulta,
+  espId: string,
+  osId: string,
+  tipo: 'criacao_os' | 'edicao_os' | 'cancelamento_os',
+  valor: string,
+): Promise<void> {
+  await m.query(
+    `WITH atual AS (
+       UPDATE esps SET valor_comprometido = valor_comprometido + $2::numeric
+        WHERE id = $1 AND $2::numeric <> 0
+        RETURNING valor_total - valor_comprometido AS saldo_novo
+     )
+     INSERT INTO esp_movimentacoes (esp_id, os_id, tipo, valor, saldo_anterior, saldo_novo)
+     SELECT $1, $3, $4, $2::numeric, saldo_novo + $2::numeric, saldo_novo FROM atual`,
+    [espId, valor, osId, tipo],
+  );
+}
+
+function naoEditavel(): ErroRegra {
+  return new ErroRegra(
+    'OS_NAO_EDITAVEL',
+    'OS concluída ou cancelada não pode ser alterada.',
+  );
 }
 
 function numeroDuplicado(): ErroRegra {
