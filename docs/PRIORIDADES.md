@@ -24,7 +24,7 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
-| | | |
+| 21/12/2026 | Banco de dados: PostgreSQL | Decimais exatos para horas e saldos, transações e dado relacional (detalhe no README) |
 
 ## Simplificações
 

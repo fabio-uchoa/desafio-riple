@@ -31,3 +31,6 @@ Thumbs.db
 pgdata/
 *.sqlite
 *.db
+
+# Cache de compilação do TypeScript
+*.tsbuildinfo
