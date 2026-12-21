@@ -78,12 +78,19 @@ describe('Criar OS (e2e)', () => {
       .post('/api/ordens-servico')
       .send(corpo as object);
 
-  async function espSemMovimentacao(espId: string) {
-    const rows = await ds.query(
+  async function nadaGravado(espId: string) {
+    const movs = await ds.query(
       'SELECT 1 FROM esp_movimentacoes WHERE esp_id = $1',
       [espId],
     );
-    expect(rows).toHaveLength(0);
+    expect(movs).toHaveLength(0);
+    expect(await ds.query('SELECT 1 FROM ordens_servico')).toHaveLength(0);
+    expect(await ds.query('SELECT 1 FROM itens_os')).toHaveLength(0);
+    const [esp] = await ds.query(
+      'SELECT valor_comprometido FROM esps WHERE id = $1',
+      [espId],
+    );
+    expect(esp.valor_comprometido).toBe('0.00');
   }
 
   it('cria a OS e compromete a ESP', async () => {
@@ -177,7 +184,7 @@ describe('Criar OS (e2e)', () => {
     async (codigo, corpo, esp) => {
       const res = await postar(corpo()).expect(422);
       expect(res.body).toEqual({ codigo, mensagem: expect.any(String) });
-      await espSemMovimentacao(esp());
+      await nadaGravado(esp());
     },
   );
 
@@ -202,7 +209,13 @@ describe('Criar OS (e2e)', () => {
     );
     const res = await postar(base({ espId: outra })).expect(422);
     expect(res.body.codigo).toBe('OS_ESP_FORA_DO_PROJETO');
-    await espSemMovimentacao(outra);
+    await nadaGravado(outra);
+  });
+
+  it('número duplicado vence OS_SEM_ITENS', async () => {
+    await postar(base()).expect(201);
+    const res = await postar(base({ itens: [] })).expect(422);
+    expect(res.body.codigo).toBe('OS_NUMERO_DUPLICADO');
   });
 
   it('entrada malformada responde 400', async () => {
@@ -237,10 +250,22 @@ describe('Criar OS (e2e)', () => {
 
   it('concorrência na ESP: só uma de duas OS passa', async () => {
     const itens = [{ itemContratoId: ids['Desenvolvedor'], horas: 400 }];
-    const [a, b] = await Promise.all([
-      postar(base({ numero: '1/2026', espId: ids.esp2, itens })),
-      postar(base({ numero: '2/2026', espId: ids.esp2, itens })),
-    ]);
+    // Segura a linha da ESP numa conexão à parte para as duas requisições
+    // ficarem bloqueadas ao mesmo tempo e disputarem o saldo de verdade.
+    const trava = ds.createQueryRunner();
+    await trava.connect();
+    await trava.startTransaction();
+    await trava.query(`SELECT 1 FROM esps WHERE numero = 'ESP-002' FOR UPDATE`);
+    const pa = postar(base({ numero: '1/2026', espId: ids.esp2, itens })).then(
+      (r) => r,
+    );
+    const pb = postar(base({ numero: '2/2026', espId: ids.esp2, itens })).then(
+      (r) => r,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await trava.commitTransaction();
+    await trava.release();
+    const [a, b] = await Promise.all([pa, pb]);
     expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 422]);
     const falha = a.status === 422 ? a : b;
     expect(falha.body.codigo).toBe('OS_ESP_SEM_SALDO');

@@ -34,6 +34,12 @@ export class OrdensServicoService {
         'O processo SEI deve ter o formato 359.00000000/AAAA-00.',
       );
     }
+    // Pré-checagem na ordem do brief; a violação 23505 no insert segue como guarda contra corrida.
+    const duplicada: unknown[] = await this.ds.query(
+      'SELECT 1 FROM ordens_servico WHERE numero = $1',
+      [entrada.numero],
+    );
+    if (duplicada.length > 0) throw numeroDuplicado();
     if (entrada.itens.length === 0) {
       throw new ErroRegra('OS_SEM_ITENS', 'Informe ao menos um item na OS.');
     }
@@ -53,12 +59,6 @@ export class OrdensServicoService {
     m: EntityManager,
     e: EntradaOs,
   ): Promise<{ id: string }> {
-    const duplicada: unknown[] = await m.query(
-      'SELECT 1 FROM ordens_servico WHERE numero = $1',
-      [e.numero],
-    );
-    if (duplicada.length > 0) throw numeroDuplicado();
-
     // ESP: precisa estar no projeto; a linha fica travada até o fim da transação.
     const esps: unknown[] = await m.query(
       `SELECT e.id FROM esps e
@@ -83,6 +83,8 @@ export class OrdensServicoService {
         WHERE c.id = $1`,
         [e.contratoId],
       );
+    // Contrato e unidade inexistentes: 404 (id inválido na rota). Projeto/ESP inexistentes caem em
+    // OS_ESP_FORA_DO_PROJETO, pois a ESP é validada junto do vínculo com o projeto.
     if (contratos.length === 0)
       throw new NotFoundException('Contrato não encontrado.');
     const contrato = contratos[0];

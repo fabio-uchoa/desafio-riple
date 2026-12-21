@@ -14,7 +14,14 @@ export const entradaOsSchema = z.object({
   itens: z.array(
     z.object({
       itemContratoId: z.uuid(),
-      horas: z.number().positive().max(100_000_000),
+      horas: z
+        .number()
+        .min(0.000001)
+        .max(100_000_000)
+        .refine(
+          (h) => Number(h.toFixed(6)) === h,
+          'No máximo 6 casas decimais',
+        ),
     }),
   ),
 });
