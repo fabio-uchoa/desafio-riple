@@ -1,0 +1,25 @@
+<main class="pagina">
+  <h1>Desafio Riple</h1>
+  <p class="subtitulo">Esqueleto do projeto: Angular, NestJS e PostgreSQL.</p>
+
+  <section class="status" aria-labelledby="titulo-status">
+    <h2 id="titulo-status">Situação dos serviços</h2>
+
+    @if (status(); as s) {
+      <dl>
+        <div>
+          <dt>API</dt>
+          <dd [class.ok]="s.api === 'ok'" [class.falha]="s.api !== 'ok'">{{ rotulo(s.api) }}</dd>
+        </div>
+        <div>
+          <dt>Banco de dados</dt>
+          <dd [class.ok]="s.banco === 'ok'" [class.falha]="s.banco !== 'ok'">{{ rotulo(s.banco) }}</dd>
+        </div>
+      </dl>
+    } @else {
+      <p aria-busy="true">Consultando...</p>
+    }
+  </section>
+
+  <router-outlet />
+</main>
