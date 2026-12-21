@@ -20,6 +20,7 @@ type Consulta = Pick<EntityManager, 'query'>;
 interface OsAtual {
   id: string;
   espId: string;
+  contratoId: string;
 }
 
 function violouUnicidade(erro: unknown): boolean {
@@ -90,7 +91,11 @@ export class OrdensServicoService {
       }
       await preValidar(m, entrada, id);
       await travarEspsDoProjeto(m, entrada, [os.esp_id, entrada.espId]);
-      const atual: OsAtual = { id, espId: os.esp_id };
+      const atual: OsAtual = {
+        id,
+        espId: os.esp_id,
+        contratoId: os.contrato_id,
+      };
       const { total, anterior } = await validarNaTransacao(m, entrada, atual);
 
       try {
@@ -439,8 +444,9 @@ async function validarNaTransacao(
       'A vigência da OS deve estar dentro da vigência do contrato, com início não posterior ao fim.',
     );
   }
-  // DN-02: só na criação; OS já existente segue editável com fornecedor inativo.
-  if (os === null && !contrato.ativo) {
+  // DN-02: vale na criação e quando a edição leva a OS para outro contrato. A OS que fica
+  // no próprio contrato segue editável mesmo com o fornecedor inativo.
+  if ((os === null || e.contratoId !== os.contratoId) && !contrato.ativo) {
     throw new ErroRegra(
       'OS_FORNECEDOR_INATIVO',
       'O fornecedor do contrato está inativo.',

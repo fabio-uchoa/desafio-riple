@@ -32,7 +32,7 @@
 | `OS_SEI_INVALIDO` | RN-10 | processo fora de `^359\.\d{8}/\d{4}-\d{2}$` |
 | `OS_ESP_FORA_DO_PROJETO` | RN-11 | ESP não está entre as ESPs do projeto |
 | `OS_VIGENCIA_FORA_DO_CONTRATO` | RN-12 | início antes do contrato ou fim depois dele, ou início depois do fim |
-| `OS_FORNECEDOR_INATIVO` | DN-02 | fornecedor do contrato inativo (só na criação) |
+| `OS_FORNECEDOR_INATIVO` | DN-02 | fornecedor do contrato inativo (na criação, ou na edição que muda a OS para outro contrato) |
 | `OS_ITEM_DE_OUTRO_CONTRATO` | RN-14 | item informado não pertence ao contrato da OS |
 | `OS_ITEM_REPETIDO` | RN-14 | mesmo item de contrato duas vezes na OS |
 | `OS_SEM_ITENS` | RN-14 | lista de itens vazia |

@@ -41,10 +41,12 @@ describe('Editar OS e mudar situação (e2e)', () => {
   async function carregarIds(): Promise<Ids> {
     const r: Ids = {};
     r.c1 = await um(`SELECT id FROM contratos WHERE numero = '0001'`);
+    r.c2 = await um(`SELECT id FROM contratos WHERE numero = '0002'`);
     for (const perfil of [
       'Analista de Sistemas',
       'Desenvolvedor',
       'Gerente de Projetos',
+      'Suporte',
     ]) {
       r[perfil] = await um(`SELECT id FROM itens_contrato WHERE perfil = $1`, [
         perfil,
@@ -348,6 +350,34 @@ describe('Editar OS e mudar situação (e2e)', () => {
     const novo = '7b0d1f0e-3c1a-4b57-8f55-5d2a9a1c0e11';
     await put(novo, base()).expect(404);
     await patch(novo, { situacao: 'cancelada' }).expect(404);
+  });
+
+  it('DN-02: mudar a OS para contrato de fornecedor inativo responde OS_FORNECEDOR_INATIVO', async () => {
+    const res = await put(
+      osId,
+      base({
+        contratoId: ids.c2,
+        itens: [{ itemContratoId: ids['Suporte'], horas: 10 }],
+      }),
+    ).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_FORNECEDOR_INATIVO',
+      mensagem: expect.any(String),
+    });
+    await estadoIntacto();
+    const [os] = await ds.query(
+      'SELECT contrato_id FROM ordens_servico WHERE id = $1',
+      [osId],
+    );
+    expect(os.contrato_id).toBe(ids.c1);
+  });
+
+  it('DN-02: OS que fica no próprio contrato segue editável com fornecedor inativo', async () => {
+    await ds.query(
+      `UPDATE fornecedores SET ativo = false WHERE cnpj = '11111111000111'`,
+    );
+    await put(osId, base({ itens: itens(100, 30) })).expect(200);
+    expect(await esp(ids.esp1)).toBe('12400.00');
   });
 
   it('erro de regra na edição não mexe em nada', async () => {
