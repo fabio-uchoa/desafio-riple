@@ -218,6 +218,16 @@ describe('Criar OS (e2e)', () => {
     expect(res.body.codigo).toBe('OS_NUMERO_DUPLICADO');
   });
 
+  it.each([1e-7, 1.0000001])(
+    'horas %s responde 400 sem gravar',
+    async (horas) => {
+      await postar(
+        base({ itens: [{ itemContratoId: ids['Desenvolvedor'], horas }] }),
+      ).expect(400);
+      await nadaGravado(ids.esp1);
+    },
+  );
+
   it('entrada malformada responde 400', async () => {
     await postar({ numero: 1 }).expect(400);
     await postar(
@@ -253,19 +263,27 @@ describe('Criar OS (e2e)', () => {
     // Segura a linha da ESP numa conexão à parte para as duas requisições
     // ficarem bloqueadas ao mesmo tempo e disputarem o saldo de verdade.
     const trava = ds.createQueryRunner();
-    await trava.connect();
-    await trava.startTransaction();
-    await trava.query(`SELECT 1 FROM esps WHERE numero = 'ESP-002' FOR UPDATE`);
-    const pa = postar(base({ numero: '1/2026', espId: ids.esp2, itens })).then(
-      (r) => r,
-    );
-    const pb = postar(base({ numero: '2/2026', espId: ids.esp2, itens })).then(
-      (r) => r,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    await trava.commitTransaction();
-    await trava.release();
-    const [a, b] = await Promise.all([pa, pb]);
+    let pa: Promise<request.Response> | undefined;
+    let pb: Promise<request.Response> | undefined;
+    try {
+      await trava.connect();
+      await trava.startTransaction();
+      await trava.query(
+        `SELECT 1 FROM esps WHERE numero = 'ESP-002' FOR UPDATE`,
+      );
+      pa = postar(base({ numero: '1/2026', espId: ids.esp2, itens })).then(
+        (r) => r,
+      );
+      pb = postar(base({ numero: '2/2026', espId: ids.esp2, itens })).then(
+        (r) => r,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await trava.commitTransaction();
+    } finally {
+      if (trava.isTransactionActive) await trava.rollbackTransaction();
+      await trava.release();
+    }
+    const [a, b] = await Promise.all([pa!, pb!]);
     expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 422]);
     const falha = a.status === 422 ? a : b;
     expect(falha.body.codigo).toBe('OS_ESP_SEM_SALDO');
