@@ -18,7 +18,7 @@
 - Nenhum código do `volund-ia/riple` é copiado. Todo dado de exemplo é inventado: CNPJs com dígitos fictícios, nomes de empresas e pessoas inventados, valores redondos.
 - Horas em `numeric(15,6)`. Valores em reais em `numeric(14,2)`. Nunca `float`/`double precision`. Somas de valor e horas feitas em SQL, não em `number` do JavaScript.
 - Schema só por migration (`synchronize: false`). A migration roda na subida da API (`migrationsRun: true`).
-- Toda rota sob `/api`. Erro de regra de negócio responde **422** com corpo `{ "codigo": string, "mensagem": string }`, mensagem em português. Entrada malformada responde **400**. Recurso inexistente responde **404**.
+- Toda rota sob `/api`. Erro de regra de negócio responde **422** com corpo `{ "codigo": string, "mensagem": string }`, mensagem em português. Entrada malformada responde **400** com `codigo` `ENTRADA_INVALIDA` (mensagem cita os campos). Recurso inexistente na rota responde **404** com `codigo` `NAO_ENCONTRADO`; id inexistente no corpo é regra (**422**). Todo erro, inclusive os do framework, sai no formato `{ codigo, mensagem }` (filtro global); erro inesperado responde **500** `ERRO_INTERNO` sem detalhes no corpo.
 - Textos da interface e mensagens em português do Brasil.
 - Testes e2e rodam contra o banco `riple_test` (nunca `riple`), limpo antes de cada teste.
 - Comandos de verificação ao fim de cada tarefa de back: `npm test`, `npm run test:e2e`, `npm run lint` em `backend/`. Nas de front: `npx ng test --watch=false` e `npx ng build` em `frontend/`.
