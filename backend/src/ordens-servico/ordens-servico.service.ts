@@ -174,6 +174,98 @@ export class OrdensServicoService {
   }
 
   /** RN-19: pessoas lotadas na unidade da OS ou em qualquer unidade abaixo dela. */
+  // Totais por OS em SQL. Não há tabela de apontamentos ainda: horasConsumidas é 0 (RN-20).
+  listar(): Promise<unknown[]> {
+    return this.ds.query(`
+      SELECT o.id,
+             o.numero,
+             o.processo_sei AS "processoSei",
+             json_build_object('codigo', p.codigo, 'nome', p.nome) AS projeto,
+             json_build_object('razaoSocial', f.razao_social) AS fornecedor,
+             o.situacao,
+             t.horas::numeric(15,6)::text AS "horasTotais",
+             0::numeric(15,6)::text AS "horasConsumidas",
+             (t.horas - 0::numeric(15,6))::numeric(15,6)::text AS "saldoHoras",
+             t.valor::numeric(14,2)::text AS "valorTotal"
+        FROM ordens_servico o
+        JOIN projetos p ON p.id = o.projeto_id
+        JOIN contratos c ON c.id = o.contrato_id
+        JOIN fornecedores f ON f.id = c.fornecedor_id
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(sum(io.horas), 0) AS horas,
+                 COALESCE(sum(round(io.horas * io.valor_unitario, 2)), 0) AS valor
+            FROM itens_os io WHERE io.os_id = o.id
+        ) t
+       ORDER BY o.criado_em DESC, o.numero`);
+  }
+
+  async detalhar(id: string): Promise<unknown> {
+    const rows: unknown[] = await this.ds.query(
+      `SELECT o.id,
+              o.numero,
+              o.processo_sei AS "processoSei",
+              json_build_object('codigo', p.codigo, 'nome', p.nome) AS projeto,
+              json_build_object('razaoSocial', f.razao_social) AS fornecedor,
+              o.situacao,
+              t.horas::numeric(15,6)::text AS "horasTotais",
+              0::numeric(15,6)::text AS "horasConsumidas",
+              (t.horas - 0::numeric(15,6))::numeric(15,6)::text AS "saldoHoras",
+              t.valor::numeric(14,2)::text AS "valorTotal",
+              json_build_object(
+                'id', c.id,
+                'numero', c.numero,
+                'vigenciaInicio', to_char(c.vigencia_inicio, 'YYYY-MM-DD'),
+                'vigenciaFim', to_char(c.vigencia_fim, 'YYYY-MM-DD')
+              ) AS contrato,
+              json_build_object(
+                'id', e.id,
+                'numero', e.numero,
+                'saldoDisponivel', (e.valor_total - e.valor_comprometido)::text
+              ) AS esp,
+              json_build_object('id', u.id, 'nome', u.nome) AS unidade,
+              to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
+              to_char(o.vigencia_fim, 'YYYY-MM-DD') AS "vigenciaFim",
+              COALESCE((
+                SELECT json_agg(
+                         json_build_object(
+                           'id', io.id,
+                           'itemContratoId', io.item_contrato_id,
+                           'perfil', ic.perfil,
+                           'horas', io.horas::text,
+                           'valorUnitario', io.valor_unitario::text,
+                           'valorTotal', round(io.horas * io.valor_unitario, 2)::text,
+                           'alocados', COALESCE((
+                             SELECT json_agg(
+                                      json_build_object('pessoaId', pe.id, 'nome', pe.nome)
+                                      ORDER BY pe.nome, pe.id)
+                               FROM alocacoes a
+                               JOIN pessoas pe ON pe.id = a.pessoa_id
+                              WHERE a.item_os_id = io.id
+                           ), '[]'::json)
+                         ) ORDER BY ic.perfil, io.id)
+                  FROM itens_os io
+                  JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+                 WHERE io.os_id = o.id
+              ), '[]'::json) AS itens
+         FROM ordens_servico o
+         JOIN projetos p ON p.id = o.projeto_id
+         JOIN contratos c ON c.id = o.contrato_id
+         JOIN fornecedores f ON f.id = c.fornecedor_id
+         JOIN esps e ON e.id = o.esp_id
+         JOIN unidades u ON u.id = o.unidade_id
+         CROSS JOIN LATERAL (
+           SELECT COALESCE(sum(i2.horas), 0) AS horas,
+                  COALESCE(sum(round(i2.horas * i2.valor_unitario, 2)), 0) AS valor
+             FROM itens_os i2 WHERE i2.os_id = o.id
+         ) t
+        WHERE o.id = $1`,
+      [id],
+    );
+    if (rows.length === 0)
+      throw new NotFoundException('Ordem de serviço não encontrada.');
+    return rows[0];
+  }
+
   async pessoasElegiveis(
     id: string,
   ): Promise<{ id: string; nome: string; unidadeId: string }[]> {

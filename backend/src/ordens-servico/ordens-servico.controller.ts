@@ -24,6 +24,11 @@ import { OrdensServicoService } from './ordens-servico.service.js';
 export class OrdensServicoController {
   constructor(private readonly ordens: OrdensServicoService) {}
 
+  @Get()
+  listar() {
+    return this.ordens.listar();
+  }
+
   @Post()
   criar(@Body({ schema: entradaOsSchema }) entrada: EntradaOs) {
     return this.ordens.criar(entrada);
@@ -48,6 +53,12 @@ export class OrdensServicoController {
   @Get(':id/pessoas-elegiveis')
   pessoasElegiveis(@Param('id', ParseUUIDPipe) id: string) {
     return this.ordens.pessoasElegiveis(id);
+  }
+
+  // Depois das rotas GET com subcaminho, para ':id' não escondê-las.
+  @Get(':id')
+  detalhar(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ordens.detalhar(id);
   }
 
   @Post(':id/itens/:itemOsId/alocacoes')
