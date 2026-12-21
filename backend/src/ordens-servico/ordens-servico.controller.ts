@@ -1,6 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
+  Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -8,8 +11,10 @@ import {
   Put,
 } from '@nestjs/common';
 import {
+  alocarPessoaSchema,
   entradaOsSchema,
   mudarSituacaoSchema,
+  type AlocarPessoa,
   type EntradaOs,
   type MudarSituacao,
 } from './dto.js';
@@ -38,5 +43,29 @@ export class OrdensServicoController {
     @Body({ schema: mudarSituacaoSchema }) corpo: MudarSituacao,
   ) {
     return this.ordens.mudarSituacao(id, corpo.situacao);
+  }
+
+  @Get(':id/pessoas-elegiveis')
+  pessoasElegiveis(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ordens.pessoasElegiveis(id);
+  }
+
+  @Post(':id/itens/:itemOsId/alocacoes')
+  alocar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemOsId', ParseUUIDPipe) itemOsId: string,
+    @Body({ schema: alocarPessoaSchema }) corpo: AlocarPessoa,
+  ) {
+    return this.ordens.alocar(id, itemOsId, corpo.pessoaId);
+  }
+
+  @Delete(':id/itens/:itemOsId/alocacoes/:pessoaId')
+  @HttpCode(204)
+  desalocar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemOsId', ParseUUIDPipe) itemOsId: string,
+    @Param('pessoaId', ParseUUIDPipe) pessoaId: string,
+  ) {
+    return this.ordens.desalocar(id, itemOsId, pessoaId);
   }
 }

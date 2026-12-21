@@ -33,3 +33,7 @@ export const mudarSituacaoSchema = z.object({
 });
 
 export type MudarSituacao = z.infer<typeof mudarSituacaoSchema>;
+
+export const alocarPessoaSchema = z.object({ pessoaId: z.uuid() });
+
+export type AlocarPessoa = z.infer<typeof alocarPessoaSchema>;

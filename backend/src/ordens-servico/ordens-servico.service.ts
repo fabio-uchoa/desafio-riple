@@ -172,6 +172,78 @@ export class OrdensServicoService {
       return { id, situacao: para };
     });
   }
+
+  /** RN-19: pessoas lotadas na unidade da OS ou em qualquer unidade abaixo dela. */
+  async pessoasElegiveis(
+    id: string,
+  ): Promise<{ id: string; nome: string; unidadeId: string }[]> {
+    const os: unknown[] = await this.ds.query(
+      'SELECT 1 FROM ordens_servico WHERE id = $1',
+      [id],
+    );
+    if (os.length === 0)
+      throw new NotFoundException('Ordem de serviço não encontrada.');
+    return elegiveis(this.ds, id);
+  }
+
+  async alocar(
+    id: string,
+    itemOsId: string,
+    pessoaId: string,
+  ): Promise<{ id: string }> {
+    return this.ds.transaction(async (m) => {
+      // Mesma trava da OS que a mudança de situação usa: alocação e situação se serializam.
+      const os = await travarOs(m, id);
+      if (!osEditavel(os.situacao)) throw naoEditavel();
+      await itemDaOs(m, id, itemOsId);
+      const pessoa: unknown[] = await m.query(
+        'SELECT 1 FROM pessoas WHERE id = $1',
+        [pessoaId],
+      );
+      if (pessoa.length === 0)
+        throw new NotFoundException('Pessoa não encontrada.');
+      if (!(await elegiveis(m, id)).some((p) => p.id === pessoaId)) {
+        throw new ErroRegra(
+          'OS_PESSOA_FORA_DA_UNIDADE',
+          'A pessoa não está lotada na unidade da OS nem em unidade abaixo dela.',
+        );
+      }
+      const ja: unknown[] = await m.query(
+        'SELECT 1 FROM alocacoes WHERE item_os_id = $1 AND pessoa_id = $2',
+        [itemOsId, pessoaId],
+      );
+      if (ja.length > 0) throw jaAlocada();
+      try {
+        const rows: { id: string }[] = await m.query(
+          'INSERT INTO alocacoes (item_os_id, pessoa_id) VALUES ($1, $2) RETURNING id',
+          [itemOsId, pessoaId],
+        );
+        return { id: rows[0].id };
+      } catch (erro) {
+        if (violouUnicidade(erro)) throw jaAlocada();
+        throw erro;
+      }
+    });
+  }
+
+  async desalocar(
+    id: string,
+    itemOsId: string,
+    pessoaId: string,
+  ): Promise<void> {
+    await this.ds.transaction(async (m) => {
+      const os = await travarOs(m, id);
+      if (!osEditavel(os.situacao)) throw naoEditavel();
+      await itemDaOs(m, id, itemOsId);
+      const apagadas: unknown[] = await m.query(
+        `WITH d AS (DELETE FROM alocacoes WHERE item_os_id = $1 AND pessoa_id = $2 RETURNING id)
+         SELECT id FROM d`,
+        [itemOsId, pessoaId],
+      );
+      if (apagadas.length === 0)
+        throw new NotFoundException('Alocação não encontrada.');
+    });
+  }
 }
 
 /** Checagens de forma que não dependem de travas. Na edição, o número só conflita com outra OS. */
@@ -472,5 +544,42 @@ function numeroDuplicado(): ErroRegra {
   return new ErroRegra(
     'OS_NUMERO_DUPLICADO',
     'Já existe uma OS com este número.',
+  );
+}
+
+function jaAlocada(): ErroRegra {
+  return new ErroRegra(
+    'OS_PESSOA_JA_ALOCADA',
+    'A pessoa já está alocada neste item.',
+  );
+}
+
+async function itemDaOs(
+  m: Consulta,
+  osId: string,
+  itemOsId: string,
+): Promise<void> {
+  const rows: unknown[] = await m.query(
+    'SELECT 1 FROM itens_os WHERE id = $1 AND os_id = $2',
+    [itemOsId, osId],
+  );
+  if (rows.length === 0)
+    throw new NotFoundException('Item da OS não encontrado.');
+}
+
+async function elegiveis(
+  q: Consulta,
+  osId: string,
+): Promise<{ id: string; nome: string; unidadeId: string }[]> {
+  return q.query(
+    `WITH RECURSIVE arvore AS (
+       SELECT unidade_id AS id FROM ordens_servico WHERE id = $1
+       UNION
+       SELECT u.id FROM unidades u JOIN arvore a ON u.unidade_mae_id = a.id
+     )
+     SELECT p.id, p.nome, p.unidade_id AS "unidadeId"
+       FROM pessoas p JOIN arvore a ON a.id = p.unidade_id
+      ORDER BY p.nome, p.id`,
+    [osId],
   );
 }
