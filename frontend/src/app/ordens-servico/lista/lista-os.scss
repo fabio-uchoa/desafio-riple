@@ -47,4 +47,9 @@
   .regua--fina {
     max-width: 100%;
   }
+
+  // Na célula empilhada (grid), o selo não estica até a largura da coluna.
+  .selo {
+    justify-self: start;
+  }
 }
