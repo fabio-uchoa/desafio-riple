@@ -24,7 +24,7 @@ export interface ExibicaoSaldo {
   larguraSaldo: string;
   /** OS concluída ou cancelada não recebe mais trabalho: régua em tom neutro. */
   reguaInativa: boolean;
-  /** OS concluída mostra o saldo, mas em tom secundário. */
+  /** OS concluída ou cancelada mostra o saldo (ou o traço) em tom secundário. */
   saldoSecundario: boolean;
 }
 
@@ -43,7 +43,7 @@ export function exibicaoDoSaldo(
       descricaoRegua: 'OS cancelada: horas devolvidas ao contrato',
       larguraSaldo,
       reguaInativa: true,
-      saldoSecundario: false,
+      saldoSecundario: true,
     };
   }
   return {

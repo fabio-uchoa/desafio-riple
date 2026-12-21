@@ -1,4 +1,7 @@
 .tabela-rolagem {
+  // Posicionado para conter o texto visualmente oculto (position: absolute) das células;
+  // sem isso ele escapa da rolagem e alarga a página no celular.
+  position: relative;
   overflow-x: auto;
   background: var(--cor-superficie);
   border: 1px solid var(--cor-borda);
