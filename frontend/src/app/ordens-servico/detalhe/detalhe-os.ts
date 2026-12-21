@@ -1,11 +1,20 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarHoras, formatarReais } from '../../formatacao';
 import { DetalheOs, OrdensServicoApi, PessoaElegivel, SituacaoOs } from '../ordens-servico.api';
-import { larguraDoSaldo, ROTULOS_SITUACAO } from '../situacao-os';
+import { exibicaoDoSaldo, ROTULOS_SITUACAO } from '../situacao-os';
 
 type Confirmavel = 'cancelar' | 'concluir';
 
@@ -13,6 +22,11 @@ const IDS_BOTOES: Record<Confirmavel, string> = {
   cancelar: 'acao-cancelar',
   concluir: 'acao-concluir',
 };
+
+/** Id do botão Remover de uma pessoa num item; usado para devolver o foco. */
+export function idBotaoRemover(itemId: string, pessoaId: string): string {
+  return `remover-${itemId}-${pessoaId}`;
+}
 
 @Component({
   selector: 'app-detalhe-os',
@@ -29,11 +43,14 @@ export class DetalheDaOs {
   protected readonly formatarData = formatarData;
   protected readonly formatarHoras = formatarHoras;
   protected readonly formatarReais = formatarReais;
+  protected readonly idBotaoRemover = idBotaoRemover;
 
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
   protected readonly os = signal<DetalheOs | null>(null);
   private readonly elegiveis = signal<PessoaElegivel[]>([]);
+  protected readonly elegiveisCarregando = signal(false);
+  protected readonly erroElegiveis = signal<string | null>(null);
 
   protected readonly ocupado = signal(false);
   protected readonly erroSituacao = signal<string | null>(null);
@@ -54,14 +71,10 @@ export class DetalheDaOs {
   protected readonly quadro = computed(() => {
     const os = this.os();
     if (!os) return null;
-    const saldo = formatarHoras(os.saldoHoras);
-    const total = formatarHoras(os.horasTotais);
     return {
-      saldo,
-      total,
+      ...exibicaoDoSaldo(os.situacao, os.saldoHoras, os.horasTotais),
+      total: formatarHoras(os.horasTotais),
       consumidas: formatarHoras(os.horasConsumidas),
-      descricaoRegua: `Saldo de ${saldo} de ${total}`,
-      larguraSaldo: larguraDoSaldo(os.saldoHoras, os.horasTotais),
     };
   });
 
@@ -76,7 +89,7 @@ export class DetalheDaOs {
       case 'cancelar':
         return `Cancelar a OS ${numero}? O valor volta para a ESP.`;
       case 'concluir':
-        return `Concluir a OS ${numero}? Depois de concluída, ela não pode mais ser editada nem receber pessoas.`;
+        return `Concluir a OS ${numero}? Depois de concluída, ela não pode mais ser editada nem receber pessoas. O valor continua reservado na ESP.`;
       default:
         return '';
     }
@@ -96,6 +109,8 @@ export class DetalheDaOs {
     this.idAtual = id;
     this.os.set(null);
     this.elegiveis.set([]);
+    this.elegiveisCarregando.set(false);
+    this.erroElegiveis.set(null);
     this.confirmando.set(null);
     this.erroSituacao.set(null);
     this.escolhas.set({});
@@ -107,9 +122,16 @@ export class DetalheDaOs {
         this.os.set(os);
         this.carregando.set(false);
         if (os.situacao === 'ativa' || os.situacao === 'suspensa') {
+          this.elegiveisCarregando.set(true);
           this.carga = this.api.pessoasElegiveis(id).subscribe({
-            next: (pessoas) => this.elegiveis.set(pessoas),
-            error: (e: unknown) => this.erroSituacao.set(mensagemDeErro(e)),
+            next: (pessoas) => {
+              this.elegiveis.set(pessoas);
+              this.elegiveisCarregando.set(false);
+            },
+            error: (e: unknown) => {
+              this.erroElegiveis.set(mensagemDeErro(e));
+              this.elegiveisCarregando.set(false);
+            },
           });
         }
       },
@@ -127,19 +149,23 @@ export class DetalheDaOs {
   /** Relê o detalhe do servidor, sem trocar a tela por esqueleto. */
   private recarregar(aoTerminar?: () => void): void {
     const id = this.idAtual;
-    this.acoes.add(this.api.detalhar(id).subscribe({
-      next: (os) => {
-        if (id !== this.idAtual) return;
-        this.os.set(os);
-        this.ocupado.set(false);
-        aoTerminar?.();
-      },
-      error: (e: unknown) => {
-        if (id !== this.idAtual) return;
-        this.ocupado.set(false);
-        this.erroSituacao.set(mensagemDeErro(e));
-      },
-    }));
+    this.acoes.add(
+      this.api.detalhar(id).subscribe({
+        next: (os) => {
+          if (id !== this.idAtual) return;
+          this.os.set(os);
+          this.ocupado.set(false);
+          this.erroSituacao.set(null);
+          this.errosAlocacao.set({});
+          aoTerminar?.();
+        },
+        error: (e: unknown) => {
+          if (id !== this.idAtual) return;
+          this.ocupado.set(false);
+          this.erroSituacao.set(mensagemDeErro(e));
+        },
+      }),
+    );
   }
 
   protected elegiveisDoItem(itemId: string): PessoaElegivel[] {
@@ -200,7 +226,7 @@ export class DetalheDaOs {
         next: () => {
           if (id !== this.idAtual) return;
           this.escolhas.update((e) => ({ ...e, [itemId]: '' }));
-          this.recarregar();
+          this.recarregar(() => this.focarDepois([`#pessoa-${itemId}`, 'h1']));
         },
         error: (e: unknown) => {
           if (id !== this.idAtual) return;
@@ -214,13 +240,23 @@ export class DetalheDaOs {
   protected remover(itemId: string, pessoaId: string): void {
     if (this.ocupado()) return;
     const id = this.idAtual;
+    // O alvo do foco é decidido antes: a próxima pessoa da célula, se houver.
+    const alocados = this.os()?.itens.find((i) => i.id === itemId)?.alocados ?? [];
+    const posicao = alocados.findIndex((a) => a.pessoaId === pessoaId);
+    const proxima = posicao >= 0 ? alocados[posicao + 1] : undefined;
     this.errosAlocacao.update((e) => ({ ...e, [itemId]: '' }));
     this.ocupado.set(true);
     this.acoes.add(
       this.api.desalocar(id, itemId, pessoaId).subscribe({
         next: () => {
           if (id !== this.idAtual) return;
-          this.recarregar();
+          this.recarregar(() =>
+            this.focarDepois([
+              ...(proxima ? [`#${idBotaoRemover(itemId, proxima.pessoaId)}`] : []),
+              `#pessoa-${itemId}`,
+              'h1',
+            ]),
+          );
         },
         error: (e: unknown) => {
           if (id !== this.idAtual) return;

@@ -41,6 +41,12 @@
   }
 }
 
+.botao--compacto {
+  height: 2rem;
+  padding: 0 var(--esp-3);
+  font-size: var(--fonte-sm);
+}
+
 .botao--perigo {
   background: var(--cor-superficie);
   border-color: var(--cor-erro);

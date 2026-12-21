@@ -13,25 +13,31 @@
 } @else if (erro(); as mensagem) {
   <div class="alerta alerta--erro" role="alert">
     <p>{{ mensagem }}</p>
-    <button type="button" class="botao botao--secundario" (click)="carregar()">Tentar de novo</button>
+    <button type="button" class="botao botao--secundario" (click)="carregar()">
+      Tentar de novo
+    </button>
   </div>
 } @else if (linhas().length === 0) {
   <div class="vazio">
     <p class="vazio__frase">Nenhuma ordem de serviço cadastrada.</p>
-    <p class="vazio__ensina">Crie a primeira OS para acompanhar o saldo de horas e alocar pessoas nos itens.</p>
+    <p class="vazio__ensina">
+      Crie a primeira OS para acompanhar o saldo de horas e alocar pessoas nos itens.
+    </p>
     <a class="botao botao--principal" routerLink="/ordens-servico/nova">Nova OS</a>
   </div>
 } @else {
   <div class="tabela-rolagem" role="region" aria-label="Lista de ordens de serviço" tabindex="0">
     <table class="tabela">
-      <caption class="visualmente-oculto">Ordens de serviço com situação e saldo de horas</caption>
+      <caption class="visualmente-oculto">
+        Ordens de serviço com situação e saldo de horas
+      </caption>
       <thead>
         <tr>
           <th scope="col">Número</th>
-          <th scope="col">Projeto</th>
-          <th scope="col">Fornecedor</th>
           <th scope="col">Situação</th>
           <th scope="col" class="numero">Saldo de horas</th>
+          <th scope="col">Projeto</th>
+          <th scope="col">Fornecedor</th>
         </tr>
       </thead>
       <tbody>
@@ -41,21 +47,33 @@
               <a [routerLink]="['/ordens-servico', linha.os.id]">{{ linha.os.numero }}</a>
             </td>
             <td>
-              <span class="projeto-codigo">{{ linha.os.projeto.codigo }}</span>
-              {{ linha.os.projeto.nome }}
-            </td>
-            <td>{{ linha.os.fornecedor.razaoSocial }}</td>
-            <td>
               <span class="selo" [class]="'selo--' + linha.os.situacao">{{ linha.situacao }}</span>
             </td>
             <td class="numero">
               <div class="saldo">
-                <span>{{ linha.saldo }}</span>
-                <span class="regua regua--fina" role="img" [attr.aria-label]="linha.descricaoRegua">
-                  <span class="regua__saldo" [style.width]="linha.larguraSaldo"></span>
+                <span
+                  class="saldo__numero"
+                  [class.saldo__numero--secundario]="linha.exibicao.saldoSecundario"
+                  >{{ linha.exibicao.saldo }}</span
+                >
+                @if (linha.exibicao.apoio; as apoio) {
+                  <span class="saldo__apoio">{{ apoio }}</span>
+                }
+                <span
+                  class="regua regua--fina"
+                  [class.regua--inativa]="linha.exibicao.reguaInativa"
+                  role="img"
+                  [attr.aria-label]="linha.exibicao.descricaoRegua"
+                >
+                  <span class="regua__saldo" [style.width]="linha.exibicao.larguraSaldo"></span>
                 </span>
               </div>
             </td>
+            <td>
+              <span class="projeto-codigo">{{ linha.os.projeto.codigo }}</span>
+              {{ linha.os.projeto.nome }}
+            </td>
+            <td>{{ linha.os.fornecedor.razaoSocial }}</td>
           </tr>
         }
       </tbody>

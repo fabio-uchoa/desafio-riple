@@ -22,7 +22,12 @@ function detalhe(extra: Partial<DetalheOs> = {}): DetalheOs {
     horasConsumidas: '30.000000',
     saldoHoras: '120.000000',
     valorTotal: '14000.00',
-    contrato: { id: 'c-1', numero: 'CT-01/2025', vigenciaInicio: '2025-01-01', vigenciaFim: '2027-12-31' },
+    contrato: {
+      id: 'c-1',
+      numero: 'CT-01/2025',
+      vigenciaInicio: '2025-01-01',
+      vigenciaFim: '2027-12-31',
+    },
     esp: { id: 'e-1', numero: 'ESP-10', saldoDisponivel: '86000.00' },
     unidade: { id: 'u-1', nome: 'Diretoria de Tecnologia' },
     vigenciaInicio: '2026-02-01',
@@ -104,7 +109,9 @@ describe('DetalheOs', () => {
   }
 
   function textos(seletor: string): string[] {
-    return Array.from(el.querySelectorAll(seletor)).map((n) => n.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    return Array.from(el.querySelectorAll(seletor)).map(
+      (n) => n.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
   }
 
   it('mostra o esqueleto enquanto carrega', async () => {
@@ -150,7 +157,13 @@ describe('DetalheOs', () => {
       expect(vinculos).toContain(t);
     }
     const cabecalhos = textos('table.tabela th');
-    expect(cabecalhos).toEqual(['Perfil', 'Horas', 'Valor unitário', 'Valor do item', 'Pessoas alocadas']);
+    expect(cabecalhos).toEqual([
+      'Perfil',
+      'Horas',
+      'Valor unitário',
+      'Valor do item',
+      'Pessoas alocadas',
+    ]);
     const primeira = el.querySelectorAll('tbody tr')[0].textContent ?? '';
     expect(primeira).toContain('Analista de Sistemas');
     expect(primeira).toContain('100,00 h');
@@ -158,7 +171,9 @@ describe('DetalheOs', () => {
     expect(primeira).toContain('R$ 10.000,00');
     expect(primeira).toContain('Ana Souza');
     expect(el.textContent).toContain('Ninguém alocado neste item.');
-    expect(el.querySelector('a[href="/ordens-servico"]')?.textContent).toContain('Ordens de serviço');
+    expect(el.querySelector('a[href="/ordens-servico"]')?.textContent).toContain(
+      'Ordens de serviço',
+    );
   });
 
   it('OS ativa mostra Suspender, Concluir, Cancelar e Editar', async () => {
@@ -167,7 +182,9 @@ describe('DetalheOs', () => {
     expect(botao('Concluir')).not.toBeNull();
     expect(botao('Cancelar')).not.toBeNull();
     expect(botao('Reativar')).toBeNull();
-    expect(el.querySelector('a[href="/ordens-servico/id-1/editar"]')?.textContent).toContain('Editar');
+    expect(el.querySelector('a[href="/ordens-servico/id-1/editar"]')?.textContent).toContain(
+      'Editar',
+    );
     expect(el.textContent).toContain('Alocar pessoa');
   });
 
@@ -245,7 +262,7 @@ describe('DetalheOs', () => {
     await atualizar();
     const conf = el.querySelector('.confirmacao') as HTMLElement;
     expect(conf.textContent).toContain(
-      'Concluir a OS 7/2026? Depois de concluída, ela não pode mais ser editada nem receber pessoas.',
+      'Concluir a OS 7/2026? Depois de concluída, ela não pode mais ser editada nem receber pessoas. O valor continua reservado na ESP.',
     );
     expect(botao('Voltar', conf)).not.toBeNull();
     http.expectNone('/api/ordens-servico/id-1/situacao');
@@ -270,9 +287,14 @@ describe('DetalheOs', () => {
     botao('Suspender')!.click();
     http
       .expectOne('/api/ordens-servico/id-1/situacao')
-      .flush({ codigo: 'OS_TRANSICAO_INVALIDA', mensagem: 'Transição não permitida.' }, { status: 422, statusText: 'x' });
+      .flush(
+        { codigo: 'OS_TRANSICAO_INVALIDA', mensagem: 'Transição não permitida.' },
+        { status: 422, statusText: 'x' },
+      );
     await atualizar();
-    const alerta = el.querySelector('.acoes-situacao .alerta--erro, .cabecalho-pagina + .alerta--erro');
+    const alerta = el.querySelector(
+      '.acoes-situacao .alerta--erro, .cabecalho-pagina + .alerta--erro',
+    );
     expect(alerta?.getAttribute('role')).toBe('alert');
     expect(alerta?.textContent).toContain('Transição não permitida.');
   });
@@ -281,10 +303,13 @@ describe('DetalheOs', () => {
     await abrir();
     const selects = el.querySelectorAll<HTMLSelectElement>('select');
     expect(selects.length).toBe(2);
-    const opcoes = (s: HTMLSelectElement) => Array.from(s.options).map((o) => o.textContent?.trim());
+    const opcoes = (s: HTMLSelectElement) =>
+      Array.from(s.options).map((o) => o.textContent?.trim());
     expect(opcoes(selects[0])).toEqual(['Selecione uma pessoa', 'Bruno Lima']);
     expect(opcoes(selects[1])).toEqual(['Selecione uma pessoa', 'Ana Souza', 'Bruno Lima']);
-    expect(el.querySelector('label[for="' + selects[0].id + '"]')?.textContent).toContain('Alocar pessoa');
+    expect(el.querySelector('label[for="' + selects[0].id + '"]')?.textContent).toContain(
+      'Alocar pessoa',
+    );
   });
 
   it('alocar chama o POST, recarrega e a pessoa aparece no item', async () => {
@@ -330,8 +355,12 @@ describe('DetalheOs', () => {
 
   it('remover chama o DELETE com nome acessível que cita pessoa e perfil, e recarrega', async () => {
     await abrir();
-    const remover = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Remover')!;
-    expect(remover.getAttribute('aria-label')).toBe('Remover Ana Souza do perfil Analista de Sistemas');
+    const remover = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Remover',
+    )!;
+    expect(remover.getAttribute('aria-label')).toBe(
+      'Remover Ana Souza do perfil Analista de Sistemas',
+    );
     remover.click();
     const del = http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes/pe-1');
     expect(del.request.method).toBe('DELETE');
@@ -350,12 +379,17 @@ describe('DetalheOs', () => {
     el = harness.routeNativeElement as HTMLElement;
     http
       .expectOne('/api/ordens-servico/nada')
-      .flush({ codigo: 'NAO_ENCONTRADO', mensagem: 'Ordem de serviço não encontrada.' }, { status: 404, statusText: 'x' });
+      .flush(
+        { codigo: 'NAO_ENCONTRADO', mensagem: 'Ordem de serviço não encontrada.' },
+        { status: 404, statusText: 'x' },
+      );
     await atualizar();
     const alerta = el.querySelector('.alerta--erro');
     expect(alerta?.getAttribute('role')).toBe('alert');
     expect(alerta?.textContent).toContain('Ordem de serviço não encontrada.');
-    expect(el.querySelector('a[href="/ordens-servico"]')?.textContent).toContain('Ordens de serviço');
+    expect(el.querySelector('a[href="/ordens-servico"]')?.textContent).toContain(
+      'Ordens de serviço',
+    );
     expect(el.querySelector('table')).toBeNull();
   });
 
@@ -364,7 +398,9 @@ describe('DetalheOs', () => {
     el = harness.routeNativeElement as HTMLElement;
     http.expectOne('/api/ordens-servico/id-1').error(new ProgressEvent('error'));
     await atualizar();
-    expect(el.querySelector('.alerta--erro')?.textContent).toContain('Não foi possível falar com o servidor.');
+    expect(el.querySelector('.alerta--erro')?.textContent).toContain(
+      'Não foi possível falar com o servidor.',
+    );
   });
 
   it('navegar entre duas OS recarrega o detalhe', async () => {
@@ -414,7 +450,9 @@ describe('DetalheOs', () => {
     botao('Cancelar')!.click();
     await atualizar();
     botao('Sim, cancelar a OS')!.click();
-    http.expectOne('/api/ordens-servico/id-1/situacao').flush({ id: 'id-1', situacao: 'cancelada' });
+    http
+      .expectOne('/api/ordens-servico/id-1/situacao')
+      .flush({ id: 'id-1', situacao: 'cancelada' });
     http.expectOne('/api/ordens-servico/id-1').flush(detalhe({ situacao: 'cancelada' }));
     await atualizar();
     expect(document.activeElement).toBe(el.querySelector('h1'));
@@ -452,9 +490,172 @@ describe('DetalheOs', () => {
 
   it('clique duplo em Remover envia um só DELETE', async () => {
     await abrir();
-    const b = Array.from(el.querySelectorAll('button')).find((x) => x.textContent?.trim() === 'Remover')!;
+    const b = Array.from(el.querySelectorAll('button')).find(
+      (x) => x.textContent?.trim() === 'Remover',
+    )!;
     b.click();
     b.click();
     http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes/pe-1');
   });
+
+  describe('saldo por situação', () => {
+    it('OS cancelada mostra "—", o apoio e a régua inativa com rótulo coerente', async () => {
+      await abrir(
+        detalhe({ situacao: 'cancelada', saldoHoras: '150.000000', horasConsumidas: '0.000000' }),
+      );
+      const saldo = el.querySelector('.quadro-horas__saldo') as HTMLElement;
+      expect(saldo.querySelector('dd')?.textContent?.trim()).toBe('—');
+      expect(saldo.textContent).toContain('Horas devolvidas ao contrato');
+      expect(saldo.textContent).not.toContain('150,00 h');
+      const regua = el.querySelector('.regua--larga');
+      expect(regua?.classList).toContain('regua--inativa');
+      expect(regua?.getAttribute('aria-label')).toBe('OS cancelada: horas devolvidas ao contrato');
+    });
+
+    it('OS concluída mantém o número do saldo, em tom secundário, com régua inativa', async () => {
+      await abrir(detalhe({ situacao: 'concluida' }));
+      const saldo = el.querySelector('.quadro-horas__saldo') as HTMLElement;
+      expect(saldo.querySelector('dd')?.textContent?.trim()).toBe('120,00 h');
+      expect(saldo.classList).toContain('quadro-horas__saldo--secundario');
+      expect(el.querySelector('.regua--larga')?.classList).toContain('regua--inativa');
+    });
+
+    it('OS ativa mantém régua e saldo em destaque', async () => {
+      await abrir();
+      expect(el.querySelector('.regua--larga')?.classList).not.toContain('regua--inativa');
+      expect(el.querySelector('.quadro-horas__saldo')?.classList).not.toContain(
+        'quadro-horas__saldo--secundario',
+      );
+    });
+  });
+
+  describe('foco depois de alocar e remover', () => {
+    it('depois de alocar, o foco vai para o select do item', async () => {
+      await abrir();
+      const select = el.querySelectorAll<HTMLSelectElement>('select')[1];
+      select.value = 'pe-2';
+      select.dispatchEvent(new Event('change'));
+      await atualizar();
+      botao('Alocar', el.querySelectorAll('tbody tr')[1])!.click();
+      http.expectOne('/api/ordens-servico/id-1/itens/i-2/alocacoes').flush({ id: 'a-1' });
+      const base = detalhe();
+      base.itens[1].alocados = [{ pessoaId: 'pe-2', nome: 'Bruno Lima' }];
+      http.expectOne('/api/ordens-servico/id-1').flush(base);
+      await atualizar();
+      expect(document.activeElement).toBe(el.querySelector('#pessoa-i-2'));
+    });
+
+    it('depois de remover, o foco vai para o próximo Remover da mesma célula', async () => {
+      const base = detalhe();
+      base.itens[0].alocados = [
+        { pessoaId: 'pe-1', nome: 'Ana Souza' },
+        { pessoaId: 'pe-2', nome: 'Bruno Lima' },
+      ];
+      await abrir(base);
+      const primeiro = el.querySelector(
+        'button[aria-label^="Remover Ana Souza"]',
+      ) as HTMLButtonElement;
+      primeiro.click();
+      http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes/pe-1').flush(null);
+      const depois = detalhe();
+      depois.itens[0].alocados = [{ pessoaId: 'pe-2', nome: 'Bruno Lima' }];
+      http.expectOne('/api/ordens-servico/id-1').flush(depois);
+      await atualizar();
+      expect(document.activeElement).toBe(
+        el.querySelector('button[aria-label^="Remover Bruno Lima"]'),
+      );
+    });
+
+    it('depois de remover a última pessoa da célula, o foco vai para o select do item', async () => {
+      await abrir();
+      (el.querySelector('button[aria-label^="Remover Ana Souza"]') as HTMLButtonElement).click();
+      http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes/pe-1').flush(null);
+      const depois = detalhe();
+      depois.itens[0].alocados = [];
+      http.expectOne('/api/ordens-servico/id-1').flush(depois);
+      await atualizar();
+      expect(document.activeElement).toBe(el.querySelector('#pessoa-i-1'));
+    });
+  });
+
+  describe('bloco de alocação', () => {
+    it('enquanto as elegíveis carregam, não diz que não há ninguém elegível', async () => {
+      await harness.navigateByUrl('/ordens-servico/id-1');
+      el = harness.routeNativeElement as HTMLElement;
+      http.expectOne('/api/ordens-servico/id-1').flush(detalhe());
+      await atualizar();
+      expect(el.textContent).not.toContain('Nenhuma outra pessoa elegível');
+      expect(el.querySelector('.alocar')?.textContent).toContain('Carregando pessoas...');
+      http.expectOne('/api/ordens-servico/id-1/pessoas-elegiveis').flush(ELEGIVEIS);
+      await atualizar();
+      expect(el.textContent).not.toContain('Carregando pessoas...');
+      expect(el.querySelectorAll('select').length).toBe(2);
+    });
+
+    it('falha no GET das elegíveis mostra o erro no bloco de alocação, não nas ações de situação', async () => {
+      await harness.navigateByUrl('/ordens-servico/id-1');
+      el = harness.routeNativeElement as HTMLElement;
+      http.expectOne('/api/ordens-servico/id-1').flush(detalhe());
+      http
+        .expectOne('/api/ordens-servico/id-1/pessoas-elegiveis')
+        .flush(
+          { codigo: 'ERRO_INTERNO', mensagem: 'Falha ao listar pessoas.' },
+          { status: 500, statusText: 'x' },
+        );
+      await atualizar();
+      const alerta = el.querySelector('.alocar .alerta--erro');
+      expect(alerta?.getAttribute('role')).toBe('alert');
+      expect(alerta?.textContent).toContain('Falha ao listar pessoas.');
+      expect(el.querySelector('.cabecalho-pagina + .alerta--erro')).toBeNull();
+      expect(el.textContent).not.toContain('Nenhuma outra pessoa elegível');
+    });
+  });
+
+  it('recarga bem-sucedida limpa erros 422 antigos de itens e de situação', async () => {
+    await abrir();
+    botao('Suspender')!.click();
+    http
+      .expectOne('/api/ordens-servico/id-1/situacao')
+      .flush({ codigo: 'X', mensagem: 'Erro de situação.' }, { status: 422, statusText: 'x' });
+    await atualizar();
+    const select2 = el.querySelectorAll<HTMLSelectElement>('select')[1];
+    select2.value = 'pe-2';
+    select2.dispatchEvent(new Event('change'));
+    await atualizar();
+    botao('Alocar', el.querySelectorAll('tbody tr')[1])!.click();
+    http
+      .expectOne('/api/ordens-servico/id-1/itens/i-2/alocacoes')
+      .flush({ codigo: 'X', mensagem: 'Erro do item 2.' }, { status: 422, statusText: 'x' });
+    await atualizar();
+    expect(el.textContent).toContain('Erro do item 2.');
+    expect(el.textContent).toContain('Erro de situação.');
+
+    const select1 = el.querySelectorAll<HTMLSelectElement>('select')[0];
+    select1.value = 'pe-2';
+    select1.dispatchEvent(new Event('change'));
+    await atualizar();
+    botao('Alocar', el.querySelectorAll('tbody tr')[0])!.click();
+    http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes').flush({ id: 'a-2' });
+    http.expectOne('/api/ordens-servico/id-1').flush(detalhe());
+    await atualizar();
+    expect(el.querySelector('.alerta--erro')).toBeNull();
+  });
+
+  it('com a confirmação aberta, os outros botões de situação ficam desabilitados', async () => {
+    await abrir();
+    botao('Cancelar')!.click();
+    await atualizar();
+    expect(botao('Suspender')!.disabled).toBe(true);
+    expect(botao('Concluir')!.disabled).toBe(true);
+    botao('Voltar')!.click();
+    await atualizar();
+    expect(botao('Suspender')!.disabled).toBe(false);
+    expect(botao('Concluir')!.disabled).toBe(false);
+    botao('Concluir')!.click();
+    await atualizar();
+    expect(botao('Suspender')!.disabled).toBe(true);
+    expect(botao('Cancelar')!.disabled).toBe(true);
+  });
+
+  afterEach(() => http.verify());
 });

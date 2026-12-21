@@ -17,7 +17,9 @@
   <div class="alerta alerta--erro" role="alert">
     <p>{{ mensagem }}</p>
     <div class="acoes-erro">
-      <button type="button" class="botao botao--secundario" (click)="tentarDeNovo()">Tentar de novo</button>
+      <button type="button" class="botao botao--secundario" (click)="tentarDeNovo()">
+        Tentar de novo
+      </button>
       <a class="botao botao--secundario" routerLink="/ordens-servico">Ordens de serviço</a>
     </div>
   </div>
@@ -29,22 +31,34 @@
     </h1>
     @if (editavel()) {
       <div class="acoes-situacao">
-        <a class="botao botao--secundario" [routerLink]="['/ordens-servico', os.id, 'editar']">Editar</a>
+        <a class="botao botao--secundario" [routerLink]="['/ordens-servico', os.id, 'editar']"
+          >Editar</a
+        >
         @if (os.situacao === 'ativa') {
-          <button type="button" class="botao botao--secundario" [disabled]="ocupado()" (click)="mudarSituacao('suspensa')">
+          <button
+            type="button"
+            class="botao botao--secundario"
+            [disabled]="ocupado() || confirmando() !== null"
+            (click)="mudarSituacao('suspensa')"
+          >
             Suspender
           </button>
           <button
             type="button"
             id="acao-concluir"
             class="botao botao--secundario"
-            [disabled]="ocupado()"
+            [disabled]="ocupado() || confirmando() === 'cancelar'"
             (click)="pedirConfirmacao('concluir')"
           >
             Concluir
           </button>
         } @else {
-          <button type="button" class="botao botao--secundario" [disabled]="ocupado()" (click)="mudarSituacao('ativa')">
+          <button
+            type="button"
+            class="botao botao--secundario"
+            [disabled]="ocupado() || confirmando() !== null"
+            (click)="mudarSituacao('ativa')"
+          >
             Reativar
           </button>
         }
@@ -52,7 +66,7 @@
           type="button"
           id="acao-cancelar"
           class="botao botao--perigo"
-          [disabled]="ocupado()"
+          [disabled]="ocupado() || confirmando() === 'concluir'"
           (click)="pedirConfirmacao('cancelar')"
         >
           Cancelar
@@ -66,15 +80,27 @@
       <p id="confirmacao-pergunta">{{ pergunta() }}</p>
       <div class="confirmacao__acoes">
         @if (qual === 'cancelar') {
-          <button type="button" class="botao botao--perigo-cheio" [disabled]="ocupado()" (click)="mudarSituacao('cancelada')">
+          <button
+            type="button"
+            class="botao botao--perigo-cheio"
+            [disabled]="ocupado()"
+            (click)="mudarSituacao('cancelada')"
+          >
             Sim, cancelar a OS
           </button>
         } @else {
-          <button type="button" class="botao botao--principal" [disabled]="ocupado()" (click)="mudarSituacao('concluida')">
+          <button
+            type="button"
+            class="botao botao--principal"
+            [disabled]="ocupado()"
+            (click)="mudarSituacao('concluida')"
+          >
             Sim, concluir a OS
           </button>
         }
-        <button type="button" class="botao botao--secundario" (click)="voltarDaConfirmacao()">Voltar</button>
+        <button type="button" class="botao botao--secundario" (click)="voltarDaConfirmacao()">
+          Voltar
+        </button>
       </div>
     </div>
   }
@@ -88,7 +114,12 @@
   @if (quadro(); as q) {
     <section class="quadro-horas" aria-labelledby="titulo-quadro">
       <h2 id="titulo-quadro">Quadro de horas</h2>
-      <span class="regua regua--larga" role="img" [attr.aria-label]="q.descricaoRegua">
+      <span
+        class="regua regua--larga"
+        [class.regua--inativa]="q.reguaInativa"
+        role="img"
+        [attr.aria-label]="q.descricaoRegua"
+      >
         <span class="regua__saldo" [style.width]="q.larguraSaldo"></span>
       </span>
       <dl class="quadro-horas__valores">
@@ -96,9 +127,15 @@
           <dt>Consumidas</dt>
           <dd>{{ q.consumidas }}</dd>
         </div>
-        <div class="quadro-horas__saldo">
+        <div
+          class="quadro-horas__saldo"
+          [class.quadro-horas__saldo--secundario]="q.saldoSecundario"
+        >
           <dt>Saldo</dt>
           <dd>{{ q.saldo }}</dd>
+          @if (q.apoio; as apoio) {
+            <dd class="quadro-horas__apoio">{{ apoio }}</dd>
+          }
         </div>
         <div class="quadro-horas__totais">
           <dt>Totais</dt>
@@ -117,7 +154,9 @@
       </div>
       <div>
         <dt>Projeto</dt>
-        <dd><span class="num">{{ os.projeto.codigo }}</span> {{ os.projeto.nome }}</dd>
+        <dd>
+          <span class="num">{{ os.projeto.codigo }}</span> {{ os.projeto.nome }}
+        </dd>
       </div>
       <div>
         <dt>Fornecedor</dt>
@@ -159,7 +198,9 @@
   <h2 class="titulo-itens">Itens</h2>
   <div class="tabela-rolagem" role="region" aria-label="Itens da ordem de serviço" tabindex="0">
     <table class="tabela tabela-itens">
-      <caption class="visualmente-oculto">Itens da OS com valores e pessoas alocadas</caption>
+      <caption class="visualmente-oculto">
+        Itens da OS com valores e pessoas alocadas
+      </caption>
       <thead>
         <tr>
           <th scope="col">Perfil</th>
@@ -187,6 +228,7 @@
                       @if (editavel()) {
                         <button
                           type="button"
+                          [id]="idBotaoRemover(item.id, pessoa.pessoaId)"
                           class="botao botao--secundario botao--compacto"
                           [attr.aria-label]="'Remover ' + pessoa.nome + ' do perfil ' + item.perfil"
                           [disabled]="ocupado()"
@@ -201,36 +243,46 @@
               }
               @if (editavel()) {
                 <div class="alocar">
-                  @if (elegiveisDoItem(item.id); as opcoes) {
-                    @if (opcoes.length > 0) {
-                      <label class="campo__rotulo" [for]="'pessoa-' + item.id">
-                        Alocar pessoa<span class="visualmente-oculto"> no item {{ item.perfil }}</span>
-                      </label>
-                      <div class="alocar__linha">
-                        <select
-                          #escolha
-                          class="campo__controle"
-                          [id]="'pessoa-' + item.id"
-                          [value]="escolhas()[item.id] ?? ''"
-                          (change)="escolher(item.id, escolha.value)"
-                        >
-                          <option value="">Selecione uma pessoa</option>
-                          @for (pessoa of opcoes; track pessoa.id) {
-                            <option [value]="pessoa.id">{{ pessoa.nome }}</option>
-                          }
-                        </select>
-                        <button
-                          type="button"
-                          class="botao botao--principal"
-                          [attr.aria-label]="'Alocar pessoa no item ' + item.perfil"
-                          [disabled]="ocupado() || !escolhas()[item.id]"
-                          (click)="alocar(item.id)"
-                        >
-                          Alocar
-                        </button>
-                      </div>
-                    } @else {
-                      <p class="ninguem">Nenhuma outra pessoa elegível para este item.</p>
+                  @if (elegiveisCarregando()) {
+                    <p class="ninguem">Carregando pessoas...</p>
+                  } @else if (erroElegiveis(); as mensagem) {
+                    <div class="alerta alerta--erro" role="alert">
+                      <p>{{ mensagem }}</p>
+                    </div>
+                  } @else {
+                    @if (elegiveisDoItem(item.id); as opcoes) {
+                      @if (opcoes.length > 0) {
+                        <label class="campo__rotulo" [for]="'pessoa-' + item.id">
+                          Alocar pessoa<span class="visualmente-oculto">
+                            no item {{ item.perfil }}</span
+                          >
+                        </label>
+                        <div class="alocar__linha">
+                          <select
+                            #escolha
+                            class="campo__controle"
+                            [id]="'pessoa-' + item.id"
+                            [value]="escolhas()[item.id] ?? ''"
+                            (change)="escolher(item.id, escolha.value)"
+                          >
+                            <option value="">Selecione uma pessoa</option>
+                            @for (pessoa of opcoes; track pessoa.id) {
+                              <option [value]="pessoa.id">{{ pessoa.nome }}</option>
+                            }
+                          </select>
+                          <button
+                            type="button"
+                            class="botao botao--principal"
+                            [attr.aria-label]="'Alocar pessoa no item ' + item.perfil"
+                            [disabled]="ocupado() || !escolhas()[item.id]"
+                            (click)="alocar(item.id)"
+                          >
+                            Alocar
+                          </button>
+                        </div>
+                      } @else {
+                        <p class="ninguem">Nenhuma outra pessoa elegível para este item.</p>
+                      }
                     }
                   }
                   @if (errosAlocacao()[item.id]; as mensagem) {

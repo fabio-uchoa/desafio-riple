@@ -1,4 +1,13 @@
-import { ChangeDetectorRef, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -11,7 +20,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
-import { formatarHoras, formatarReais } from '../../formatacao';
+import { formatarData, formatarHoras, formatarReais } from '../../formatacao';
 import {
   Contrato,
   DetalheOs,
@@ -20,14 +29,27 @@ import {
   Projeto,
   Unidade,
 } from '../ordens-servico.api';
+import { ROTULOS_SITUACAO } from '../situacao-os';
 
 const PADRAO_NUMERO = /^(0|[1-9][0-9]*)\/[0-9]{4}$/;
 const PADRAO_SEI = /^359\.\d{8}\/\d{4}-\d{2}$/;
 
 const MSG_OBRIGATORIO = 'Preencha este campo.';
+const MSGS_OBRIGATORIO: Record<string, string> = {
+  numero: 'Informe o número da OS.',
+  processoSei: 'Informe o processo SEI.',
+  contratoId: 'Selecione o contrato.',
+  projetoId: 'Selecione o projeto.',
+  espId: 'Selecione a ESP.',
+  unidadeId: 'Selecione a unidade.',
+  vigenciaInicio: 'Informe a data de início.',
+  vigenciaFim: 'Informe a data de fim.',
+  itemContratoId: 'Selecione o item do contrato.',
+};
 const MSG_NUMERO = 'Use o formato número/ano, por exemplo 12/2026.';
 const MSG_SEI = 'Use o formato 359.NNNNNNNN/AAAA-NN.';
 const MSG_HORAS = 'Informe horas maiores que zero.';
+const MSG_CASAS = 'Use no máximo 6 casas decimais.';
 
 const MENSAGENS_PADRAO: Record<string, string> = { numero: MSG_NUMERO, processoSei: MSG_SEI };
 
@@ -62,13 +84,46 @@ function valorDoItem(horas: bigint, valorUnitario: bigint): bigint {
   return (horas * valorUnitario + MICRO / 2n) / MICRO;
 }
 
-function horasMaiorQueZero(c: AbstractControl): ValidationErrors | null {
-  const v: unknown = c.value;
-  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? null : { horas: true };
+type LeituraHoras = { normalizado: string } | { erro: 'horas' | 'casas' };
+
+/** Lê "7,25" ou "7.25" como "7.25"; recusa vazio, zero, negativo, texto e mais de 6 casas. */
+function lerHoras(texto: unknown): LeituraHoras {
+  if (typeof texto !== 'string') return { erro: 'horas' };
+  const m = /^(?:(\d+)(?:[.,](\d*))?|[.,](\d+))$/.exec(texto.trim());
+  if (!m) return { erro: 'horas' };
+  const inteiro = m[1] ?? '0';
+  const fracao = m[2] ?? m[3] ?? '';
+  if (fracao.length > 6) return { erro: 'casas' };
+  const normalizado = `${inteiro}.${fracao || '0'}`;
+  return microHoras(normalizado) > 0n ? { normalizado } : { erro: 'horas' };
+}
+
+function horasValidas(c: AbstractControl): ValidationErrors | null {
+  const leitura = lerHoras(c.value);
+  if ('normalizado' in leitura) return null;
+  return leitura.erro === 'casas' ? { casas: true } : { horas: true };
+}
+
+/** "7.250000" -> "7,25"; "120.000000" -> "120". */
+function horasParaCampo(decimal: string): string {
+  const [inteiro, fracao = ''] = decimal.split('.');
+  const util = fracao.replace(/0+$/, '');
+  return util ? `${inteiro},${util}` : inteiro;
+}
+
+interface PendenciaItem {
+  grupo: FormGroup;
+  acao: 'remover' | 'trocar';
+  indice: number;
+  perfil: string;
+  anterior: string;
+  pessoas: number;
 }
 
 interface LinhaItem {
   grupo: FormGroup;
+  alocados: number;
+  textoAlocados: string | null;
   disponivel: string;
   valor: string;
 }
@@ -85,6 +140,7 @@ export class FormularioOs {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Id da OS em edição; nulo na criação. */
   protected readonly osId = this.rota.snapshot.paramMap.get('id');
@@ -119,6 +175,13 @@ export class FormularioOs {
     itens: this.itens,
   });
 
+  protected readonly pendencia = signal<PendenciaItem | null>(null);
+  /** Pessoas alocadas por linha, vindas do servidor; zeram quando o item é trocado. */
+  private readonly alocadosDaLinha = new WeakMap<FormGroup, number>();
+  /** Item do contrato já confirmado em cada linha, para desfazer uma troca recusada. */
+  private readonly itemConfirmado = new WeakMap<FormGroup, string>();
+  private desfazendo = false;
+
   /** Muda a cada alteração do formulário, para os `computed` relerem os controles. */
   private readonly versao = signal(0);
 
@@ -135,6 +198,29 @@ export class FormularioOs {
   protected readonly contratoEscolhido = computed(() => {
     this.versao();
     return this.contratos().find((c) => c.id === this.form.controls.contratoId.value) ?? null;
+  });
+
+  protected readonly estadoEdicao = computed(() => {
+    const os = this.original();
+    if (!os) return null;
+    return os.situacao === 'concluida' || os.situacao === 'cancelada'
+      ? ROTULOS_SITUACAO[os.situacao].toLowerCase()
+      : null;
+  });
+
+  /** Com pessoas alocadas, o servidor recusa trocar contrato, projeto ou ESP. */
+  protected readonly travado = computed(
+    () => this.original()?.itens.some((i) => i.alocados.length > 0) ?? false,
+  );
+
+  protected readonly vigenciaContrato = computed(() => {
+    const c = this.contratoEscolhido();
+    if (!c) return null;
+    return {
+      inicio: c.vigenciaInicio.slice(0, 10),
+      fim: c.vigenciaFim.slice(0, 10),
+      texto: `Vigência do contrato: ${formatarData(c.vigenciaInicio.slice(0, 10))} a ${formatarData(c.vigenciaFim.slice(0, 10))}.`,
+    };
   });
 
   protected readonly itensDoContrato = computed(() => this.contratoEscolhido()?.itens ?? []);
@@ -157,7 +243,7 @@ export class FormularioOs {
     const original = this.original();
     return this.itens.controls.map((grupo) => {
       const item = contrato?.itens.find((i) => i.id === grupo.controls['itemContratoId'].value);
-      const horas: unknown = grupo.controls['horas'].value;
+      const leitura = lerHoras(grupo.controls['horas'].value);
       let disponivel = '—';
       let valor = '—';
       if (item) {
@@ -169,13 +255,22 @@ export class FormularioOs {
           }
         }
         disponivel = formatarHoras(microParaTexto(micro));
-        if (typeof horas === 'number' && Number.isFinite(horas) && horas > 0) {
+        if ('normalizado' in leitura) {
           valor = formatarReais(
-            centavosParaTexto(valorDoItem(microHoras(horas.toFixed(6)), centavos(item.valorUnitario))),
+            centavosParaTexto(
+              valorDoItem(microHoras(leitura.normalizado), centavos(item.valorUnitario)),
+            ),
           );
         }
       }
-      return { grupo, disponivel, valor };
+      const alocados = this.alocadosDaLinha.get(grupo) ?? 0;
+      const textoAlocados =
+        alocados === 0
+          ? null
+          : alocados === 1
+            ? '1 pessoa alocada'
+            : `${alocados} pessoas alocadas`;
+      return { grupo, alocados, textoAlocados, disponivel, valor };
     });
   });
 
@@ -185,9 +280,9 @@ export class FormularioOs {
     let total = 0n;
     for (const grupo of this.itens.controls) {
       const item = contrato?.itens.find((i) => i.id === grupo.controls['itemContratoId'].value);
-      const horas: unknown = grupo.controls['horas'].value;
-      if (item && typeof horas === 'number' && Number.isFinite(horas) && horas > 0) {
-        total += valorDoItem(microHoras(horas.toFixed(6)), centavos(item.valorUnitario));
+      const leitura = lerHoras(grupo.controls['horas'].value);
+      if (item && 'normalizado' in leitura) {
+        total += valorDoItem(microHoras(leitura.normalizado), centavos(item.valorUnitario));
       }
     }
     return formatarReais(centavosParaTexto(total));
@@ -220,7 +315,9 @@ export class FormularioOs {
   protected carregar(): void {
     this.carregando.set(true);
     this.erroCarga.set(null);
-    const detalhe$: Observable<DetalheOs | null> = this.osId ? this.api.detalhar(this.osId) : of(null);
+    const detalhe$: Observable<DetalheOs | null> = this.osId
+      ? this.api.detalhar(this.osId)
+      : of(null);
     forkJoin({
       contratos: this.api.contratos(),
       projetos: this.api.projetos(),
@@ -259,17 +356,67 @@ export class FormularioOs {
       },
       { emitEvent: false },
     );
+    if (os.itens.some((i) => i.alocados.length > 0)) {
+      for (const c of [
+        this.form.controls.contratoId,
+        this.form.controls.projetoId,
+        this.form.controls.espId,
+      ]) {
+        c.disable({ emitEvent: false });
+      }
+    }
     this.itens.clear({ emitEvent: false });
     for (const item of os.itens) {
-      this.itens.push(this.novoItem(item.itemContratoId, Number(item.horas)), { emitEvent: false });
+      this.itens.push(
+        this.novoItem(item.itemContratoId, horasParaCampo(item.horas), item.alocados.length),
+        {
+          emitEvent: false,
+        },
+      );
     }
   }
 
-  private novoItem(itemContratoId = '', horas: number | null = null): FormGroup {
-    return new FormGroup({
-      itemContratoId: new FormControl(itemContratoId, { nonNullable: true, validators: [Validators.required] }),
-      horas: new FormControl<number | null>(horas, { validators: [horasMaiorQueZero] }),
+  private novoItem(itemContratoId = '', horas = '', alocados = 0): FormGroup {
+    const grupo = new FormGroup({
+      itemContratoId: new FormControl(itemContratoId, {
+        nonNullable: true,
+        validators: [Validators.required],
+      }),
+      horas: new FormControl(horas, { nonNullable: true, validators: [horasValidas] }),
     });
+    this.alocadosDaLinha.set(grupo, alocados);
+    this.itemConfirmado.set(grupo, itemContratoId);
+    grupo.controls['itemContratoId'].valueChanges.subscribe((novo: string) =>
+      this.aoTrocarItem(grupo, novo),
+    );
+    return grupo;
+  }
+
+  private perfilDoItem(grupo: FormGroup, itemContratoId: string): string {
+    return (
+      this.contratoEscolhido()?.itens.find((i) => i.id === itemContratoId)?.perfil ??
+      this.original()?.itens.find((i) => i.itemContratoId === itemContratoId)?.perfil ??
+      'selecionado'
+    );
+  }
+
+  private aoTrocarItem(grupo: FormGroup, novo: string): void {
+    if (this.desfazendo) return;
+    const anterior = this.itemConfirmado.get(grupo) ?? '';
+    const pessoas = this.alocadosDaLinha.get(grupo) ?? 0;
+    if (pessoas > 0 && novo !== anterior) {
+      this.pendencia.set({
+        grupo,
+        acao: 'trocar',
+        indice: this.itens.controls.indexOf(grupo),
+        perfil: this.perfilDoItem(grupo, anterior),
+        anterior,
+        pessoas,
+      });
+      this.focarDepois('.confirmacao');
+      return;
+    }
+    this.itemConfirmado.set(grupo, novo);
   }
 
   protected adicionarItem(): void {
@@ -277,7 +424,79 @@ export class FormularioOs {
   }
 
   protected removerItem(indice: number): void {
+    const grupo = this.itens.at(indice);
+    const pessoas = this.alocadosDaLinha.get(grupo) ?? 0;
+    if (pessoas > 0) {
+      const atual = grupo.controls['itemContratoId'].value as string;
+      this.pendencia.set({
+        grupo,
+        acao: 'remover',
+        indice,
+        perfil: this.perfilDoItem(grupo, atual),
+        anterior: atual,
+        pessoas,
+      });
+      this.focarDepois('.confirmacao');
+      return;
+    }
     this.itens.removeAt(indice);
+  }
+
+  protected textoPendencia(p: PendenciaItem): string {
+    const sujeito =
+      p.pessoas === 1
+        ? 'A 1 pessoa alocada nele sai'
+        : `As ${p.pessoas} pessoas alocadas nele saem`;
+    return `${p.acao === 'remover' ? 'Remover' : 'Trocar'} o item ${p.perfil}? ${sujeito} da OS ao salvar.`;
+  }
+
+  protected confirmarPendencia(): void {
+    const p = this.pendencia();
+    if (!p) return;
+    this.pendencia.set(null);
+    if (p.acao === 'remover') {
+      const i = this.itens.controls.indexOf(p.grupo);
+      if (i >= 0) this.itens.removeAt(i);
+      this.focarDepois('#adicionar-item');
+    } else {
+      this.alocadosDaLinha.set(p.grupo, 0);
+      this.itemConfirmado.set(p.grupo, p.grupo.controls['itemContratoId'].value as string);
+      this.versao.update((v) => v + 1);
+      this.focarDepois(`#item-${p.indice}-itemContratoId`);
+    }
+  }
+
+  protected voltarDaPendencia(): void {
+    const p = this.pendencia();
+    if (!p) return;
+    this.pendencia.set(null);
+    if (p.acao === 'trocar') {
+      // Desfaz a troca do select sem reabrir a pergunta.
+      this.desfazendo = true;
+      p.grupo.controls['itemContratoId'].setValue(p.anterior);
+      this.desfazendo = false;
+      this.versao.update((v) => v + 1);
+      this.focarDepois(`#item-${p.indice}-itemContratoId`);
+    } else {
+      this.focarDepois(`#remover-item-${p.indice}`);
+    }
+  }
+
+  /** O item já foi escolhido em outra linha: a opção fica desabilitada. */
+  protected escolhidoEmOutra(grupo: FormGroup, itemContratoId: string): boolean {
+    return this.itens.controls.some(
+      (g) => g !== grupo && g.controls['itemContratoId'].value === itemContratoId,
+    );
+  }
+
+  protected contratoDesabilitado(c: Contrato): boolean {
+    return !c.fornecedor.ativo && c.id !== this.original()?.contrato.id;
+  }
+
+  private focarDepois(seletor: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(seletor)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   // ---- erros de campo ----
@@ -288,9 +507,10 @@ export class FormularioOs {
 
   private mensagem(c: AbstractControl, nome: string): string | null {
     if (!this.visivel(c)) return null;
-    if (c.hasError('required')) return MSG_OBRIGATORIO;
+    if (c.hasError('required')) return MSGS_OBRIGATORIO[nome] ?? MSG_OBRIGATORIO;
     if (c.hasError('pattern')) return MENSAGENS_PADRAO[nome] ?? MSG_OBRIGATORIO;
     if (c.hasError('horas')) return MSG_HORAS;
+    if (c.hasError('casas')) return MSG_CASAS;
     return null;
   }
 
@@ -305,6 +525,12 @@ export class FormularioOs {
   protected descricao(nome: keyof typeof this.form.controls, comAjuda = false): string | null {
     const ids = [];
     if (comAjuda) ids.push(`ajuda-${nome}`);
+    if (this.travado() && (nome === 'contratoId' || nome === 'projetoId' || nome === 'espId')) {
+      ids.push('ajuda-alocados');
+    }
+    if (nome === 'vigenciaInicio' || nome === 'vigenciaFim') {
+      if (this.vigenciaContrato()) ids.push('ajuda-vigencia');
+    }
     if (this.invalido(nome)) ids.push(`erro-${nome}`);
     return ids.length ? ids.join(' ') : null;
   }
@@ -341,7 +567,7 @@ export class FormularioOs {
       vigenciaFim: v.vigenciaFim,
       itens: this.itens.controls.map((g) => ({
         itemContratoId: g.controls['itemContratoId'].value as string,
-        horas: g.controls['horas'].value as number,
+        horas: Number((lerHoras(g.controls['horas'].value) as { normalizado: string }).normalizado),
       })),
     };
     this.salvando.set(true);

@@ -45,6 +45,8 @@ describe('ListaOs', () => {
     harness = await RouterTestingHarness.create();
   });
 
+  afterEach(() => http.verify());
+
   async function abrir(): Promise<HTMLElement> {
     await harness.navigateByUrl('/ordens-servico');
     return harness.routeNativeElement as HTMLElement;
@@ -82,11 +84,11 @@ describe('ListaOs', () => {
     expect(linhas.length).toBe(4);
     const celulas = [...linhas[0].querySelectorAll('td')].map((td) => td.textContent?.trim());
     expect(celulas[0]).toBe('1/2026');
-    expect(celulas[1]).toContain('PRJ-01');
-    expect(celulas[1]).toContain('Portal');
-    expect(celulas[2]).toBe('Alfa Sistemas Ltda');
-    expect(celulas[3]).toBe('Ativa');
-    expect(celulas[4]).toBe('150,00 h');
+    expect(celulas[1]).toBe('Ativa');
+    expect(celulas[2]).toBe('150,00 h');
+    expect(celulas[3]).toContain('PRJ-01');
+    expect(celulas[3]).toContain('Portal');
+    expect(celulas[4]).toBe('Alfa Sistemas Ltda');
     expect(linhas.map((l) => l.querySelector('.selo')?.textContent?.trim())).toEqual([
       'Ativa',
       'Concluída',
@@ -94,14 +96,10 @@ describe('ListaOs', () => {
       'Cancelada',
     ]);
     expect(linhas[1].querySelector('.selo')?.classList).toContain('selo--concluida');
-    expect(linhas[1].querySelectorAll('td')[4].textContent?.trim()).toBe('50,50 h');
-    expect([...el.querySelectorAll('th[scope="col"]')].map((th) => th.textContent?.trim())).toEqual([
-      'Número',
-      'Projeto',
-      'Fornecedor',
-      'Situação',
-      'Saldo de horas',
-    ]);
+    expect(linhas[1].querySelectorAll('td')[2].textContent?.trim()).toBe('50,50 h');
+    expect([...el.querySelectorAll('th[scope="col"]')].map((th) => th.textContent?.trim())).toEqual(
+      ['Número', 'Situação', 'Saldo de horas', 'Projeto', 'Fornecedor'],
+    );
   });
 
   it('liga o número ao detalhe e descreve a régua em texto', async () => {
@@ -121,12 +119,46 @@ describe('ListaOs', () => {
     expect((el.querySelector('.regua__saldo') as HTMLElement).style.width).toBe('0%');
   });
 
+  it('OS cancelada mostra "—", o apoio e a régua inativa; concluída mantém o saldo com régua inativa', async () => {
+    const el = await abrir();
+    await responder([
+      os({ id: 'c', numero: '5/2026', situacao: 'cancelada', saldoHoras: '150.000000' }),
+      os({ id: 'd', numero: '6/2026', situacao: 'concluida', saldoHoras: '20.000000' }),
+      os({ id: 'e', numero: '7/2026', situacao: 'ativa' }),
+    ]);
+    const [cancelada, concluida, ativa] = [...el.querySelectorAll('tbody tr')];
+
+    const celulaCancelada = cancelada.querySelectorAll('td')[2];
+    expect(celulaCancelada.querySelector('.saldo__numero')?.textContent?.trim()).toBe('—');
+    expect(celulaCancelada.textContent).toContain('Horas devolvidas ao contrato');
+    expect(celulaCancelada.textContent).not.toContain('150,00 h');
+    const reguaCancelada = cancelada.querySelector('.regua');
+    expect(reguaCancelada?.classList).toContain('regua--inativa');
+    expect(reguaCancelada?.getAttribute('aria-label')).toBe(
+      'OS cancelada: horas devolvidas ao contrato',
+    );
+
+    const celulaConcluida = concluida.querySelectorAll('td')[2];
+    expect(celulaConcluida.querySelector('.saldo__numero')?.textContent?.trim()).toBe('20,00 h');
+    expect(celulaConcluida.querySelector('.saldo__numero')?.classList).toContain(
+      'saldo__numero--secundario',
+    );
+    expect(concluida.querySelector('.regua')?.classList).toContain('regua--inativa');
+
+    expect(ativa.querySelector('.regua')?.classList).not.toContain('regua--inativa');
+    expect(ativa.querySelector('.saldo__numero')?.classList).not.toContain(
+      'saldo__numero--secundario',
+    );
+  });
+
   it('mostra o estado vazio com a frase, a dica e a ação', async () => {
     const el = await abrir();
     await responder([]);
 
     expect(el.querySelector('table')).toBeNull();
-    expect(el.querySelector('.vazio')?.textContent).toContain('Nenhuma ordem de serviço cadastrada.');
+    expect(el.querySelector('.vazio')?.textContent).toContain(
+      'Nenhuma ordem de serviço cadastrada.',
+    );
     const acao = el.querySelector('.vazio a.botao--principal');
     expect(acao?.textContent?.trim()).toBe('Nova OS');
     expect(acao?.getAttribute('href')).toBe('/ordens-servico/nova');
@@ -153,7 +185,10 @@ describe('ListaOs', () => {
     const el = await abrir();
     http
       .expectOne('/api/ordens-servico')
-      .flush({ codigo: 'ERRO_INTERNO', mensagem: 'Falha no banco.' }, { status: 500, statusText: 'x' });
+      .flush(
+        { codigo: 'ERRO_INTERNO', mensagem: 'Falha no banco.' },
+        { status: 500, statusText: 'x' },
+      );
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(el.querySelector('.alerta')?.textContent).toContain('Falha no banco.');
@@ -163,7 +198,9 @@ describe('ListaOs', () => {
     const el = await abrir();
     await responder([os()]);
 
-    const botao = el.querySelector('.cabecalho-pagina a.botao.botao--principal') as HTMLAnchorElement;
+    const botao = el.querySelector(
+      '.cabecalho-pagina a.botao.botao--principal',
+    ) as HTMLAnchorElement;
     expect(botao.textContent?.trim()).toBe('Nova OS');
     botao.click();
     await harness.fixture.whenStable();

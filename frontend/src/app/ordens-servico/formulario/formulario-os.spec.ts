@@ -18,9 +18,27 @@ const contratos: Contrato[] = [
     vigenciaInicio: '2026-01-01',
     vigenciaFim: '2026-12-31',
     itens: [
-      { id: 'ic1', perfil: 'Analista de Sistemas', horas: '200.000000', valorUnitario: '100.00', horasDisponiveis: '150.000000' },
-      { id: 'ic2', perfil: 'Desenvolvedor', horas: '100.000000', valorUnitario: '80.00', horasDisponiveis: '100.000000' },
-      { id: 'ic3', perfil: 'Preço quebrado', horas: '10.000000', valorUnitario: '33.33', horasDisponiveis: '10.000000' },
+      {
+        id: 'ic1',
+        perfil: 'Analista de Sistemas',
+        horas: '200.000000',
+        valorUnitario: '100.00',
+        horasDisponiveis: '150.000000',
+      },
+      {
+        id: 'ic2',
+        perfil: 'Desenvolvedor',
+        horas: '100.000000',
+        valorUnitario: '80.00',
+        horasDisponiveis: '100.000000',
+      },
+      {
+        id: 'ic3',
+        perfil: 'Preço quebrado',
+        horas: '10.000000',
+        valorUnitario: '33.33',
+        horasDisponiveis: '10.000000',
+      },
     ],
   },
   {
@@ -29,7 +47,15 @@ const contratos: Contrato[] = [
     fornecedor: { id: 'f2', razaoSocial: 'Beta Consultoria SA', ativo: false },
     vigenciaInicio: '2026-01-01',
     vigenciaFim: '2026-12-31',
-    itens: [{ id: 'ic4', perfil: 'Arquiteto', horas: '50.000000', valorUnitario: '200.00', horasDisponiveis: '50.000000' }],
+    itens: [
+      {
+        id: 'ic4',
+        perfil: 'Arquiteto',
+        horas: '50.000000',
+        valorUnitario: '200.00',
+        horasDisponiveis: '50.000000',
+      },
+    ],
   },
 ];
 
@@ -39,15 +65,38 @@ const projetos: Projeto[] = [
     codigo: 'PRJ-01',
     nome: 'Portal',
     esps: [
-      { id: 'e1', numero: 'ESP-001', cliente: 'Secretaria A', valorTotal: '50000.00', valorComprometido: '14000.00', saldoDisponivel: '36000.00' },
-      { id: 'e2', numero: 'ESP-002', cliente: 'Secretaria A', valorTotal: '9000.00', valorComprometido: '0.00', saldoDisponivel: '9000.00' },
+      {
+        id: 'e1',
+        numero: 'ESP-001',
+        cliente: 'Secretaria A',
+        valorTotal: '50000.00',
+        valorComprometido: '14000.00',
+        saldoDisponivel: '36000.00',
+      },
+      {
+        id: 'e2',
+        numero: 'ESP-002',
+        cliente: 'Secretaria A',
+        valorTotal: '9000.00',
+        valorComprometido: '0.00',
+        saldoDisponivel: '9000.00',
+      },
     ],
   },
   {
     id: 'p2',
     codigo: 'PRJ-02',
     nome: 'Aplicativo',
-    esps: [{ id: 'e3', numero: 'ESP-003', cliente: 'Secretaria B', valorTotal: '1000.00', valorComprometido: '0.00', saldoDisponivel: '1000.00' }],
+    esps: [
+      {
+        id: 'e3',
+        numero: 'ESP-003',
+        cliente: 'Secretaria B',
+        valorTotal: '1000.00',
+        valorComprometido: '0.00',
+        saldoDisponivel: '1000.00',
+      },
+    ],
   },
 ];
 
@@ -67,14 +116,35 @@ const detalhe: DetalheOs = {
   horasConsumidas: '0.000000',
   saldoHoras: '150.000000',
   valorTotal: '14000.00',
-  contrato: { id: 'c1', numero: '0001/2026', vigenciaInicio: '2026-01-01', vigenciaFim: '2026-12-31' },
+  contrato: {
+    id: 'c1',
+    numero: '0001/2026',
+    vigenciaInicio: '2026-01-01',
+    vigenciaFim: '2026-12-31',
+  },
   esp: { id: 'e1', numero: 'ESP-001', saldoDisponivel: '36000.00' },
   unidade: { id: 'u2', nome: 'Coordenação de Sistemas' },
   vigenciaInicio: '2026-02-01',
   vigenciaFim: '2026-11-30',
   itens: [
-    { id: 'io1', itemContratoId: 'ic1', perfil: 'Analista de Sistemas', horas: '100.000000', valorUnitario: '100.00', valorTotal: '10000.00', alocados: [] },
-    { id: 'io2', itemContratoId: 'ic2', perfil: 'Desenvolvedor', horas: '50.000000', valorUnitario: '80.00', valorTotal: '4000.00', alocados: [] },
+    {
+      id: 'io1',
+      itemContratoId: 'ic1',
+      perfil: 'Analista de Sistemas',
+      horas: '100.000000',
+      valorUnitario: '100.00',
+      valorTotal: '10000.00',
+      alocados: [],
+    },
+    {
+      id: 'io2',
+      itemContratoId: 'ic2',
+      perfil: 'Desenvolvedor',
+      horas: '50.000000',
+      valorUnitario: '80.00',
+      valorTotal: '4000.00',
+      alocados: [],
+    },
   ],
 };
 
@@ -141,7 +211,9 @@ describe('FormularioOs', () => {
   }
 
   async function adicionarItem(): Promise<void> {
-    const botao = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Adicionar item');
+    const botao = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Adicionar item',
+    );
     botao?.click();
     await atualizar();
   }
@@ -168,7 +240,9 @@ describe('FormularioOs', () => {
   it('mostra título e link de volta na criação', async () => {
     await abrir('/ordens-servico/nova');
     expect(el.querySelector('h1')?.textContent).toContain('Nova ordem de serviço');
-    expect(el.querySelector('a[href="/ordens-servico"]')?.textContent).toContain('Ordens de serviço');
+    expect(el.querySelector('a[href="/ordens-servico"]')?.textContent).toContain(
+      'Ordens de serviço',
+    );
   });
 
   it('trocar o projeto troca as ESPs oferecidas', async () => {
@@ -240,7 +314,9 @@ describe('FormularioOs', () => {
     await escolher('#campo-contratoId', 'c1');
     await adicionarItem();
     expect(el.querySelectorAll('tbody tr')).toHaveLength(2);
-    const remover = Array.from(el.querySelectorAll('tbody button')).find((b) => b.textContent?.trim().startsWith('Remover'));
+    const remover = Array.from(el.querySelectorAll('tbody button')).find((b) =>
+      b.textContent?.trim().startsWith('Remover'),
+    );
     (remover as HTMLButtonElement).click();
     await atualizar();
     expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
@@ -277,10 +353,99 @@ describe('FormularioOs', () => {
     salvar();
     await atualizar();
     expect(campo('#erro-processoSei').textContent).toContain('Use o formato 359.NNNNNNNN/AAAA-NN.');
-    expect(campo('#erro-projetoId').textContent).toContain('Preencha este campo.');
+    expect(campo('#erro-projetoId').textContent).toContain('Selecione o projeto.');
     expect(campo('#erro-item-0-horas').textContent).toContain('Informe horas maiores que zero.');
     expect(campo('#item-0-horas').getAttribute('aria-invalid')).toBe('true');
     http.expectNone((r) => r.method !== 'GET');
+  });
+
+  it('cada campo obrigatório vazio tem a sua mensagem', async () => {
+    await abrir('/ordens-servico/nova');
+    await escolher('#campo-contratoId', 'c1');
+    salvar();
+    await atualizar();
+    const esperado: Record<string, string> = {
+      'erro-numero': 'Informe o número da OS.',
+      'erro-processoSei': 'Informe o processo SEI.',
+      'erro-projetoId': 'Selecione o projeto.',
+      'erro-espId': 'Selecione a ESP.',
+      'erro-unidadeId': 'Selecione a unidade.',
+      'erro-vigenciaInicio': 'Informe a data de início.',
+      'erro-vigenciaFim': 'Informe a data de fim.',
+      'erro-item-0-itemContratoId': 'Selecione o item do contrato.',
+      'erro-item-0-horas': 'Informe horas maiores que zero.',
+    };
+    for (const [id, msg] of Object.entries(esperado))
+      expect(campo('#' + id).textContent?.trim()).toBe(msg);
+    expect(el.textContent).not.toContain('Preencha este campo.');
+    await escolher('#campo-contratoId', '');
+    salvar();
+    await atualizar();
+    expect(campo('#erro-contratoId').textContent?.trim()).toBe('Selecione o contrato.');
+  });
+
+  describe('horas em formato brasileiro', () => {
+    it('o campo é texto com teclado decimal, alinhado à direita, sem required nativo', async () => {
+      await abrir('/ordens-servico/nova');
+      const horas = campo('#item-0-horas');
+      expect(horas.type).toBe('text');
+      expect(horas.getAttribute('inputmode')).toBe('decimal');
+      expect(horas.hasAttribute('required')).toBe(false);
+      expect(horas.getAttribute('aria-required')).toBe('true');
+    });
+
+    it.each([
+      ['7,25', 7.25],
+      ['7.25', 7.25],
+      ['120', 120],
+      [' 0,5 ', 0.5],
+    ])('aceita "%s" como %s e envia número JSON', async (texto, numero) => {
+      await abrir('/ordens-servico/nova');
+      await preencherValido();
+      await digitar('#item-0-horas', texto);
+      salvar();
+      await atualizar();
+      const req = http.expectOne('/api/ordens-servico');
+      expect(req.request.body.itens).toEqual([{ itemContratoId: 'ic1', horas: numero }]);
+      req.flush({ id: 'os-9' });
+      await atualizar();
+    });
+
+    it.each(['', '0', '0,00', '-5', 'abc', '1,2,3'])(
+      '"%s" mostra "Informe horas maiores que zero."',
+      async (texto) => {
+        await abrir('/ordens-servico/nova');
+        await preencherValido();
+        await digitar('#item-0-horas', texto);
+        salvar();
+        await atualizar();
+        expect(campo('#erro-item-0-horas').textContent?.trim()).toBe(
+          'Informe horas maiores que zero.',
+        );
+        http.expectNone((r) => r.method !== 'GET');
+      },
+    );
+
+    it('mais de 6 casas decimais mostra "Use no máximo 6 casas decimais."', async () => {
+      await abrir('/ordens-servico/nova');
+      await preencherValido();
+      await digitar('#item-0-horas', '1,1234567');
+      salvar();
+      await atualizar();
+      expect(campo('#erro-item-0-horas').textContent?.trim()).toBe(
+        'Use no máximo 6 casas decimais.',
+      );
+      await digitar('#item-0-horas', '1,123456');
+      expect(el.querySelector('#erro-item-0-horas')).toBeNull();
+    });
+
+    it('o valor do item usa a vírgula digitada', async () => {
+      await abrir('/ordens-servico/nova');
+      await escolher('#campo-contratoId', 'c1');
+      await escolher('#item-0-itemContratoId', 'ic1');
+      await digitar('#item-0-horas', '7,5');
+      expect(el.querySelector('tbody tr')?.textContent).toContain('R$ 750,00');
+    });
   });
 
   it('cria a OS enviando as horas como número e vai para o detalhe', async () => {
@@ -362,9 +527,21 @@ describe('FormularioOs', () => {
     it('avisa que o valor atual já está reservado na ESP da OS, mas não em outra', async () => {
       await abrir('/ordens-servico/os-1/editar', detalhe);
       expect(campo('#saldo-esp').textContent).toContain('R$ 36.000,00');
-      expect(el.textContent).toContain('O valor atual desta OS (R$ 14.000,00) já está reservado nesta ESP.');
+      expect(el.textContent).toContain(
+        'O valor atual desta OS (R$ 14.000,00) já está reservado nesta ESP.',
+      );
       await escolher('#campo-espId', 'e2');
       expect(el.textContent).not.toContain('já está reservado nesta ESP');
+    });
+
+    it('preenche as horas com vírgula', async () => {
+      const os = {
+        ...detalhe,
+        itens: [{ ...detalhe.itens[0], horas: '7.250000' }, detalhe.itens[1]],
+      };
+      await abrir('/ordens-servico/os-1/editar', os);
+      expect(campo('#item-0-horas').value).toBe('7,25');
+      expect(campo('#item-1-horas').value).toBe('50');
     });
 
     it('salva com PUT e volta ao detalhe', async () => {
@@ -384,13 +561,222 @@ describe('FormularioOs', () => {
     });
   });
 
+  describe('regras da edição', () => {
+    const comPessoas: DetalheOs = {
+      ...detalhe,
+      itens: [
+        {
+          ...detalhe.itens[0],
+          alocados: [
+            { pessoaId: 'a', nome: 'Ana' },
+            { pessoaId: 'b', nome: 'Bruno' },
+          ],
+        },
+        { ...detalhe.itens[1], alocados: [{ pessoaId: 'c', nome: 'Caio' }] },
+      ],
+    };
+
+    function botaoDe(texto: string, raiz: ParentNode = el): HTMLButtonElement {
+      const b = Array.from(raiz.querySelectorAll('button')).find((x) =>
+        x.textContent?.trim().startsWith(texto),
+      );
+      if (!b) throw new Error(`Não achei o botão ${texto}`);
+      return b as HTMLButtonElement;
+    }
+
+    it.each([
+      ['concluida', 'concluída'],
+      ['cancelada', 'cancelada'],
+    ] as const)(
+      'OS %s não mostra o formulário, só o aviso e o link Ver a OS',
+      async (situacao, extenso) => {
+        await abrir('/ordens-servico/os-1/editar', { ...detalhe, situacao });
+        expect(el.querySelector('form')).toBeNull();
+        const alerta = campo('.alerta');
+        expect(alerta.textContent).toContain(
+          `Esta OS está ${extenso} e não pode mais ser editada.`,
+        );
+        const link = Array.from(alerta.querySelectorAll('a')).find(
+          (a) => a.textContent?.trim() === 'Ver a OS',
+        );
+        expect(link?.getAttribute('href')).toBe('/ordens-servico/os-1');
+      },
+    );
+
+    it('OS suspensa continua editável', async () => {
+      await abrir('/ordens-servico/os-1/editar', { ...detalhe, situacao: 'suspensa' });
+      expect(el.querySelector('form')).not.toBeNull();
+    });
+
+    it('com pessoas alocadas, Contrato, Projeto e ESP ficam desabilitados com a ajuda, e vão no PUT', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      for (const id of ['#campo-contratoId', '#campo-projetoId', '#campo-espId']) {
+        expect(campo<HTMLSelectElement>(id).disabled).toBe(true);
+        expect(campo(id).getAttribute('aria-describedby')).toContain('ajuda-alocados');
+      }
+      expect(campo<HTMLSelectElement>('#campo-unidadeId').disabled).toBe(false);
+      expect(campo('#ajuda-alocados').textContent?.trim()).toBe(
+        'Há pessoas alocadas nesta OS. Para trocar contrato, projeto ou ESP, remova as alocações antes.',
+      );
+      salvar();
+      await atualizar();
+      const req = http.expectOne('/api/ordens-servico/os-1');
+      expect(req.request.body).toMatchObject({ contratoId: 'c1', projetoId: 'p1', espId: 'e1' });
+      req.flush({ id: 'os-1' });
+      await atualizar();
+    });
+
+    it('sem pessoas alocadas, os campos continuam habilitados e sem a ajuda', async () => {
+      await abrir('/ordens-servico/os-1/editar', detalhe);
+      expect(campo<HTMLSelectElement>('#campo-contratoId').disabled).toBe(false);
+      expect(el.querySelector('#ajuda-alocados')).toBeNull();
+    });
+
+    it('a linha mostra quantas pessoas estão alocadas', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      const linhas = el.querySelectorAll('tbody tr');
+      expect(linhas[0].textContent).toContain('2 pessoas alocadas');
+      expect(linhas[1].textContent).toContain('1 pessoa alocada');
+      expect(linhas[1].textContent).not.toContain('1 pessoas');
+    });
+
+    it('remover linha com pessoas pede confirmação em linha; Voltar mantém, Sim remove', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      botaoDe('Remover').click();
+      await atualizar();
+      const conf = campo('.confirmacao');
+      expect(conf.textContent).toContain(
+        'Remover o item Analista de Sistemas? As 2 pessoas alocadas nele saem da OS ao salvar.',
+      );
+      expect(el.querySelectorAll('tbody tr.linha-item')).toHaveLength(2);
+      botaoDe('Voltar', conf).click();
+      await atualizar();
+      expect(el.querySelector('.confirmacao')).toBeNull();
+      expect(el.querySelectorAll('tbody tr.linha-item')).toHaveLength(2);
+
+      botaoDe('Remover').click();
+      await atualizar();
+      botaoDe('Sim, remover o item').click();
+      await atualizar();
+      expect(el.querySelector('.confirmacao')).toBeNull();
+      expect(el.querySelectorAll('tbody tr.linha-item')).toHaveLength(1);
+      expect(campo<HTMLSelectElement>('#item-0-itemContratoId').value).toBe('ic2');
+    });
+
+    it('trocar o item de linha com pessoas pede confirmação; Voltar desfaz, Sim troca', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      await escolher('#item-0-itemContratoId', 'ic3');
+      const conf = campo('.confirmacao');
+      expect(conf.textContent).toContain(
+        'Trocar o item Analista de Sistemas? As 2 pessoas alocadas nele saem da OS ao salvar.',
+      );
+      botaoDe('Voltar', conf).click();
+      await atualizar();
+      expect(el.querySelector('.confirmacao')).toBeNull();
+      expect(campo<HTMLSelectElement>('#item-0-itemContratoId').value).toBe('ic1');
+
+      await escolher('#item-0-itemContratoId', 'ic3');
+      botaoDe('Sim, trocar o item').click();
+      await atualizar();
+      expect(el.querySelector('.confirmacao')).toBeNull();
+      expect(campo<HTMLSelectElement>('#item-0-itemContratoId').value).toBe('ic3');
+      expect(el.querySelectorAll('tbody tr')[0].textContent).not.toContain('pessoas alocadas');
+    });
+
+    it('linha sem pessoas troca e remove sem perguntar', async () => {
+      await abrir('/ordens-servico/os-1/editar', detalhe);
+      await escolher('#item-0-itemContratoId', 'ic3');
+      expect(el.querySelector('.confirmacao')).toBeNull();
+      botaoDe('Remover').click();
+      await atualizar();
+      expect(el.querySelector('.confirmacao')).toBeNull();
+      expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+    });
+  });
+
+  describe('contrato de fornecedor inativo', () => {
+    function opcao(valor: string): HTMLOptionElement {
+      return campo<HTMLOptionElement>(`#campo-contratoId option[value="${valor}"]`);
+    }
+
+    it('na criação a opção diz "(fornecedor inativo)" e fica desabilitada', async () => {
+      await abrir('/ordens-servico/nova');
+      expect(opcao('c2').textContent?.trim().endsWith('(fornecedor inativo)')).toBe(true);
+      expect(opcao('c2').disabled).toBe(true);
+      expect(opcao('c1').textContent).not.toContain('inativo');
+      expect(opcao('c1').disabled).toBe(false);
+    });
+
+    it('na edição, o contrato atual da OS com fornecedor inativo fica habilitado e selecionado', async () => {
+      const inativoAtual = { ...detalhe, contrato: { ...detalhe.contrato, id: 'c2' }, itens: [] };
+      await abrir('/ordens-servico/os-1/editar', inativoAtual);
+      expect(opcao('c2').disabled).toBe(false);
+      expect(opcao('c2').textContent).toContain('(fornecedor inativo)');
+      expect(campo<HTMLSelectElement>('#campo-contratoId').value).toBe('c2');
+    });
+
+    it('na edição, outro contrato de fornecedor inativo continua desabilitado', async () => {
+      await abrir('/ordens-servico/os-1/editar', detalhe);
+      expect(opcao('c2').disabled).toBe(true);
+    });
+  });
+
+  describe('itens, vigência e Voltar', () => {
+    it('opções já escolhidas em outra linha ficam desabilitadas', async () => {
+      await abrir('/ordens-servico/nova');
+      await escolher('#campo-contratoId', 'c1');
+      await escolher('#item-0-itemContratoId', 'ic1');
+      await adicionarItem();
+      const emOutra = (sel: string, valor: string) =>
+        campo<HTMLOptionElement>(`${sel} option[value="${valor}"]`).disabled;
+      expect(emOutra('#item-1-itemContratoId', 'ic1')).toBe(true);
+      expect(emOutra('#item-1-itemContratoId', 'ic2')).toBe(false);
+      expect(emOutra('#item-0-itemContratoId', 'ic1')).toBe(false);
+    });
+
+    it('mostra a vigência do contrato e limita as datas com min e max', async () => {
+      await abrir('/ordens-servico/nova');
+      expect(el.textContent).not.toContain('Vigência do contrato:');
+      expect(campo('#campo-vigenciaInicio').hasAttribute('min')).toBe(false);
+      await escolher('#campo-contratoId', 'c1');
+      expect(el.textContent).toContain('Vigência do contrato: 01/01/2026 a 31/12/2026.');
+      for (const id of ['#campo-vigenciaInicio', '#campo-vigenciaFim']) {
+        expect(campo(id).getAttribute('min')).toBe('2026-01-01');
+        expect(campo(id).getAttribute('max')).toBe('2026-12-31');
+        expect(campo(id).getAttribute('aria-describedby')).toContain('ajuda-vigencia');
+      }
+    });
+
+    it('Voltar sem salvar fica inerte enquanto salva', async () => {
+      await abrir('/ordens-servico/nova');
+      await preencherValido();
+      const voltar = Array.from(el.querySelectorAll('a')).find(
+        (a) => a.textContent?.trim() === 'Voltar sem salvar',
+      )!;
+      expect(voltar.getAttribute('aria-disabled')).toBeNull();
+      expect(voltar.getAttribute('href')).toBe('/ordens-servico');
+      salvar();
+      await atualizar();
+      expect(voltar.getAttribute('aria-disabled')).toBe('true');
+      expect(voltar.hasAttribute('href')).toBe(false);
+      voltar.click();
+      await atualizar();
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico/nova');
+      http.expectOne('/api/ordens-servico');
+    });
+  });
+
   it('mostra erro de carregamento com Tentar de novo', async () => {
     await harness.navigateByUrl('/ordens-servico/nova');
     el = harness.routeNativeElement as HTMLElement;
-    http.expectOne('/api/contratos').flush({ codigo: 'ERRO_INTERNO', mensagem: 'Falhou.' }, { status: 500, statusText: 'x' });
+    http
+      .expectOne('/api/contratos')
+      .flush({ codigo: 'ERRO_INTERNO', mensagem: 'Falhou.' }, { status: 500, statusText: 'x' });
     await atualizar();
     expect(el.querySelector('.alerta--erro')?.textContent).toContain('Falhou.');
-    const botao = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Tentar de novo');
+    const botao = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Tentar de novo',
+    );
     botao?.click();
     // O forkJoin cancelou as outras duas chamadas da primeira tentativa; só as novas ficam abertas.
     const nova = (url: string) => http.match(url).filter((r) => !r.cancelled)[0];

@@ -7,7 +7,7 @@ Cena física: gestor no escritório, monitor de mesa, luz de escritório durante
 ## Mundo
 
 - **Casco em azul-petróleo.** A barra superior carrega a cor do projeto inteira; o resto é fundo claro levemente esverdeado, superfícies brancas e bordas finas. A cor de ação é o mesmo petróleo, mais claro.
-- **Movimento-assinatura: a régua de saldo.** Todo saldo de horas aparece como número tabular acompanhado de uma régua horizontal: o comprimento inteiro é o total de horas, o trecho preenchido em petróleo é o saldo, o resto é o consumido. Na lista é uma régua fina sob o número; no detalhe é o quadro de horas, uma régua larga com Consumidas à esquerda, Saldo em destaque e Totais à direita. A régua sempre vem com os números em texto: ela nunca substitui o dado.
+- **Movimento-assinatura: a régua de saldo.** Todo saldo de horas aparece como número tabular acompanhado de uma régua horizontal: o comprimento inteiro é o total de horas, o trecho preenchido em petróleo é o saldo, o resto é o consumido. Na lista é uma régua fina sob o número (colunas: Número, Situação, Saldo de horas, Projeto, Fornecedor); no detalhe é o quadro de horas, uma régua larga com Consumidas à esquerda, Saldo em destaque e Totais à direita. A régua sempre vem com os números em texto: ela nunca substitui o dado.
 - **Selo de situação.** A situação da OS é um selo retangular com borda, fundo tingido e o rótulo por extenso ("Ativa", "Suspensa", "Concluída", "Cancelada"). Cor nunca sozinha.
 
 ## Tokens
@@ -64,11 +64,13 @@ Um vocabulário só em todas as telas. Se um botão "Salvar" parece diferente em
 | --- | --- |
 | `.casco`, `.casco__marca`, `.casco__nav` | Barra superior: nome "Desafio Riple" à esquerda e os links de navegação ("Ordens de serviço", "Situação dos serviços"). Link ativo com sublinhado de 2px, não barra lateral. Altura 3.5rem. |
 | `.conteudo` | Área de trabalho, largura máxima 75rem, `padding: var(--esp-6) var(--esp-8)`. |
+| `.voltar` | Link de volta no topo da página ("Ordens de serviço"), `--fonte-sm`, acima do `.cabecalho-pagina`. |
 | `.cabecalho-pagina` | Título `h1` (`--fonte-2xl`, 600) e a ação principal alinhada à direita. Acima dele, quando houver, o link de volta ("Ordens de serviço"). |
 | `.botao`, `.botao--principal`, `.botao--secundario`, `.botao--perigo`, `.botao--perigo-cheio` | Altura 2.5rem, `padding: 0 var(--esp-4)`, peso 600, raio de controle. Principal: fundo ação, texto branco. Secundário: fundo branco, borda forte. Perigo: fundo branco, borda e texto de erro; cheio: fundo erro, texto branco. Estados: hover, foco, desabilitado (opacidade .55, `cursor: not-allowed`), ocupado (`aria-busy="true"` e texto "Salvando..."). |
+| `.botao--compacto` | Modificador de `.botao` para ação dentro de célula de tabela: altura 2rem, `padding: 0 var(--esp-3)`, `--fonte-sm`. |
 | `.tabela` (dentro de `.tabela-rolagem`) | `<table>` real com `<caption>` (pode ser visualmente oculto), `<th scope="col">` em `--fonte-xs`/600/`--cor-texto-2` sobre `--cor-superficie-2`; linhas de 2.75rem com divisória; números alinhados à direita. O invólucro `.tabela-rolagem` rola na horizontal em tela estreita e tem `tabindex="0"`, `role="region"` e `aria-label`. |
-| `.selo`, `.selo--ativa`, `.selo--suspensa`, `.selo--concluida`, `.selo--cancelada` | Selo de situação: `--fonte-xs`, 600, borda 1px, raio de selo, `padding: 0.125rem var(--esp-2)`. |
-| `.regua`, `.regua__saldo` | Régua de saldo. Trilho com fundo `--cor-regua-trilho` e borda 1px `--cor-borda-forte`; trecho de saldo em `--cor-acao`, largura = saldo / total. `role="img"` e `aria-label` com o texto completo ("Saldo de 150,00 h de 150,00 h"). Total zero: régua vazia. `.regua--fina` (4px, 6rem) na lista; `.regua--larga` (12px, 100%) no detalhe. |
+| `.selo`, `.selo--ativa`, `.selo--suspensa`, `.selo--concluida`, `.selo--cancelada` | Selo de situação: `--fonte-xs`, 600, borda 1px, raio de selo, `padding: 0.125rem var(--esp-2)`. Na lista (`--fonte-sm`) e ao lado do título do detalhe (`--fonte-md`) o selo cresce, com `padding: 0.25rem var(--esp-3)`. |
+| `.regua`, `.regua__saldo` | Régua de saldo. Trilho com fundo `--cor-regua-trilho` e borda 1px `--cor-borda-forte`; trecho de saldo em `--cor-acao`, largura = saldo / total. `role="img"` e `aria-label` com o texto completo ("Saldo de 150,00 h de 150,00 h"). Total zero: régua vazia. `.regua--fina` (6px, 8rem) na lista; `.regua--larga` (14px, 100%, com divisória de 1px `--cor-superficie` entre saldo e trilho) no detalhe. `.regua--inativa`: trecho de saldo em `--cor-borda-forte`, para OS concluída ou cancelada (que não recebem mais trabalho). OS cancelada mostra "—" no lugar do saldo, com "Horas devolvidas ao contrato"; concluída mostra o saldo em `--cor-texto-2`. |
 | `.alerta`, `.alerta--erro` | Caixa com borda e fundo de erro, texto `--cor-erro`, `role="alert"`. Erro de carregamento traz o botão "Tentar de novo". Erro do servidor no formulário fica logo acima do botão de salvar. |
 | `.vazio` | Estado vazio que ensina: a frase do estado, uma linha do que fazer e a ação principal. |
 | `.esqueleto` | Linhas cinzas no lugar da tabela enquanto carrega, com `aria-busy="true"` no contêiner e texto oculto "Carregando...". Nada de spinner no meio do conteúdo. |
@@ -87,4 +89,4 @@ Funções puras em `src/app/formatacao.ts`, a partir das strings decimais da API
 
 ## Responsivo
 
-Alvo principal: desktop a partir de 1024px. Abaixo de 48rem, a navegação do casco quebra em linha, a tabela rola dentro do invólucro e os campos do formulário ficam em uma coluna.
+Alvo principal: desktop a partir de 1024px. Abaixo de 48rem, `.casco` e `.conteudo` usam padding lateral `--esp-4`, os links do casco baixam para 2.75rem, a navegação quebra em linha, a tabela rola dentro do invólucro e os campos do formulário ficam em uma coluna.

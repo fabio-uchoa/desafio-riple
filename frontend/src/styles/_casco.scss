@@ -45,3 +45,18 @@
     }
   }
 }
+
+@media (max-width: 48rem) {
+  .casco {
+    padding-inline: var(--esp-4);
+    column-gap: var(--esp-4);
+  }
+
+  .casco__nav {
+    gap: var(--esp-4);
+
+    a {
+      min-height: 2.75rem;
+    }
+  }
+}

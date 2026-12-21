@@ -8,6 +8,7 @@
   margin-right: var(--esp-2);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .saldo {
@@ -16,4 +17,23 @@
   align-items: flex-end;
   gap: var(--esp-1);
   white-space: nowrap;
+}
+
+.saldo__numero {
+  font-size: var(--fonte-md);
+  font-weight: 600;
+}
+
+.saldo__numero--secundario {
+  color: var(--cor-texto-2);
+}
+
+.saldo__apoio {
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+.selo {
+  padding: 0.25rem var(--esp-3);
+  font-size: var(--fonte-sm);
 }

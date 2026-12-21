@@ -1,16 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { mensagemDeErro } from '../../erro-api';
-import { formatarHoras } from '../../formatacao';
 import { OrdensServicoApi, ResumoOs } from '../ordens-servico.api';
-import { larguraDoSaldo, ROTULOS_SITUACAO } from '../situacao-os';
+import { ExibicaoSaldo, exibicaoDoSaldo, ROTULOS_SITUACAO } from '../situacao-os';
 
 interface LinhaOs {
   os: ResumoOs;
   situacao: string;
-  saldo: string;
-  descricaoRegua: string;
-  larguraSaldo: string;
+  exibicao: ExibicaoSaldo;
 }
 
 @Component({
@@ -28,14 +25,10 @@ export class ListaOs {
 
   protected readonly linhas = computed<LinhaOs[]>(() =>
     this.ordens().map((os) => {
-      const saldo = formatarHoras(os.saldoHoras);
-      const total = formatarHoras(os.horasTotais);
       return {
         os,
         situacao: ROTULOS_SITUACAO[os.situacao],
-        saldo,
-        descricaoRegua: `Saldo de ${saldo} de ${total}`,
-        larguraSaldo: larguraDoSaldo(os.saldoHoras, os.horasTotais),
+        exibicao: exibicaoDoSaldo(os.situacao, os.saldoHoras, os.horasTotais),
       };
     }),
   );
