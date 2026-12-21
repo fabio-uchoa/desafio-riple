@@ -61,7 +61,7 @@ export class OrdensServicoService {
         throw erro;
       }
       await gravarItens(m, osId, entrada);
-      await movimentarEsp(m, entrada.espId, osId, 'criacao_os', total);
+      await movimentarEsp(m, entrada.espId, osId, 'criacao_os', total, true);
       return { id: osId };
     });
   }
@@ -348,10 +348,11 @@ async function validarNaTransacao(
   }
 
   const [{ total }]: { total: string }[] = await m.query(
-    `SELECT sum(round(p.horas * ic.valor_unitario, 2))::numeric(14,2) AS total
+    `SELECT sum(round(p.horas * COALESCE(io.valor_unitario, ic.valor_unitario), 2))::numeric(14,2) AS total
        FROM itens_contrato ic
-       JOIN unnest($1::uuid[], $2::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id`,
-    [idsItens, horas],
+       JOIN unnest($1::uuid[], $2::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id
+       LEFT JOIN itens_os io ON io.item_contrato_id = ic.id AND io.os_id = $3::uuid`,
+    [idsItens, horas, osId],
   );
   // Na mesma ESP, o que a OS já tem comprometido volta ao saldo antes da comparação.
   const { anterior } =
@@ -373,7 +374,7 @@ async function validarNaTransacao(
   return { total, anterior };
 }
 
-/** Insere os itens com o preço atual do contrato; os que já existem na OS só atualizam. */
+/** RN-14: item novo copia o preço do contrato; item que já está na OS só muda as horas e mantém o preço gravado. */
 async function gravarItens(
   m: Consulta,
   osId: string,
@@ -385,7 +386,7 @@ async function gravarItens(
        FROM itens_contrato ic
        JOIN unnest($2::uuid[], $3::numeric(15,6)[]) AS p(id, horas) ON p.id = ic.id
      ON CONFLICT (os_id, item_contrato_id)
-     DO UPDATE SET horas = EXCLUDED.horas, valor_unitario = EXCLUDED.valor_unitario`,
+     DO UPDATE SET horas = EXCLUDED.horas`,
     [
       osId,
       e.itens.map((i) => i.itemContratoId),
@@ -439,23 +440,24 @@ async function subtrair(m: Consulta, a: string, b: string): Promise<string> {
   return r.d;
 }
 
-/** Soma `valor` (pode ser negativo) ao comprometido da ESP e registra a movimentação. Valor zero não faz nada. */
+/** Soma `valor` (pode ser negativo) ao comprometido da ESP e registra a movimentação. Valor zero não faz nada, salvo `registrarZero` (criação sempre registra). */
 async function movimentarEsp(
   m: Consulta,
   espId: string,
   osId: string,
   tipo: 'criacao_os' | 'edicao_os' | 'cancelamento_os',
   valor: string,
+  registrarZero = false,
 ): Promise<void> {
   await m.query(
     `WITH atual AS (
        UPDATE esps SET valor_comprometido = valor_comprometido + $2::numeric
-        WHERE id = $1 AND $2::numeric <> 0
+        WHERE id = $1 AND ($2::numeric <> 0 OR $5::boolean)
         RETURNING valor_total - valor_comprometido AS saldo_novo
      )
      INSERT INTO esp_movimentacoes (esp_id, os_id, tipo, valor, saldo_anterior, saldo_novo)
      SELECT $1, $3, $4, $2::numeric, saldo_novo + $2::numeric, saldo_novo FROM atual`,
-    [espId, valor, osId, tipo],
+    [espId, valor, osId, tipo, registrarZero],
   );
 }
 

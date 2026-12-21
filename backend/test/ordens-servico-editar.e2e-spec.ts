@@ -143,6 +143,41 @@ describe('Editar OS e mudar situação (e2e)', () => {
     });
   });
 
+  it('editar mantém o preço gravado dos itens existentes', async () => {
+    await ds.query(
+      `UPDATE itens_contrato SET valor_unitario = valor_unitario + 10`,
+    );
+    await put(osId, base()).expect(200);
+    expect(await esp(ids.esp1)).toBe('14000.00');
+    expect(await movs(ids.esp1, 'edicao_os')).toHaveLength(0);
+    const its = await ds.query(
+      'SELECT valor_unitario FROM itens_os WHERE os_id = $1 ORDER BY valor_unitario',
+      [osId],
+    );
+    expect(
+      its.map((i: { valor_unitario: string }) => i.valor_unitario),
+    ).toEqual(['80.00', '100.00']);
+    // item novo entra com o preço atual do contrato
+    await put(
+      osId,
+      base({
+        itens: [
+          ...itens(100, 50),
+          { itemContratoId: ids['Gerente de Projetos'], horas: 1 },
+        ],
+      }),
+    ).expect(200);
+    const [g] = await ds.query(
+      `SELECT io.valor_unitario FROM itens_os io JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+        WHERE io.os_id = $1 AND ic.perfil = 'Gerente de Projetos'`,
+      [osId],
+    );
+    const [c] = await ds.query(
+      `SELECT valor_unitario FROM itens_contrato WHERE perfil = 'Gerente de Projetos'`,
+    );
+    expect(g.valor_unitario).toBe(c.valor_unitario);
+  });
+
   it('aumentar item consome a diferença', async () => {
     await put(osId, base({ itens: itens(150, 50) })).expect(200);
     expect(await esp(ids.esp1)).toBe('19000.00');
