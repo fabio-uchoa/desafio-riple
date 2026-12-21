@@ -131,6 +131,7 @@ describe('Lista e detalhe de OS (e2e)', () => {
     expect(res.body).toMatchObject({
       id: osId,
       numero: '1/2026',
+      projeto: { id: ids.prj, codigo: 'PRJ-001', nome: expect.any(String) },
       situacao: 'ativa',
       horasTotais: '150.000000',
       saldoHoras: '150.000000',

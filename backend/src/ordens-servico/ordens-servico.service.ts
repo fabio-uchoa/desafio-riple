@@ -209,7 +209,7 @@ export class OrdensServicoService {
       `SELECT o.id,
               o.numero,
               o.processo_sei AS "processoSei",
-              json_build_object('codigo', p.codigo, 'nome', p.nome) AS projeto,
+              json_build_object('id', p.id, 'codigo', p.codigo, 'nome', p.nome) AS projeto,
               json_build_object('razaoSocial', f.razao_social) AS fornecedor,
               o.situacao,
               t.horas::numeric(15,6)::text AS "horasTotais",
