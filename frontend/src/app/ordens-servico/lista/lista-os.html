@@ -27,29 +27,29 @@
   </div>
 } @else {
   <div class="tabela-rolagem" role="region" aria-label="Lista de ordens de serviço" tabindex="0">
-    <table class="tabela">
+    <table class="tabela tabela--empilhada" role="table">
       <caption class="visualmente-oculto">
         Ordens de serviço com situação e saldo de horas
       </caption>
-      <thead>
-        <tr>
-          <th scope="col">Número</th>
-          <th scope="col">Situação</th>
-          <th scope="col" class="numero">Saldo de horas</th>
-          <th scope="col">Projeto</th>
-          <th scope="col">Fornecedor</th>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">Número</th>
+          <th role="columnheader" scope="col">Situação</th>
+          <th role="columnheader" scope="col" class="numero">Saldo de horas</th>
+          <th role="columnheader" scope="col">Projeto</th>
+          <th role="columnheader" scope="col">Fornecedor</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         @for (linha of linhas(); track linha.os.id) {
-          <tr>
-            <td class="num-os">
+          <tr role="row">
+            <td class="num-os" role="cell">
               <a [routerLink]="['/ordens-servico', linha.os.id]">{{ linha.os.numero }}</a>
             </td>
-            <td>
+            <td role="cell" data-rotulo="Situação">
               <span class="selo" [class]="'selo--' + linha.os.situacao">{{ linha.situacao }}</span>
             </td>
-            <td class="numero">
+            <td class="numero" role="cell" data-rotulo="Saldo de horas">
               <div class="saldo">
                 <span
                   class="saldo__numero"
@@ -69,11 +69,13 @@
                 </span>
               </div>
             </td>
-            <td>
-              <span class="projeto-codigo">{{ linha.os.projeto.codigo }}</span>
-              {{ linha.os.projeto.nome }}
+            <td role="cell" data-rotulo="Projeto">
+              <span
+                ><span class="projeto-codigo">{{ linha.os.projeto.codigo }}</span>
+                {{ linha.os.projeto.nome }}</span
+              >
             </td>
-            <td>{{ linha.os.fornecedor.razaoSocial }}</td>
+            <td role="cell" data-rotulo="Fornecedor">{{ linha.os.fornecedor.razaoSocial }}</td>
           </tr>
         }
       </tbody>

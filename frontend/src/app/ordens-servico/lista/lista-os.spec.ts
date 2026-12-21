@@ -102,6 +102,36 @@ describe('ListaOs', () => {
     );
   });
 
+  it('empilha a tabela no celular: cada célula (menos a primeira) tem data-rotulo igual ao th', async () => {
+    const el = await abrir();
+    await responder([os(), os({ id: 'id-2', numero: '2/2026' })]);
+    const tabela = el.querySelector('table') as HTMLTableElement;
+    expect(tabela.classList).toContain('tabela--empilhada');
+    const cabecalhos = [...tabela.querySelectorAll('th[scope="col"]')].map((th) =>
+      th.textContent?.trim(),
+    );
+    const linhas = [...tabela.querySelectorAll('tbody tr')];
+    expect(linhas.length).toBe(2);
+    for (const linha of linhas) {
+      const celulas = [...linha.querySelectorAll('td')];
+      expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
+      expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
+        cabecalhos.slice(1),
+      );
+    }
+  });
+
+  it('põe roles explícitos na tabela empilhada', async () => {
+    const el = await abrir();
+    await responder([os()]);
+    expect(el.querySelector('table')?.getAttribute('role')).toBe('table');
+    expect(el.querySelector('thead')?.getAttribute('role')).toBe('rowgroup');
+    expect(el.querySelector('tbody')?.getAttribute('role')).toBe('rowgroup');
+    expect(el.querySelector('tr')?.getAttribute('role')).toBe('row');
+    expect(el.querySelector('th')?.getAttribute('role')).toBe('columnheader');
+    expect(el.querySelector('td')?.getAttribute('role')).toBe('cell');
+  });
+
   it('liga o número ao detalhe e descreve a régua em texto', async () => {
     const el = await abrir();
     await responder([os({ saldoHoras: '50.000000' })]);

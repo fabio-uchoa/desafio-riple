@@ -122,6 +122,25 @@ describe('DetalheOs', () => {
     http.expectOne('/api/ordens-servico/id-1');
   });
 
+  it('empilha a tabela de itens no celular: data-rotulo igual ao th em cada célula, menos a primeira', async () => {
+    await abrir();
+    const tabela = el.querySelector('table') as HTMLTableElement;
+    expect(tabela.classList).toContain('tabela--empilhada');
+    expect(tabela.getAttribute('role')).toBe('table');
+    const cabecalhos = [...tabela.querySelectorAll('th[scope="col"]')].map((th) =>
+      th.textContent?.trim(),
+    );
+    const linhas = [...tabela.querySelectorAll('tbody tr')];
+    expect(linhas.length).toBe(2);
+    for (const linha of linhas) {
+      const celulas = [...linha.querySelectorAll('td')];
+      expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
+      expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
+        cabecalhos.slice(1),
+      );
+    }
+  });
+
   it('mostra título, selo, quadro de horas com régua, vínculos e itens', async () => {
     await abrir();
     expect(el.querySelector('h1')?.textContent).toContain('OS 1/2026');

@@ -71,3 +71,43 @@
   flex-wrap: wrap;
   gap: var(--esp-3);
 }
+
+@media (max-width: 48rem) {
+  .coluna-item,
+  .coluna-horas {
+    width: auto;
+    min-width: 0;
+  }
+
+  .tabela td.coluna-item {
+    display: block;
+    padding-top: 0;
+  }
+
+  .tabela td.coluna-item .campo__controle {
+    font-weight: 400;
+  }
+
+  .tabela td.coluna-horas .campo__controle,
+  .tabela td.coluna-item .campo__controle {
+    width: 100%;
+  }
+
+  .tabela td.coluna-acao {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .tabela td:not(.coluna-item):not(.coluna-horas):not(.coluna-acao) {
+    padding-top: var(--esp-1);
+  }
+
+  .linha-confirmacao td {
+    display: block;
+    padding: 0;
+  }
+
+  .linha-confirmacao {
+    padding-block: 0;
+  }
+}

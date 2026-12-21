@@ -37,3 +37,14 @@
   padding: 0.25rem var(--esp-3);
   font-size: var(--fonte-sm);
 }
+
+@media (max-width: 48rem) {
+  .saldo {
+    align-items: flex-start;
+    white-space: normal;
+  }
+
+  .regua--fina {
+    max-width: 100%;
+  }
+}

@@ -640,6 +640,56 @@ describe('FormularioOs', () => {
       expect(linhas[1].textContent).not.toContain('1 pessoas');
     });
 
+    it('empilha a tabela de itens no celular: data-rotulo igual ao th em cada célula, menos a primeira', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      const tabela = campo<HTMLTableElement>('table');
+      expect(tabela.classList).toContain('tabela--empilhada');
+      expect(tabela.getAttribute('role')).toBe('table');
+      const cabecalhos = [...tabela.querySelectorAll('th[scope="col"]')].map((th) =>
+        th.textContent?.trim(),
+      );
+      const linhas = [...tabela.querySelectorAll('tbody tr.linha-item')];
+      expect(linhas.length).toBe(2);
+      for (const linha of linhas) {
+        const celulas = [...linha.querySelectorAll('td')];
+        expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
+        expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
+          cabecalhos.slice(1),
+        );
+      }
+    });
+
+    it('o texto de pessoas alocadas entra no aria-describedby do select de item da linha', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      for (const [i, texto] of ['2 pessoas alocadas', '1 pessoa alocada'].entries()) {
+        const select = campo(`#item-${i}-itemContratoId`);
+        const ids = (select.getAttribute('aria-describedby') ?? '').split(' ');
+        const ajuda = ids
+          .map((id) => el.querySelector(`#${id}`))
+          .find((n) => n?.textContent?.trim() === texto);
+        expect(ajuda).toBeTruthy();
+      }
+    });
+
+    it('abrir uma segunda confirmação em outra linha desfaz a primeira como Voltar', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      await escolher('#item-0-itemContratoId', 'ic3');
+      expect(el.querySelectorAll('.confirmacao')).toHaveLength(1);
+      expect(campo('.confirmacao').textContent).toContain('Trocar o item Analista de Sistemas?');
+
+      botaoDe('Remover', el.querySelectorAll('tbody tr.linha-item')[1]).click();
+      await atualizar();
+      expect(el.querySelectorAll('.confirmacao')).toHaveLength(1);
+      expect(campo('.confirmacao').textContent).toContain('Remover o item Desenvolvedor?');
+      expect(campo<HTMLSelectElement>('#item-0-itemContratoId').value).toBe('ic1');
+
+      // e o caminho inverso: trocar numa linha com a remoção da outra aberta
+      await escolher('#item-0-itemContratoId', 'ic3');
+      expect(el.querySelectorAll('.confirmacao')).toHaveLength(1);
+      expect(campo('.confirmacao').textContent).toContain('Trocar o item Analista de Sistemas?');
+      expect(el.querySelectorAll('tbody tr.linha-item')).toHaveLength(2);
+    });
+
     it('remover linha com pessoas pede confirmação em linha; Voltar mantém, Sim remove', async () => {
       await abrir('/ordens-servico/os-1/editar', comPessoas);
       botaoDe('Remover').click();

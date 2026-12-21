@@ -180,3 +180,26 @@ h2 {
 .alocar .alerta {
   margin: var(--esp-2) 0 0;
 }
+
+@media (max-width: 48rem) {
+  .tabela-itens {
+    td {
+      padding-block: var(--esp-1);
+    }
+
+    // A alocação ocupa a largura toda: rótulo em cima, conteúdo embaixo.
+    td.alocacao {
+      display: block;
+      min-width: 0;
+    }
+
+    td.alocacao::before {
+      display: block;
+      margin-bottom: var(--esp-1);
+    }
+  }
+
+  .alocar__linha select {
+    flex: 1 1 10rem;
+  }
+}

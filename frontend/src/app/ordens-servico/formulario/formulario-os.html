@@ -223,23 +223,23 @@
         <p class="itens__aviso">Escolha o contrato para ver os itens que ele oferece.</p>
       }
       <div class="tabela-rolagem" role="region" aria-label="Itens da OS" tabindex="0">
-        <table class="tabela">
+        <table class="tabela tabela--empilhada" role="table">
           <caption class="visualmente-oculto">
             Itens do contrato e horas pedidas nesta OS
           </caption>
-          <thead>
-            <tr>
-              <th scope="col">Item do contrato</th>
-              <th scope="col" class="numero">Horas</th>
-              <th scope="col" class="numero">Disponível no contrato</th>
-              <th scope="col" class="numero">Valor do item</th>
-              <th scope="col"><span class="visualmente-oculto">Ações</span></th>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Item do contrato</th>
+              <th role="columnheader" scope="col" class="numero">Horas</th>
+              <th role="columnheader" scope="col" class="numero">Disponível no contrato</th>
+              <th role="columnheader" scope="col" class="numero">Valor do item</th>
+              <th role="columnheader" scope="col"><span class="visualmente-oculto">Ações</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             @for (linha of linhas(); track linha.grupo; let i = $index) {
-              <tr class="linha-item" [formGroup]="linha.grupo">
-                <td class="coluna-item">
+              <tr class="linha-item" role="row" [formGroup]="linha.grupo">
+                <td class="coluna-item" role="cell">
                   <select
                     class="campo__controle"
                     [id]="'item-' + i + '-itemContratoId'"
@@ -249,11 +249,7 @@
                     [attr.aria-invalid]="
                       invalidoItem(linha.grupo, 'itemContratoId') ? 'true' : null
                     "
-                    [attr.aria-describedby]="
-                      invalidoItem(linha.grupo, 'itemContratoId')
-                        ? 'erro-item-' + i + '-itemContratoId'
-                        : null
-                    "
+                    [attr.aria-describedby]="descricaoItem(linha, i)"
                   >
                     <option value="">Selecione o item</option>
                     @for (it of itensDoContrato(); track it.id) {
@@ -263,13 +259,13 @@
                     }
                   </select>
                   @if (linha.textoAlocados; as texto) {
-                    <p class="campo__ajuda">{{ texto }}</p>
+                    <p class="campo__ajuda" [id]="'alocados-item-' + i">{{ texto }}</p>
                   }
                   @if (erroDoItem(linha.grupo, 'itemContratoId'); as msg) {
                     <p class="campo__erro" [id]="'erro-item-' + i + '-itemContratoId'">{{ msg }}</p>
                   }
                 </td>
-                <td class="numero coluna-horas">
+                <td class="numero coluna-horas" role="cell" data-rotulo="Horas">
                   <input
                     [id]="'item-' + i + '-horas'"
                     class="campo__controle campo__controle--numero"
@@ -288,9 +284,11 @@
                     <p class="campo__erro" [id]="'erro-item-' + i + '-horas'">{{ msg }}</p>
                   }
                 </td>
-                <td class="numero">{{ linha.disponivel }}</td>
-                <td class="numero">{{ linha.valor }}</td>
-                <td class="coluna-acao">
+                <td class="numero" role="cell" data-rotulo="Disponível no contrato">
+                  {{ linha.disponivel }}
+                </td>
+                <td class="numero" role="cell" data-rotulo="Valor do item">{{ linha.valor }}</td>
+                <td class="coluna-acao" role="cell" data-rotulo="Ações">
                   <button
                     type="button"
                     class="botao botao--secundario"
@@ -303,8 +301,8 @@
               </tr>
               @if (pendencia(); as p) {
                 @if (p.grupo === linha.grupo) {
-                  <tr class="linha-confirmacao">
-                    <td colspan="5">
+                  <tr class="linha-confirmacao" role="row">
+                    <td colspan="5" role="cell">
                       <div
                         class="confirmacao"
                         role="group"

@@ -405,6 +405,7 @@ export class FormularioOs {
     const anterior = this.itemConfirmado.get(grupo) ?? '';
     const pessoas = this.alocadosDaLinha.get(grupo) ?? 0;
     if (pessoas > 0 && novo !== anterior) {
+      this.desfazerPendenciaDeOutraLinha(grupo);
       this.pendencia.set({
         grupo,
         acao: 'trocar',
@@ -427,6 +428,7 @@ export class FormularioOs {
     const grupo = this.itens.at(indice);
     const pessoas = this.alocadosDaLinha.get(grupo) ?? 0;
     if (pessoas > 0) {
+      this.desfazerPendenciaDeOutraLinha(grupo);
       const atual = grupo.controls['itemContratoId'].value as string;
       this.pendencia.set({
         grupo,
@@ -440,6 +442,18 @@ export class FormularioOs {
       return;
     }
     this.itens.removeAt(indice);
+  }
+
+  /** Abrir uma confirmação em outra linha desfaz a anterior, como se tivesse clicado Voltar. */
+  private desfazerPendenciaDeOutraLinha(grupo: FormGroup): void {
+    const p = this.pendencia();
+    if (!p || p.grupo === grupo) return;
+    this.pendencia.set(null);
+    if (p.acao === 'trocar') {
+      this.desfazendo = true;
+      p.grupo.controls['itemContratoId'].setValue(p.anterior);
+      this.desfazendo = false;
+    }
   }
 
   protected textoPendencia(p: PendenciaItem): string {
@@ -532,6 +546,13 @@ export class FormularioOs {
       if (this.vigenciaContrato()) ids.push('ajuda-vigencia');
     }
     if (this.invalido(nome)) ids.push(`erro-${nome}`);
+    return ids.length ? ids.join(' ') : null;
+  }
+
+  protected descricaoItem(linha: LinhaItem, i: number): string | null {
+    const ids = [];
+    if (linha.textoAlocados) ids.push(`alocados-item-${i}`);
+    if (this.invalidoItem(linha.grupo, 'itemContratoId')) ids.push(`erro-item-${i}-itemContratoId`);
     return ids.length ? ids.join(' ') : null;
   }
 
