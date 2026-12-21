@@ -1,0 +1,172 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { ResumoOs } from '../ordens-servico.api';
+import { ListaOs } from './lista-os';
+
+@Component({ template: 'Nova' })
+class NovaStub {}
+
+function os(extra: Partial<ResumoOs> = {}): ResumoOs {
+  return {
+    id: 'id-1',
+    numero: '1/2026',
+    processoSei: '359.00000001/2026-01',
+    projeto: { codigo: 'PRJ-01', nome: 'Portal' },
+    fornecedor: { razaoSocial: 'Alfa Sistemas Ltda' },
+    situacao: 'ativa',
+    horasTotais: '150.000000',
+    horasConsumidas: '0.000000',
+    saldoHoras: '150.000000',
+    valorTotal: '14000.00',
+    ...extra,
+  };
+}
+
+describe('ListaOs', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'ordens-servico', component: ListaOs },
+          { path: 'ordens-servico/nova', component: NovaStub },
+        ]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  async function abrir(): Promise<HTMLElement> {
+    await harness.navigateByUrl('/ordens-servico');
+    return harness.routeNativeElement as HTMLElement;
+  }
+
+  async function responder(corpo: ResumoOs[]): Promise<void> {
+    http.expectOne('/api/ordens-servico').flush(corpo);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('mostra o esqueleto enquanto carrega', async () => {
+    const el = await abrir();
+    expect(el.querySelector('.esqueleto')?.getAttribute('aria-busy')).toBe('true');
+    expect(el.querySelector('.esqueleto')?.textContent).toContain('Carregando...');
+    http.expectOne('/api/ordens-servico');
+  });
+
+  it('mostra uma linha por OS com número, projeto, fornecedor, situação e saldo', async () => {
+    const el = await abrir();
+    await responder([
+      os(),
+      os({
+        id: 'id-2',
+        numero: '2/2026',
+        situacao: 'concluida',
+        horasTotais: '200.000000',
+        saldoHoras: '50.500000',
+      }),
+      os({ id: 'id-3', numero: '3/2026', situacao: 'suspensa' }),
+      os({ id: 'id-4', numero: '4/2026', situacao: 'cancelada' }),
+    ]);
+
+    const linhas = [...el.querySelectorAll('tbody tr')];
+    expect(linhas.length).toBe(4);
+    const celulas = [...linhas[0].querySelectorAll('td')].map((td) => td.textContent?.trim());
+    expect(celulas[0]).toBe('1/2026');
+    expect(celulas[1]).toContain('PRJ-01');
+    expect(celulas[1]).toContain('Portal');
+    expect(celulas[2]).toBe('Alfa Sistemas Ltda');
+    expect(celulas[3]).toBe('Ativa');
+    expect(celulas[4]).toBe('150,00 h');
+    expect(linhas.map((l) => l.querySelector('.selo')?.textContent?.trim())).toEqual([
+      'Ativa',
+      'Concluída',
+      'Suspensa',
+      'Cancelada',
+    ]);
+    expect(linhas[1].querySelector('.selo')?.classList).toContain('selo--concluida');
+    expect(linhas[1].querySelectorAll('td')[4].textContent?.trim()).toBe('50,50 h');
+    expect([...el.querySelectorAll('th[scope="col"]')].map((th) => th.textContent?.trim())).toEqual([
+      'Número',
+      'Projeto',
+      'Fornecedor',
+      'Situação',
+      'Saldo de horas',
+    ]);
+  });
+
+  it('liga o número ao detalhe e descreve a régua em texto', async () => {
+    const el = await abrir();
+    await responder([os({ saldoHoras: '50.000000' })]);
+
+    expect(el.querySelector('tbody a')?.getAttribute('href')).toBe('/ordens-servico/id-1');
+    const regua = el.querySelector('.regua.regua--fina');
+    expect(regua?.getAttribute('role')).toBe('img');
+    expect(regua?.getAttribute('aria-label')).toBe('Saldo de 50,00 h de 150,00 h');
+    expect((regua?.querySelector('.regua__saldo') as HTMLElement).style.width).toBe('33.3333%');
+  });
+
+  it('deixa a régua vazia quando o total é zero', async () => {
+    const el = await abrir();
+    await responder([os({ horasTotais: '0.000000', saldoHoras: '0.000000' })]);
+    expect((el.querySelector('.regua__saldo') as HTMLElement).style.width).toBe('0%');
+  });
+
+  it('mostra o estado vazio com a frase, a dica e a ação', async () => {
+    const el = await abrir();
+    await responder([]);
+
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('.vazio')?.textContent).toContain('Nenhuma ordem de serviço cadastrada.');
+    const acao = el.querySelector('.vazio a.botao--principal');
+    expect(acao?.textContent?.trim()).toBe('Nova OS');
+    expect(acao?.getAttribute('href')).toBe('/ordens-servico/nova');
+  });
+
+  it('mostra a mensagem de erro de rede e recarrega ao tentar de novo', async () => {
+    const el = await abrir();
+    http.expectOne('/api/ordens-servico').error(new ProgressEvent('error'));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const alerta = el.querySelector('.alerta.alerta--erro');
+    expect(alerta?.getAttribute('role')).toBe('alert');
+    expect(alerta?.textContent).toContain('Não foi possível falar com o servidor.');
+
+    (alerta?.querySelector('button') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(el.querySelector('.alerta')).toBeNull();
+    await responder([os()]);
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('mostra a mensagem do servidor quando a API recusa', async () => {
+    const el = await abrir();
+    http
+      .expectOne('/api/ordens-servico')
+      .flush({ codigo: 'ERRO_INTERNO', mensagem: 'Falha no banco.' }, { status: 500, statusText: 'x' });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(el.querySelector('.alerta')?.textContent).toContain('Falha no banco.');
+  });
+
+  it('o botão Nova OS leva a /ordens-servico/nova', async () => {
+    const el = await abrir();
+    await responder([os()]);
+
+    const botao = el.querySelector('.cabecalho-pagina a.botao.botao--principal') as HTMLAnchorElement;
+    expect(botao.textContent?.trim()).toBe('Nova OS');
+    botao.click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/ordens-servico/nova');
+  });
+});

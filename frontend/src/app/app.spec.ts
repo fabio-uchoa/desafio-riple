@@ -1,38 +1,51 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { App } from './app';
 
-describe('App', () => {
-  let http: HttpTestingController;
+@Component({ template: '' })
+class Vazia {}
 
+describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: '', component: Vazia },
+          { path: 'ordens-servico', component: Vazia },
+        ]),
+      ],
     }).compileComponents();
-    http = TestBed.inject(HttpTestingController);
   });
 
-  function situacoesNaTela(element: HTMLElement): (string | undefined)[] {
-    return [...element.querySelectorAll('dd')].map((dd) => dd.textContent?.trim());
-  }
-
-  it('mostra API e banco funcionando quando a API responde ok', async () => {
+  it('mostra a marca e os dois links de navegação', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    http.expectOne('/api/health').flush({ api: 'ok', banco: 'ok' });
-    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
 
-    expect(situacoesNaTela(fixture.nativeElement)).toEqual(['Funcionando', 'Funcionando']);
+    expect(el.querySelector('.casco__marca')?.textContent?.trim()).toBe('Desafio Riple');
+    const links = [...el.querySelectorAll('.casco__nav a')];
+    expect(links.map((a) => a.textContent?.trim())).toEqual([
+      'Ordens de serviço',
+      'Situação dos serviços',
+    ]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/ordens-servico', '/']);
   });
 
-  it('mostra indisponível quando a API não responde', async () => {
+  it('marca só o link da página atual com aria-current', async () => {
+    const harness = await RouterTestingHarness.create();
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    http.expectOne('/api/health').flush('erro', { status: 502, statusText: 'Bad Gateway' });
-    await fixture.whenStable();
+    await harness.navigateByUrl('/ordens-servico');
+    fixture.detectChanges();
 
-    expect(situacoesNaTela(fixture.nativeElement)).toEqual(['Indisponível', 'Indisponível']);
+    const atuais = [...fixture.nativeElement.querySelectorAll('[aria-current="page"]')] as HTMLElement[];
+    expect(atuais.map((a) => a.textContent?.trim())).toEqual(['Ordens de serviço']);
   });
 });

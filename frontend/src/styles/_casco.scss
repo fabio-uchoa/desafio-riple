@@ -1,0 +1,47 @@
+.casco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-8);
+  min-height: 3.5rem;
+  padding: 0 var(--esp-8);
+  background: var(--cor-casco);
+  color: var(--cor-casco-texto);
+
+  :focus-visible {
+    outline-color: var(--cor-casco-texto);
+  }
+}
+
+.casco__marca {
+  font-size: var(--fonte-lg);
+  font-weight: 600;
+}
+
+.casco__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-6);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 3.5rem;
+    color: var(--cor-casco-texto-2);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    border-top: 2px solid transparent;
+    transition:
+      color var(--transicao),
+      border-color var(--transicao);
+
+    &:hover {
+      color: var(--cor-casco-texto);
+    }
+
+    &[aria-current='page'] {
+      color: var(--cor-casco-texto);
+      border-bottom-color: var(--cor-casco-texto);
+    }
+  }
+}

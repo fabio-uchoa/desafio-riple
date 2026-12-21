@@ -1,0 +1,31 @@
+.status {
+  max-width: 40rem;
+}
+
+.status dl {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+}
+
+.status dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--esp-3) var(--esp-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-painel);
+}
+
+.status dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ok {
+  color: var(--cor-ativa);
+}
+
+.falha {
+  color: var(--cor-erro);
+}

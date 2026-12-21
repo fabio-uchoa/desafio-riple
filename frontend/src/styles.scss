@@ -1,1 +1,9 @@
-/* You can add global styles to this file, and also import other style files */
+@use 'styles/tokens';
+@use 'styles/base';
+@use 'styles/casco';
+@use 'styles/conteudo';
+@use 'styles/botao';
+@use 'styles/tabela';
+@use 'styles/selo';
+@use 'styles/regua';
+@use 'styles/estados';

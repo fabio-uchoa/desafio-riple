@@ -1,0 +1,21 @@
+.conteudo {
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: var(--esp-6) var(--esp-8);
+}
+
+.cabecalho-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin: var(--esp-4) 0 var(--esp-4);
+
+  h1 {
+    margin: 0;
+    font-size: var(--fonte-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}

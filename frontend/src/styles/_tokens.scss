@@ -1,0 +1,54 @@
+:root {
+  --cor-casco: #123f4a;
+  --cor-casco-texto: #ffffff;
+  --cor-casco-texto-2: #c9dcdf;
+  --cor-fundo: #f4f6f5;
+  --cor-superficie: #ffffff;
+  --cor-superficie-2: #e9eeed;
+  --cor-linha-hover: #f7faf9;
+  --cor-borda: #cfd8d6;
+  --cor-borda-forte: #7f9491;
+  --cor-texto: #17262a;
+  --cor-texto-2: #4a5d61;
+  --cor-acao: #0f6b78;
+  --cor-acao-hover: #0b5762;
+  --cor-acao-texto: #ffffff;
+  --cor-regua-trilho: #c3d0ce;
+  --cor-erro: #a8322d;
+  --cor-erro-fundo: #fbeceb;
+  --cor-erro-borda: #e3b1ae;
+  --cor-ativa: #1c6b3a;
+  --cor-ativa-fundo: #e5f3ea;
+  --cor-ativa-borda: #9cccae;
+  --cor-suspensa: #8a5a00;
+  --cor-suspensa-fundo: #fdf3dc;
+  --cor-suspensa-borda: #e8c87a;
+  --cor-concluida: #2f4f7a;
+  --cor-concluida-fundo: #e7edf6;
+  --cor-concluida-borda: #a9bcd8;
+  --cor-cancelada: #8f2d2d;
+  --cor-cancelada-fundo: #f8e8e8;
+  --cor-cancelada-borda: #ddaaaa;
+
+  --fonte-familia: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fonte-xs: 0.8125rem;
+  --fonte-sm: 0.875rem;
+  --fonte-md: 1rem;
+  --fonte-lg: 1.125rem;
+  --fonte-xl: 1.375rem;
+  --fonte-2xl: 1.625rem;
+
+  --esp-1: 0.25rem;
+  --esp-2: 0.5rem;
+  --esp-3: 0.75rem;
+  --esp-4: 1rem;
+  --esp-6: 1.5rem;
+  --esp-8: 2rem;
+  --esp-12: 3rem;
+
+  --raio-controle: 6px;
+  --raio-painel: 8px;
+  --raio-selo: 4px;
+
+  --transicao: 150ms;
+}

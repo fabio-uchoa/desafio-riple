@@ -1,0 +1,19 @@
+.num-os {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.projeto-codigo {
+  margin-right: var(--esp-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.saldo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--esp-1);
+  white-space: nowrap;
+}
