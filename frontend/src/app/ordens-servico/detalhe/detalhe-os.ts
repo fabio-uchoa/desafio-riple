@@ -42,6 +42,8 @@ export class DetalheDaOs {
   protected readonly errosAlocacao = signal<Record<string, string>>({});
 
   private carga: Subscription | null = null;
+  /** Requisições em andamento da OS atual; todas são canceladas ao trocar de OS. */
+  private acoes = new Subscription();
   private idAtual = '';
 
   protected readonly editavel = computed(() => {
@@ -88,6 +90,9 @@ export class DetalheDaOs {
 
   private carregarInicial(id: string): void {
     this.carga?.unsubscribe();
+    this.acoes.unsubscribe();
+    this.acoes = new Subscription();
+    this.ocupado.set(false);
     this.idAtual = id;
     this.os.set(null);
     this.elegiveis.set([]);
@@ -121,17 +126,20 @@ export class DetalheDaOs {
 
   /** Relê o detalhe do servidor, sem trocar a tela por esqueleto. */
   private recarregar(aoTerminar?: () => void): void {
-    this.api.detalhar(this.idAtual).subscribe({
+    const id = this.idAtual;
+    this.acoes.add(this.api.detalhar(id).subscribe({
       next: (os) => {
+        if (id !== this.idAtual) return;
         this.os.set(os);
         this.ocupado.set(false);
         aoTerminar?.();
       },
       error: (e: unknown) => {
+        if (id !== this.idAtual) return;
         this.ocupado.set(false);
         this.erroSituacao.set(mensagemDeErro(e));
       },
-    });
+    }));
   }
 
   protected elegiveisDoItem(itemId: string): PessoaElegivel[] {
@@ -141,34 +149,40 @@ export class DetalheDaOs {
   }
 
   protected mudarSituacao(situacao: SituacaoOs): void {
+    if (this.ocupado()) return;
+    const id = this.idAtual;
     this.erroSituacao.set(null);
     this.ocupado.set(true);
     const confirmado = this.confirmando();
-    this.api.mudarSituacao(this.idAtual, situacao).subscribe({
-      next: () => {
-        this.confirmando.set(null);
-        this.recarregar(() => {
-          const alvo = confirmado ? this.host.nativeElement.querySelector(`#${IDS_BOTOES[confirmado]}`) : null;
-          this.focarDepois(alvo ? `#${IDS_BOTOES[confirmado!]}` : 'h1');
-        });
-      },
-      error: (e: unknown) => {
-        this.ocupado.set(false);
-        this.erroSituacao.set(mensagemDeErro(e));
-      },
-    });
+    this.acoes.add(
+      this.api.mudarSituacao(id, situacao).subscribe({
+        next: () => {
+          if (id !== this.idAtual) return;
+          this.confirmando.set(null);
+          this.recarregar(() => {
+            // Decide depois de renderizar: o botão de origem pode ter sumido (OS final).
+            this.focarDepois(confirmado ? [`#${IDS_BOTOES[confirmado]}`, 'h1'] : ['h1']);
+          });
+        },
+        error: (e: unknown) => {
+          if (id !== this.idAtual) return;
+          this.ocupado.set(false);
+          this.erroSituacao.set(mensagemDeErro(e));
+        },
+      }),
+    );
   }
 
   protected pedirConfirmacao(qual: Confirmavel): void {
     this.erroSituacao.set(null);
     this.confirmando.set(qual);
-    this.focarDepois('.confirmacao');
+    this.focarDepois(['.confirmacao']);
   }
 
   protected voltarDaConfirmacao(): void {
     const qual = this.confirmando();
     this.confirmando.set(null);
-    if (qual) this.focarDepois(`#${IDS_BOTOES[qual]}`);
+    if (qual) this.focarDepois([`#${IDS_BOTOES[qual]}`]);
   }
 
   protected escolher(itemId: string, pessoaId: string): void {
@@ -177,36 +191,58 @@ export class DetalheDaOs {
 
   protected alocar(itemId: string): void {
     const pessoaId = this.escolhas()[itemId];
-    if (!pessoaId) return;
+    if (!pessoaId || this.ocupado()) return;
+    const id = this.idAtual;
     this.errosAlocacao.update((e) => ({ ...e, [itemId]: '' }));
     this.ocupado.set(true);
-    this.api.alocar(this.idAtual, itemId, pessoaId).subscribe({
-      next: () => {
-        this.escolhas.update((e) => ({ ...e, [itemId]: '' }));
-        this.recarregar();
-      },
-      error: (e: unknown) => {
-        this.ocupado.set(false);
-        this.errosAlocacao.update((erros) => ({ ...erros, [itemId]: mensagemDeErro(e) }));
-      },
-    });
+    this.acoes.add(
+      this.api.alocar(id, itemId, pessoaId).subscribe({
+        next: () => {
+          if (id !== this.idAtual) return;
+          this.escolhas.update((e) => ({ ...e, [itemId]: '' }));
+          this.recarregar();
+        },
+        error: (e: unknown) => {
+          if (id !== this.idAtual) return;
+          this.ocupado.set(false);
+          this.errosAlocacao.update((erros) => ({ ...erros, [itemId]: mensagemDeErro(e) }));
+        },
+      }),
+    );
   }
 
   protected remover(itemId: string, pessoaId: string): void {
+    if (this.ocupado()) return;
+    const id = this.idAtual;
     this.errosAlocacao.update((e) => ({ ...e, [itemId]: '' }));
     this.ocupado.set(true);
-    this.api.desalocar(this.idAtual, itemId, pessoaId).subscribe({
-      next: () => this.recarregar(),
-      error: (e: unknown) => {
-        this.ocupado.set(false);
-        this.errosAlocacao.update((erros) => ({ ...erros, [itemId]: mensagemDeErro(e) }));
-      },
-    });
+    this.acoes.add(
+      this.api.desalocar(id, itemId, pessoaId).subscribe({
+        next: () => {
+          if (id !== this.idAtual) return;
+          this.recarregar();
+        },
+        error: (e: unknown) => {
+          if (id !== this.idAtual) return;
+          this.ocupado.set(false);
+          this.errosAlocacao.update((erros) => ({ ...erros, [itemId]: mensagemDeErro(e) }));
+        },
+      }),
+    );
   }
 
-  private focarDepois(seletor: string): void {
+  /** Foca o primeiro seletor que existir depois da próxima renderização. */
+  private focarDepois(seletores: string[]): void {
     afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>(seletor)?.focus(),
+      () => {
+        for (const seletor of seletores) {
+          const alvo = this.host.nativeElement.querySelector<HTMLElement>(seletor);
+          if (alvo) {
+            alvo.focus();
+            return;
+          }
+        }
+      },
       { injector: this.injector },
     );
   }

@@ -376,4 +376,85 @@ describe('DetalheOs', () => {
     await atualizar();
     expect(el.querySelector('h1')?.textContent).toContain('OS 2/2026');
   });
+
+  it('resposta atrasada da OS anterior não mexe na tela da nova OS', async () => {
+    await abrir();
+    botao('Suspender')!.click();
+    const patch = http.expectOne('/api/ordens-servico/id-1/situacao');
+    await TestBed.inject(Router).navigateByUrl('/ordens-servico/id-2');
+    expect(patch.cancelled).toBe(true);
+    http.expectOne('/api/ordens-servico/id-2').flush(detalhe({ id: 'id-2', numero: '2/2026' }));
+    http.expectOne('/api/ordens-servico/id-2/pessoas-elegiveis').flush(ELEGIVEIS);
+    await atualizar();
+    expect(el.querySelector('h1')?.textContent).toContain('OS 2/2026');
+    expect(botao('Suspender')!.disabled).toBe(false);
+    expect(el.querySelector('.alerta--erro')).toBeNull();
+    http.verify();
+  });
+
+  it('erro atrasado da OS anterior não aparece na nova OS', async () => {
+    await abrir();
+    const select = el.querySelectorAll<HTMLSelectElement>('select')[1];
+    select.value = 'pe-2';
+    select.dispatchEvent(new Event('change'));
+    await atualizar();
+    botao('Alocar', el.querySelectorAll('tbody tr')[1])!.click();
+    const post = http.expectOne('/api/ordens-servico/id-1/itens/i-2/alocacoes');
+    await TestBed.inject(Router).navigateByUrl('/ordens-servico/id-2');
+    expect(post.cancelled).toBe(true);
+    http.expectOne('/api/ordens-servico/id-2').flush(detalhe({ id: 'id-2', numero: '2/2026' }));
+    http.expectOne('/api/ordens-servico/id-2/pessoas-elegiveis').flush(ELEGIVEIS);
+    await atualizar();
+    expect(el.querySelector('.alerta--erro')).toBeNull();
+    expect(el.querySelectorAll<HTMLSelectElement>('select')[1].value).toBe('');
+  });
+
+  it('depois de confirmar Cancelar, o foco não fica no body', async () => {
+    await abrir();
+    botao('Cancelar')!.click();
+    await atualizar();
+    botao('Sim, cancelar a OS')!.click();
+    http.expectOne('/api/ordens-servico/id-1/situacao').flush({ id: 'id-1', situacao: 'cancelada' });
+    http.expectOne('/api/ordens-servico/id-1').flush(detalhe({ situacao: 'cancelada' }));
+    await atualizar();
+    expect(document.activeElement).toBe(el.querySelector('h1'));
+  });
+
+  it('clique duplo no mesmo ciclo envia uma só requisição de situação', async () => {
+    await abrir();
+    const b = botao('Suspender')!;
+    b.click();
+    b.click();
+    http.expectOne('/api/ordens-servico/id-1/situacao');
+  });
+
+  it('clique duplo em Sim, cancelar a OS envia uma só requisição', async () => {
+    await abrir();
+    botao('Cancelar')!.click();
+    await atualizar();
+    const b = botao('Sim, cancelar a OS')!;
+    b.click();
+    b.click();
+    http.expectOne('/api/ordens-servico/id-1/situacao');
+  });
+
+  it('clique duplo em Alocar envia um só POST', async () => {
+    await abrir();
+    const select = el.querySelectorAll<HTMLSelectElement>('select')[1];
+    select.value = 'pe-2';
+    select.dispatchEvent(new Event('change'));
+    await atualizar();
+    const b = botao('Alocar', el.querySelectorAll('tbody tr')[1])!;
+    b.click();
+    b.click();
+    http.expectOne('/api/ordens-servico/id-1/itens/i-2/alocacoes');
+  });
+
+  it('clique duplo em Remover envia um só DELETE', async () => {
+    await abrir();
+    const b = Array.from(el.querySelectorAll('button')).find((x) => x.textContent?.trim() === 'Remover')!;
+    b.click();
+    b.click();
+    http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes/pe-1');
+  });
 });
