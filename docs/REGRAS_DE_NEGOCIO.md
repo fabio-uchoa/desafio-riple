@@ -18,10 +18,42 @@ Fontes possíveis: código do repositório de referência, curso "Riple para bai
 
 | ID | Módulo | Regra | Fonte | Status |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| RN-01 | Cadastros | O CNPJ do fornecedor é único. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §5 (RN-F001) | Pendente |
+| RN-02 | Cadastros | Fornecedor inativo não recebe contrato novo. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §5 (RN-F002) | Pendente |
+| RN-03 | Cadastros | O número do contrato é único. O contrato é de um fornecedor e tem vigência de início e fim. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §5 (RN-C001) | Pendente |
+| RN-04 | Cadastros | Cada item de contrato tem perfil profissional, quantidade de horas e valor unitário. O valor do item é a quantidade vezes o valor unitário, e os totais do contrato são a soma dos itens. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §5 (itens de contrato, RN-C003) | Pendente |
+| RN-05 | Cadastros | A ESP é o orçamento de um cliente, com número único. O saldo disponível é o valor total menos o valor já comprometido em OS. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §6 (RN-E001, cálculo de saldo) | Pendente |
+| RN-06 | Cadastros | O código do projeto é único. O projeto tem ao menos uma ESP, e todas as ESPs dele são do mesmo cliente. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §7 (RN-P001 a RN-P003) | Pendente |
+| RN-07 | Cadastros | O projeto define se aceita apontamento sem OS. Se não aceita, todo apontamento precisa de uma OS. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §7 (RN-P004, RN-P005) | Pendente |
+| RN-08 | Cadastros | Unidades formam uma hierarquia sem limite de níveis (diretoria, superintendência, gerência, coordenadoria, assessoria, departamento, seção). | `docs/REGRAS_NEGOCIO_COMPLETO.md` §4 (RN-U002); tipos nas migrations de unidades | Pendente |
+| RN-09 | Ordem de serviço | O número da OS é único, no formato `N/AAAA`, e é digitado: o número oficial vem do cliente pelo SEI. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (RN-OS001); formato na migration `20260826120000_os_termo_contrato.sql` | Pendente |
+| RN-10 | Ordem de serviço | O processo SEI da OS segue o formato `359.NNNNNNNN/AAAA-NN`. | Restrição de formato nas migrations de `ordens_servico` | Pendente |
+| RN-11 | Ordem de serviço | A OS se liga a um contrato, a um projeto, a uma ESP e a uma unidade. A ESP tem de ser uma das ESPs do projeto. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (campos, RN-OS002) | Pendente |
+| RN-12 | Ordem de serviço | A vigência da OS fica dentro da vigência do contrato. | `docs/user_stories/US-067_CRUD_Ordem_Servico.md` (RN-002) | Pendente |
+| RN-13 | Ordem de serviço | A OS tem uma situação: ativa, suspensa, concluída ou cancelada. Ao ser criada, fica ativa. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (status de OS) | Pendente |
+| RN-14 | Ordem de serviço | Os itens da OS saem dos itens do contrato, cada um com horas alocadas. O valor unitário é copiado do contrato na criação. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (itens de OS, RN-C005) | Pendente |
+| RN-15 | Ordem de serviço | As horas alocadas num item da OS não passam do que sobra no item do contrato, descontado o que outras OS já alocaram. | `docs/user_stories/US-068_Gestao_Itens_OS.md` | Pendente |
+| RN-16 | Ordem de serviço | O valor da OS é a soma dos itens, e as horas totais são a soma das horas alocadas. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (RN-OS005, RN-OS006) | Pendente |
+| RN-17 | Ordem de serviço | Criar a OS compromete o valor dela na ESP, e cancelar libera esse valor. Não se cria OS maior que o saldo disponível da ESP. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §6 e §8 (RN-E003, RN-E004, RN-OS008 a RN-OS010); `docs/user_stories/US-067_CRUD_Ordem_Servico.md` (RN-001, RN-003) | Pendente |
+| RN-18 | Ordem de serviço | Toda movimentação da ESP fica num histórico com o valor, o saldo anterior e o saldo novo. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §6 (transações de ESP) | Pendente |
+| RN-19 | Ordem de serviço | Só pessoas da unidade da OS, ou de unidades abaixo dela, podem ser alocadas. A alocação liga a pessoa a um item da OS, sem horas por pessoa. Só quem está alocado aponta na OS. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §4 e §8 (RN-U005, RN-OS011, RN-OS012); migration que cria `colaborador_item_os` | Pendente |
+| RN-20 | Ordem de serviço | O saldo de horas da OS é horas totais menos horas consumidas. O consumo arredonda cada apontamento ao minuto antes de somar e conta só apontamentos enviados ou validados. | `docs/CALCULO_SALDO_OS.md` §1 e §2 | Pendente |
+| RN-21 | Ordem de serviço | A OS pode ser por horas, por pontos de função, mista ou provisória (cadastrada antes do número oficial, com aprovação do admin). | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (OS provisória); `docs/CALCULO_SALDO_OS.md` §1 | Fora do escopo: só OS por horas |
+
+## Decisões nossas
+
+Comportamentos que o Riple não documenta e que decidimos de forma provisória. Valem até o cliente confirmar ou corrigir.
+
+| ID | Decisão | Por quê | Data |
+| --- | --- | --- | --- |
+| DN-01 | Ativa pode ir para suspensa, concluída ou cancelada. Suspensa pode voltar a ativa ou ir para cancelada. Concluída e cancelada são finais. Só OS ativa ou suspensa pode ser editada ou receber alocação. | A documentação só define o efeito de cancelar | 21/12/2026 |
+| DN-02 | Contrato de fornecedor inativo não recebe OS nova. | Segue o espírito da RN-02 | 21/12/2026 |
+| DN-03 | Um item da OS pode ser reduzido ou tirado, desde que não fique abaixo das horas já consumidas. A diferença de valor volta para o saldo da ESP. | A documentação não trata a edição de itens | 21/12/2026 |
+| DN-04 | A regra da unidade (RN-19) vale só no momento de alocar. Mudar a lotação depois não desfaz a alocação. | A documentação não trata o caso | 21/12/2026 |
 
 ## Dúvidas em aberto
 
 Comportamentos que ainda não foram confirmados. Vão para Victor ou João Pedro.
 
-- [ ]
+- [ ] A ESP pode ser modelada com valores em reais fictícios? As regras do desafio dizem "nada de valores ou números comerciais". Se não puder, a trava da RN-17 passa a usar horas.
+- [ ] As decisões DN-01 a DN-04 batem com o que o Riple faz na prática?
