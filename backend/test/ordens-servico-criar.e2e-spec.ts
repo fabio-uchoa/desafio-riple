@@ -6,6 +6,7 @@ import { criarApp } from './helpers/app.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
+const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 
 describe('Criar OS (e2e)', () => {
   let app: INestApplication;
@@ -153,6 +154,16 @@ describe('Criar OS (e2e)', () => {
           contratoId: ids.c2,
           itens: [{ itemContratoId: ids['Suporte'], horas: 10 }],
         }),
+      () => ids.esp1,
+    ],
+    [
+      'OS_CONTRATO_INEXISTENTE',
+      () => base({ contratoId: INEXISTENTE }),
+      () => ids.esp1,
+    ],
+    [
+      'OS_UNIDADE_INEXISTENTE',
+      () => base({ unidadeId: INEXISTENTE }),
       () => ids.esp1,
     ],
     [

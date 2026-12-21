@@ -216,7 +216,9 @@ describe('Editar OS e mudar situação (e2e)', () => {
 
   it('o saldo do item ignora a própria OS', async () => {
     // Gerente tem 500 h: a OS usa 500 e é editada para 500 de novo.
-    const gerente = [{ itemContratoId: ids['Gerente de Projetos'], horas: 500 }];
+    const gerente = [
+      { itemContratoId: ids['Gerente de Projetos'], horas: 500 },
+    ];
     await put(osId, base({ itens: gerente })).expect(200);
     await put(osId, base({ itens: gerente })).expect(200);
     const res = await put(
@@ -281,10 +283,9 @@ describe('Editar OS e mudar situação (e2e)', () => {
   });
 
   it('mudar para ESP sem saldo não muda nada', async () => {
-    await put(
-      osId,
-      base({ espId: ids.esp2, itens: itens(100, 700) }),
-    ).expect(422);
+    await put(osId, base({ espId: ids.esp2, itens: itens(100, 700) })).expect(
+      422,
+    );
     await estadoIntacto();
   });
 
@@ -379,6 +380,21 @@ describe('Editar OS e mudar situação (e2e)', () => {
     await put(osId, base({ itens: itens(100, 30) })).expect(200);
     expect(await esp(ids.esp1)).toBe('12400.00');
   });
+
+  it.each([
+    ['OS_CONTRATO_INEXISTENTE', 'contratoId'],
+    ['OS_UNIDADE_INEXISTENTE', 'unidadeId'],
+  ])(
+    'id inexistente no corpo responde 422 %s sem mexer em nada',
+    async (codigo, campo) => {
+      const res = await put(
+        osId,
+        base({ [campo]: '00000000-0000-4000-8000-000000000000' }),
+      ).expect(422);
+      expect(res.body).toEqual({ codigo, mensagem: expect.any(String) });
+      await estadoIntacto();
+    },
+  );
 
   it('erro de regra na edição não mexe em nada', async () => {
     const res = await put(osId, base({ numero: 'x' })).expect(422);

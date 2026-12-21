@@ -297,8 +297,12 @@ export class OrdensServicoService {
         'SELECT 1 FROM pessoas WHERE id = $1',
         [pessoaId],
       );
-      if (pessoa.length === 0)
-        throw new NotFoundException('Pessoa não encontrada.');
+      if (pessoa.length === 0) {
+        throw new ErroRegra(
+          'OS_PESSOA_INEXISTENTE',
+          'A pessoa informada não existe.',
+        );
+      }
       if (!(await elegiveis(m, id)).some((p) => p.id === pessoaId)) {
         throw new ErroRegra(
           'OS_PESSOA_FORA_DA_UNIDADE',
@@ -421,17 +425,25 @@ async function validarNaTransacao(
         WHERE c.id = $1`,
       [e.contratoId],
     );
-  // Contrato e unidade inexistentes: 404 (id inválido na rota). Projeto/ESP inexistentes caem em
-  // OS_ESP_FORA_DO_PROJETO, pois a ESP é validada junto do vínculo com o projeto.
-  if (contratos.length === 0)
-    throw new NotFoundException('Contrato não encontrado.');
+  // Id inexistente no corpo é regra (422), não 404 (que fica para o id da rota). Projeto/ESP
+  // inexistentes caem em OS_ESP_FORA_DO_PROJETO, pois a ESP é validada junto do vínculo com o projeto.
+  if (contratos.length === 0) {
+    throw new ErroRegra(
+      'OS_CONTRATO_INEXISTENTE',
+      'O contrato informado não existe.',
+    );
+  }
   const contrato = contratos[0];
   const unidade: unknown[] = await m.query(
     'SELECT 1 FROM unidades WHERE id = $1',
     [e.unidadeId],
   );
-  if (unidade.length === 0)
-    throw new NotFoundException('Unidade não encontrada.');
+  if (unidade.length === 0) {
+    throw new ErroRegra(
+      'OS_UNIDADE_INEXISTENTE',
+      'A unidade informada não existe.',
+    );
+  }
 
   if (
     !vigenciaDentroDoContrato(

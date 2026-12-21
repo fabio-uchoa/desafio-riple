@@ -62,7 +62,12 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     r.un = await um(
       `SELECT id FROM unidades WHERE nome = 'Gerência de Sistemas'`,
     );
-    for (const nome of ['Ana Souza', 'Bruno Lima', 'Carla Dias', 'Diego Alves']) {
+    for (const nome of [
+      'Ana Souza',
+      'Bruno Lima',
+      'Carla Dias',
+      'Diego Alves',
+    ]) {
       r[nome] = await um('SELECT id FROM pessoas WHERE nome = $1', [nome]);
     }
     return r;
@@ -91,7 +96,9 @@ describe('Alocação de pessoas na OS (e2e)', () => {
       .post(`/api/ordens-servico/${os}/itens/${item}/alocacoes`)
       .send({ pessoaId });
   const remover = (item: string, pessoaId: string, os = osId) =>
-    http().delete(`/api/ordens-servico/${os}/itens/${item}/alocacoes/${pessoaId}`);
+    http().delete(
+      `/api/ordens-servico/${os}/itens/${item}/alocacoes/${pessoaId}`,
+    );
   const total = async () =>
     (await ds.query('SELECT 1 FROM alocacoes')).length as number;
 
@@ -161,10 +168,9 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     expect(await total()).toBe(1);
   });
 
-  it('404 para OS, item ou pessoa inexistente, e para item de outra OS', async () => {
+  it('404 para OS ou item inexistente na rota, e para item de outra OS', async () => {
     await alocar(itemA, ids['Bruno Lima'], INEXISTENTE).expect(404);
     await alocar(INEXISTENTE, ids['Bruno Lima']).expect(404);
-    await alocar(itemA, INEXISTENTE).expect(404);
 
     const outra = await http()
       .post('/api/ordens-servico')
@@ -175,6 +181,15 @@ describe('Alocação de pessoas na OS (e2e)', () => {
       })
       .expect(201);
     await alocar(itemA, ids['Bruno Lima'], outra.body.id).expect(404);
+    expect(await total()).toBe(0);
+  });
+
+  it('pessoa inexistente no corpo responde 422 OS_PESSOA_INEXISTENTE', async () => {
+    const res = await alocar(itemA, INEXISTENTE).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_PESSOA_INEXISTENTE',
+      mensagem: expect.any(String),
+    });
     expect(await total()).toBe(0);
   });
 

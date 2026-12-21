@@ -33,6 +33,8 @@
 | `OS_ESP_FORA_DO_PROJETO` | RN-11 | ESP não está entre as ESPs do projeto |
 | `OS_VIGENCIA_FORA_DO_CONTRATO` | RN-12 | início antes do contrato ou fim depois dele, ou início depois do fim |
 | `OS_FORNECEDOR_INATIVO` | DN-02 | fornecedor do contrato inativo (na criação, ou na edição que muda a OS para outro contrato) |
+| `OS_CONTRATO_INEXISTENTE` | — | `contratoId` do corpo não existe |
+| `OS_UNIDADE_INEXISTENTE` | — | `unidadeId` do corpo não existe |
 | `OS_ITEM_DE_OUTRO_CONTRATO` | RN-14 | item informado não pertence ao contrato da OS |
 | `OS_ITEM_REPETIDO` | RN-14 | mesmo item de contrato duas vezes na OS |
 | `OS_SEM_ITENS` | RN-14 | lista de itens vazia |
@@ -43,6 +45,7 @@
 | `OS_NAO_EDITAVEL` | DN-01 | edição ou alocação em OS concluída ou cancelada |
 | `OS_PESSOA_FORA_DA_UNIDADE` | RN-19 | pessoa não lotada na unidade da OS nem abaixo dela |
 | `OS_PESSOA_JA_ALOCADA` | RN-19 | pessoa já alocada no mesmo item |
+| `OS_PESSOA_INEXISTENTE` | — | `pessoaId` do corpo da alocação não existe |
 
 ## Foco de revisão
 
