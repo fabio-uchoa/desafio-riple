@@ -1,0 +1,28 @@
+.confirmacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
+  padding: var(--esp-3) var(--esp-4);
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio-painel);
+
+  p {
+    flex: 1 1 20rem;
+    margin: 0;
+    max-width: 48rem;
+    font-weight: 600;
+  }
+}
+
+.confirmacao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.confirmacao:focus-visible {
+  outline: 2px solid var(--cor-acao);
+  outline-offset: 2px;
+}

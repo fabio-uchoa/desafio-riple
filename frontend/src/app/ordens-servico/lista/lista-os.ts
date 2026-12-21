@@ -2,14 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarHoras } from '../../formatacao';
-import { OrdensServicoApi, ResumoOs, SituacaoOs } from '../ordens-servico.api';
-
-const ROTULOS: Record<SituacaoOs, string> = {
-  ativa: 'Ativa',
-  suspensa: 'Suspensa',
-  concluida: 'Concluída',
-  cancelada: 'Cancelada',
-};
+import { OrdensServicoApi, ResumoOs } from '../ordens-servico.api';
+import { larguraDoSaldo, ROTULOS_SITUACAO } from '../situacao-os';
 
 interface LinhaOs {
   os: ResumoOs;
@@ -36,15 +30,12 @@ export class ListaOs {
     this.ordens().map((os) => {
       const saldo = formatarHoras(os.saldoHoras);
       const total = formatarHoras(os.horasTotais);
-      // Só para desenhar a régua: o dado exibido vem sempre do texto decimal.
-      const totalNumero = Number(os.horasTotais);
-      const razao = totalNumero > 0 ? Math.min(Math.max(Number(os.saldoHoras) / totalNumero, 0), 1) : 0;
       return {
         os,
-        situacao: ROTULOS[os.situacao],
+        situacao: ROTULOS_SITUACAO[os.situacao],
         saldo,
         descricaoRegua: `Saldo de ${saldo} de ${total}`,
-        larguraSaldo: `${Number((razao * 100).toFixed(4))}%`,
+        larguraSaldo: larguraDoSaldo(os.saldoHoras, os.horasTotais),
       };
     }),
   );
