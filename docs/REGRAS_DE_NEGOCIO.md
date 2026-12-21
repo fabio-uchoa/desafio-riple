@@ -50,6 +50,7 @@ Comportamentos que o Riple não documenta e que decidimos de forma provisória. 
 | DN-02 | Contrato de fornecedor inativo não recebe OS nova. | Segue o espírito da RN-02 | 21/12/2026 |
 | DN-03 | Um item da OS pode ser reduzido ou tirado, desde que não fique abaixo das horas já consumidas. A diferença de valor volta para o saldo da ESP. | A documentação não trata a edição de itens | 21/12/2026 |
 | DN-04 | A regra da unidade (RN-19) vale só no momento de alocar. Mudar a lotação depois não desfaz a alocação. | A documentação não trata o caso | 21/12/2026 |
+| DN-05 | A unidade da OS é obrigatória. No Riple ela é opcional, mas fortemente recomendada (`docs/REGRAS_NEGOCIO_COMPLETO.md` §8, RN-OS004). | A regra de alocação (RN-19) depende da unidade: sem ela não há como saber quem pode ser alocado | 21/12/2026 |
 
 ## Dúvidas em aberto
 
@@ -57,3 +58,6 @@ Comportamentos que ainda não foram confirmados. Vão para Victor ou João Pedro
 
 - [ ] A ESP pode ser modelada com valores em reais fictícios? As regras do desafio dizem "nada de valores ou números comerciais". Se não puder, a trava da RN-17 passa a usar horas.
 - [ ] As decisões DN-01 a DN-04 batem com o que o Riple faz na prática?
+- [ ] DN-05: tornar a unidade da OS obrigatória é aceitável? No Riple ela é opcional.
+- [ ] Mudar a unidade de uma OS que já tem pessoas alocadas: o Riple recusa a mudança, tira quem fica fora da nova unidade ou mantém todo mundo? Hoje o projeto mantém, no espírito da DN-04.
+- [ ] Ao concluir uma OS, a parte do valor que não foi usada volta para a ESP? Hoje só o cancelamento devolve.
