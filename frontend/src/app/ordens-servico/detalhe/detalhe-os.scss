@@ -91,6 +91,15 @@ h2 {
   text-align: right;
 }
 
+// Em tela estreita os três valores quebram linha: alinhados à esquerda, o rótulo
+// fica sobre o número em vez de recuado.
+@media (max-width: 48rem) {
+  .quadro-horas__saldo,
+  .quadro-horas__totais {
+    text-align: left;
+  }
+}
+
 .vinculos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));

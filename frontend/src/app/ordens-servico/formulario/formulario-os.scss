@@ -102,12 +102,25 @@
     padding-top: var(--esp-1);
   }
 
+  // A regra global de título da primeira célula não vale aqui: a célula do item é um
+  // campo, e a da confirmação é texto corrido.
+  .tabela.tabela--empilhada tbody td.coluna-item,
+  .tabela.tabela--empilhada tbody .linha-confirmacao td {
+    font-size: var(--fonte-sm);
+    font-weight: 400;
+  }
+
   .linha-confirmacao td {
     display: block;
     padding: 0;
   }
 
-  .linha-confirmacao {
-    padding-block: 0;
+  // A confirmação fica colada ao item que ela pergunta: sem divisória entre os dois.
+  .tabela.tabela--empilhada tbody tr:has(+ .linha-confirmacao) {
+    border-bottom: 0;
+  }
+
+  .tabela.tabela--empilhada tbody tr.linha-confirmacao {
+    padding-top: 0;
   }
 }
