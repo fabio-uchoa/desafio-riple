@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { migrations } from './database/migrations/index.js';
 import { HealthModule } from './health/health.module.js';
 
 @Module({
@@ -18,6 +19,8 @@ import { HealthModule } from './health/health.module.js';
         autoLoadEntities: true,
         // O schema vai ser controlado por migrations, nunca gerado sozinho.
         synchronize: false,
+        migrations,
+        migrationsRun: true,
       }),
     }),
     HealthModule,
