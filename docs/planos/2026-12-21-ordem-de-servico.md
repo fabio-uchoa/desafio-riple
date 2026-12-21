@@ -54,7 +54,7 @@
 
 ---
 
-### Tarefa 1: Banco de teste e migration da cadeia
+### Task 1: Banco de teste e migration da cadeia
 
 **Arquivos:**
 - Criar: `docker/initdb/01-banco-de-teste.sql` (cria o banco `riple_test` para o usuário `riple`)
@@ -106,7 +106,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 2: Dados de exemplo fictícios
+### Task 2: Dados de exemplo fictícios
 
 **Arquivos:**
 - Criar: `backend/src/database/seed.ts`, `backend/src/database/executar-seed.ts`
@@ -133,7 +133,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 3: Regras puras da OS
+### Task 3: Regras puras da OS
 
 **Arquivos:**
 - Criar: `backend/src/ordens-servico/regras.ts`
@@ -163,7 +163,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 4: Consultas de apoio ao formulário da OS
+### Task 4: Consultas de apoio ao formulário da OS
 
 **Arquivos:**
 - Criar: `backend/src/consultas/consultas.module.ts`, `consultas.controller.ts`, `consultas.service.ts`
@@ -186,7 +186,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 5: Criar OS
+### Task 5: Criar OS
 
 **Arquivos:**
 - Criar: `backend/src/ordens-servico/ordens-servico.module.ts`, `ordens-servico.controller.ts`, `ordens-servico.service.ts`, `dto.ts`, `erro-regra.ts`
@@ -216,7 +216,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 6: Editar OS e mudar a situação
+### Task 6: Editar OS e mudar a situação
 
 **Arquivos:**
 - Modificar: `backend/src/ordens-servico/ordens-servico.controller.ts`, `ordens-servico.service.ts`, `dto.ts`
@@ -246,7 +246,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 7: Alocar pessoas
+### Task 7: Alocar pessoas
 
 **Arquivos:**
 - Modificar: `backend/src/ordens-servico/ordens-servico.controller.ts`, `ordens-servico.service.ts`
@@ -273,7 +273,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 8: Listar e detalhar OS
+### Task 8: Listar e detalhar OS
 
 **Arquivos:**
 - Modificar: `backend/src/ordens-servico/ordens-servico.controller.ts`, `ordens-servico.service.ts`
@@ -293,7 +293,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 9: Tela de lista de OS
+### Task 9: Tela de lista de OS
 
 **Arquivos:**
 - Criar: `frontend/src/app/ordens-servico/ordens-servico.api.ts` (cliente HTTP de todas as rotas das Tarefas 4 a 8, com os tipos das respostas)
@@ -313,7 +313,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 10: Formulário de OS (criar e editar)
+### Task 10: Formulário de OS (criar e editar)
 
 **Arquivos:**
 - Criar: `frontend/src/app/ordens-servico/formulario/formulario-os.ts`, `.html`, `.scss`, `.spec.ts`
@@ -337,7 +337,7 @@ Expected: FAIL (tabelas não existem).
 
 ---
 
-### Tarefa 11: Detalhe da OS com situação e alocação
+### Task 11: Detalhe da OS com situação e alocação
 
 **Arquivos:**
 - Criar: `frontend/src/app/ordens-servico/detalhe/detalhe-os.ts`, `.html`, `.scss`, `.spec.ts`
