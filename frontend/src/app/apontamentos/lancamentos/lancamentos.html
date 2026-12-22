@@ -8,7 +8,14 @@
     <h2 id="titulo-lancar">{{ editando() ? 'Editar lançamento' : 'Lançar horas' }}</h2>
   </div>
 
-  @if (itens() === null) {
+  @if (semPessoa()) {
+    <div class="alerta alerta--erro" role="alert">
+      <p class="alerta__texto">
+        <svg appIcone="alerta"></svg>Não foi possível saber quem está agindo. Escolha com quem
+        agir no seletor "Agindo como".
+      </p>
+    </div>
+  } @else if (itens() === null) {
     @if (erroItens(); as mensagem) {
       <div class="alerta alerta--erro" role="alert">
         <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
@@ -165,7 +172,9 @@
     }
   </div>
 
-  @if (erroMes(); as mensagem) {
+  @if (semPessoa()) {
+    <!-- O aviso de quem está agindo já está no alto da tela; aqui o mês fica sem esqueleto. -->
+  } @else if (erroMes(); as mensagem) {
     <div class="alerta alerta--erro" role="alert">
       <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
       <button type="button" class="botao" (click)="recarregarMes()">Tentar de novo</button>
@@ -230,9 +239,10 @@
                       type="button"
                       class="botao botao--compacto"
                       [id]="'editar-' + linha.l.id"
+                      [disabled]="salvando()"
                       (click)="editar(linha.l)"
                     >
-                      Editar<span class="visualmente-oculto"> o lançamento de {{ linha.dia }}</span>
+                      Editar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
                     </button>
                   }
                   @if (linha.podeExcluir) {
@@ -240,11 +250,10 @@
                       type="button"
                       class="botao botao--compacto botao--perigo"
                       [id]="'excluir-' + linha.l.id"
+                      [disabled]="salvando()"
                       (click)="pedirExclusao(linha.l)"
                     >
-                      Excluir<span class="visualmente-oculto">
-                        o lançamento de {{ linha.dia }}</span
-                      >
+                      Excluir<span class="visualmente-oculto"> {{ linha.descricao }}</span>
                     </button>
                   }
                 </td>

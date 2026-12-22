@@ -421,6 +421,95 @@ describe('Lancamentos', () => {
     expect(opcoes).not.toContain('2/2026 · Analista de Sistemas');
   });
 
+  it('durante o salvamento, Editar e Excluir das linhas ficam desabilitados', async () => {
+    await montar();
+    escolher('#campo-item', 'i1');
+    digitar('#campo-horas', '7:30');
+    digitar('#campo-atividade', 'Ajuste');
+    botao('Lançar').click();
+    await atualizar();
+    const post = http.expectOne((r) => r.url === '/api/apontamentos' && r.method === 'POST');
+
+    expect(botao('Editar', linhas()[0]).disabled).toBe(true);
+    expect(botao('Excluir', linhas()[0]).disabled).toBe(true);
+    expect(botao('Excluir', linhas()[2]).disabled).toBe(true);
+    // O clique não abre edição nem confirmação enquanto o POST está no ar.
+    botao('Editar', linhas()[0]).dispatchEvent(new Event('click'));
+    botao('Excluir', linhas()[2]).dispatchEvent(new Event('click'));
+    await atualizar();
+    expect(el.querySelector('.confirmacao')).toBeNull();
+    expect(() => botao('Cancelar edição')).toThrow();
+
+    post.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
+    await atualizar();
+    pedidoDoMes('2026-12').flush(MES);
+    pedidoDosItens().flush(ITENS);
+    await atualizar();
+    expect(botao('Editar', linhas()[0]).disabled).toBe(false);
+  });
+
+  it('trocar para um gestor não faz requisição de apontamentos', async () => {
+    await montar();
+    TestBed.inject(PerfilAtual).escolher('p1');
+    await atualizar();
+    http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
+  });
+
+  it('o nome dos botões da linha diz horas, dia e OS', async () => {
+    await montar();
+    const nome = (b: HTMLButtonElement) => b.textContent?.replace(/\s+/g, ' ').trim();
+    expect(nome(botao('Editar', linhas()[0]))).toBe(
+      'Editar o lançamento de 7:30 h em 22/12, 2/2026',
+    );
+    expect(nome(botao('Excluir', linhas()[2]))).toBe(
+      'Excluir o lançamento de 8:00 h em 18/12, 2/2026',
+    );
+  });
+
+  it('sem pessoa depois de carregar o perfil, mostra erro curto no lugar do esqueleto', async () => {
+    fixture = TestBed.createComponent(Lancamentos);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    http.expectOne('/api/pessoas').flush(null, { status: 500, statusText: 'Erro' });
+    await atualizar();
+    await atualizar();
+    expect(el.querySelector('.esqueleto')).toBeNull();
+    expect(el.textContent).toContain('Escolha com quem agir no seletor "Agindo como".');
+    // O mês já começa no mês de hoje, mesmo sem pessoa.
+    expect(el.textContent).toContain('Dezembro de 2026');
+    http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
+  });
+
+  it('o erro do servidor some ao mudar um campo ou trocar de mês', async () => {
+    await montar();
+    escolher('#campo-item', 'i2');
+    digitar('#campo-horas', '20:00');
+    digitar('#campo-atividade', 'Correção');
+    const falhar = async () => {
+      botao('Lançar').click();
+      await atualizar();
+      http
+        .expectOne((r) => r.url === '/api/apontamentos' && r.method === 'POST')
+        .flush(
+          { codigo: 'AP_SEM_SALDO', mensagem: 'Sem saldo.' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await atualizar();
+      expect(campo('.lancar__fim').textContent).toContain('Sem saldo.');
+    };
+
+    await falhar();
+    digitar('#campo-horas', '19:00');
+    await atualizar();
+    expect(campo('.lancar__fim').querySelector('[role="alert"]')).toBeNull();
+
+    await falhar();
+    botao('Mês anterior').click();
+    await atualizar();
+    expect(campo('.lancar__fim').querySelector('[role="alert"]')).toBeNull();
+    pedidoDoMes('2026-11').flush(MES_VAZIO('2026-11'));
+  });
+
   it('erro ao carregar o mês mostra a mensagem e tenta de novo', async () => {
     const perfil = TestBed.inject(PerfilAtual);
     const pronto = perfil.garantirCarregado();

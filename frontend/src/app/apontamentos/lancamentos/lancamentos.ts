@@ -106,6 +106,8 @@ interface LinhaLancamento {
   item: string;
   horas: string;
   rotuloSituacao: string;
+  /** Complemento do nome dos botões: "o lançamento de 7:30 h em 22/12, 2/2026". */
+  descricao: string;
   podeEditar: boolean;
   podeExcluir: boolean;
 }
@@ -155,7 +157,10 @@ export class Lancamentos {
   protected readonly itens = signal<readonly ItemDisponivel[] | null>(null);
   protected readonly erroItens = signal<string | null>(null);
 
-  protected readonly mes = signal('');
+  protected readonly hoje = computed(() => this.relogio.hoje());
+  private readonly mesDeHoje = computed(() => this.hoje().slice(0, 7));
+
+  protected readonly mes = signal(this.mesDeHoje());
   protected readonly dadosMes = signal<LancamentosDoMes | null>(null);
   protected readonly erroMes = signal<string | null>(null);
 
@@ -166,6 +171,8 @@ export class Lancamentos {
   protected readonly erroServidor = signal<string | null>(null);
   protected readonly erroExclusao = signal<string | null>(null);
   private readonly tentou = signal(false);
+  /** A lista de pessoas carregou (ou falhou) e não há ninguém agindo: a tela não tem o que pedir. */
+  protected readonly semPessoa = signal(false);
 
   private readonly pedidosItens = new Subject<void>();
   private readonly pedidosMes = new Subject<string>();
@@ -175,9 +182,6 @@ export class Lancamentos {
   });
 
   // ---- derivados ----
-
-  protected readonly hoje = computed(() => this.relogio.hoje());
-  private readonly mesDeHoje = computed(() => this.hoje().slice(0, 7));
 
   protected readonly semItens = computed(() => this.itens()?.length === 0);
 
@@ -232,6 +236,7 @@ export class Lancamentos {
       item: `${l.os.numero} · ${l.perfil}`,
       horas: formatarMinutos(l.minutos),
       rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
+      descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${formatarData(l.data).slice(0, 5)}, ${l.os.numero}`,
       podeEditar: comItens && l.situacao === 'pendente',
       podeExcluir: l.situacao === 'pendente' || l.situacao === 'recusado',
     }));
@@ -272,11 +277,21 @@ export class Lancamentos {
 
     this.form.disable({ emitEvent: false });
     // Trocar a pessoa no seletor leva à mesma URL, que o roteador ignora: a tela reage sozinha.
+    // Só a pessoa alocada tem apontamentos: ao trocar para um gestor, nada é pedido (seria 403)
+    // e a tela espera a navegação para o início do gestor.
     effect(() => {
-      const id = this.perfil.atual()?.id ?? null;
+      const atual = this.perfil.atual();
+      const id = atual?.papel === 'alocada' ? atual.id : null;
       untracked(() => this.trocarPessoa(id));
     });
-    void this.perfil.garantirCarregado();
+    // Sem ninguém agindo depois da carga, um erro curto toma o lugar do esqueleto.
+    void this.perfil.garantirCarregado().then(() => {
+      this.semPessoa.set(this.perfil.atual() === null);
+    });
+    // 5: o erro do servidor era sobre o que estava no formulário; mexeu, ele some.
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.erroServidor.set(null));
   }
 
   // ---- carga ----
@@ -299,6 +314,7 @@ export class Lancamentos {
     this.dadosMes.set(null);
     this.erroMes.set(null);
     if (!id) return;
+    this.semPessoa.set(false);
     this.pedidosItens.next();
     this.pedidosMes.next(this.mes());
   }
@@ -335,6 +351,7 @@ export class Lancamentos {
 
   protected irParaMes(delta: number): void {
     this.confirmando.set(null);
+    this.erroServidor.set(null);
     this.erroExclusao.set(null);
     this.mes.set(somarMeses(this.mes(), delta));
     this.dadosMes.set(null);
@@ -420,6 +437,8 @@ export class Lancamentos {
   }
 
   protected editar(l: Lancamento): void {
+    // Com um POST/PUT no ar, a edição nova se perderia quando ele voltasse e limpasse o formulário.
+    if (this.salvando()) return;
     this.confirmando.set(null);
     this.erroExclusao.set(null);
     this.erroServidor.set(null);
@@ -448,6 +467,7 @@ export class Lancamentos {
   // ---- excluir ----
 
   protected pedirExclusao(l: Lancamento): void {
+    if (this.salvando()) return;
     this.erroExclusao.set(null);
     this.confirmando.set(l.id);
     this.focarDepois(['.confirmacao']);

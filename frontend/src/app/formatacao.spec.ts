@@ -86,6 +86,11 @@ describe('minutos de lançamento', () => {
     expect(formatarMinutos(-65)).toBe('-1:05');
   });
 
+  it('formatarMinutos não escreve "-0:00" para frações negativas que truncam em zero', () => {
+    expect(formatarMinutos(-0.5)).toBe('0:00');
+    expect(formatarMinutos(-0)).toBe('0:00');
+  });
+
   it('lerMinutos aceita H:MM, HH:MM e horas inteiras', () => {
     expect(lerMinutos('7:30')).toBe(450);
     expect(lerMinutos('07:30')).toBe(450);

@@ -79,8 +79,10 @@ export function formatarData(data: string): string {
 
 /** Minutos inteiros como "H:MM" (450 vira "7:30"; 6720 vira "112:00"). */
 export function formatarMinutos(minutos: number): string {
-  const sinal = minutos < 0 ? '-' : '';
-  const total = Math.abs(Math.trunc(minutos));
+  // O sinal sai do valor já truncado: -0,5 minuto vira "0:00", não "-0:00".
+  const truncado = Math.trunc(minutos);
+  const sinal = truncado < 0 ? '-' : '';
+  const total = Math.abs(truncado);
   return `${sinal}${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
