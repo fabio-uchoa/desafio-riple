@@ -104,7 +104,7 @@ Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) 
 
 Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
 
-O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Ana, Bruno e Carla têm login (veja [Logins de teste](#logins-de-teste)); a conta do Diego é a inativa, então ele não entra. Há lançamentos de exemplo nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96,00 h consumidas de 127,25 h, 75%, em atenção.
+O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Ana, Bruno e Carla têm login (veja [Logins de teste](#logins-de-teste)); a conta do Diego é a inativa, então ele não entra. Há lançamentos de exemplo, todos com entrada e saída, nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96,00 h consumidas de 127,25 h, 75%, em atenção.
 
 ### Telas
 
@@ -115,8 +115,8 @@ O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
-| `/apontamentos` | O ATE lança as horas do dia (data, item da OS, horas em H:MM e atividade) e vê quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, edita ou exclui o pendente e exclui o recusado |
-| `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Por enquanto abre só pelo endereço: o link a partir do lançamento ainda não existe |
+| `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, edita ou exclui o pendente e exclui o recusado |
+| `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos pendentes das OS da unidade dele e das abaixo, aprova vários de uma vez ou recusa um com motivo |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
@@ -135,11 +135,11 @@ Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Ent
 #### Apontamento e aprovação
 
 1. Entre como Carla Dias (`carla@exemplo.test`, senha `Carla@2026`). Ela já começa em "Apontamentos", e o menu não tem "Ordens de serviço".
-2. Com a data de hoje e o item `2/2026 · Analista de Sistemas`, lance 7:30 h com uma atividade. A tela mostra antes quanto ainda cabe no item, e a linha nova aparece no mês como pendente.
-3. Tente lançar 13:00 h no mesmo dia: a soma do dia passaria de 20:00 h e a API recusa, com a mensagem junto do botão.
+2. Com a data de hoje e o item `2/2026 · Analista de Sistemas`, lance das 08:00 às 17:00 com uma atividade. Se ainda não passou das 17:00, use a data de ontem: a saída não pode ser depois de agora. A tela mostra a conta ("9:00 menos 1:00 de almoço = 8:00") e quanto ainda cabe no item, e a linha nova aparece no mês como pendente. Clique em `2/2026` na linha para abrir a OS, sem valores.
+3. Tente lançar de novo no mesmo horário: a API recusa porque os horários se sobrepõem, com a mensagem junto do botão. Troque a saída para 14:00 e veja a conta sem o desconto; com 14:01, o almoço volta a ser descontado.
 4. Saia e entre como Ana Souza (`gestor@exemplo.test`, senha `Gestor@2026`). Abra "Aprovação": o subtítulo mostra a unidade dela, e o lançamento da Carla está na fila com os pendentes de exemplo. Marque-o e clique em "Aprovar selecionados". Depois, recuse um lançamento do Bruno Lima com um motivo.
-5. Ainda como Ana, abra a OS `2/2026`: o consumo passou de 96,00 h para 103,50 h (81%, ainda em atenção), com as 7:30 h lançadas pela Carla.
-6. Se quiser, saia e entre de novo como Carla: o lançamento de hoje aparece no mês como aprovado.
+5. Ainda como Ana, abra a OS `2/2026`: o consumo passou de 96,00 h para 104,00 h (81%, ainda em atenção), com as 8:00 h lançadas pela Carla.
+6. Se quiser, saia e entre de novo como Carla: o lançamento aparece no mês como aprovado.
 
 ### API
 
@@ -166,7 +166,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `DELETE /api/ordens-servico/:id/itens/:itemOsId/alocacoes/:pessoaId` | Remove a alocação |
 | `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa da conta está alocada, com o saldo de cada um (`apontamento:lancar`) |
 | `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa da conta, com totais por situação (`apontamento:lancar`) |
-| `POST /api/apontamentos` | Lança horas (em minutos) num item (`apontamento:lancar`) |
+| `POST /api/apontamentos` | Lança horas num item, com `entrada` e `saida` em HH:MM; o servidor calcula os minutos e desconta 1 h de almoço acima de 6 h (`apontamento:lancar`) |
 | `PUT /api/apontamentos/:id` | Edita um lançamento pendente (`apontamento:lancar`) |
 | `DELETE /api/apontamentos/:id` | Exclui um lançamento pendente ou recusado (`apontamento:lancar`) |
 | `GET /api/aprovacao/pendentes` | Lançamentos pendentes das OS da unidade do gestor e das abaixo dela (`apontamento:aprovar`) |

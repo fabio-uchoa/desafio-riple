@@ -14,6 +14,8 @@ const PENDENTES: Pendente[] = [
   {
     id: 'a1',
     data: '2026-12-22',
+    entrada: '08:00',
+    saida: '16:30',
     minutos: 450,
     atividade: 'Ajuste no relatório de horas',
     pessoa: { id: 'p3', nome: 'Carla Dias' },
@@ -23,6 +25,8 @@ const PENDENTES: Pendente[] = [
   {
     id: 'a2',
     data: '2026-12-22',
+    entrada: '09:00',
+    saida: '18:00',
     minutos: 480,
     atividade: 'Correção do cadastro',
     pessoa: { id: 'p2', nome: 'Bruno Lima' },
@@ -32,6 +36,8 @@ const PENDENTES: Pendente[] = [
   {
     id: 'a3',
     data: '2026-12-19',
+    entrada: null,
+    saida: null,
     minutos: 480,
     atividade: 'Reunião de alinhamento',
     pessoa: { id: 'p3', nome: 'Carla Dias' },
@@ -113,6 +119,19 @@ describe('Aprovacao', () => {
   function linhas(): HTMLTableRowElement[] {
     return Array.from(el.querySelectorAll<HTMLTableRowElement>('tbody tr.linha-pendente'));
   }
+
+  it('mostra o horário de cada lançamento, e "—" no que não tem', async () => {
+    await montar();
+    const horario = (l: HTMLElement) =>
+      campo('[data-rotulo="Horas"] .aprovacao__horario', l)
+        .textContent?.replace(/\s+/g, ' ')
+        .trim();
+    expect(linhas().map(horario)).toEqual([
+      'Horário: 08:00 às 16:30',
+      'Horário: 09:00 às 18:00',
+      'Horário: —',
+    ]);
+  });
 
   function marcar(caixa: HTMLInputElement): void {
     caixa.click();

@@ -366,7 +366,7 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
   const carla = await pessoaAgindo(ds, 'Carla Dias');
   const bruno = await pessoaAgindo(ds, 'Bruno Lima');
 
-  // Carla: 12 dias úteis de 8 h, de 30/11 a 15/12/2026.
+  // Carla: 12 dias úteis de 8 h (08:00 às 17:00, menos o almoço), de 30/11 a 15/12/2026.
   const analista = await itemDaOs(ds, '2/2026', 'Analista de Sistemas');
   const dias = [
     '2026-11-30',
@@ -387,7 +387,8 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
     const { id } = await lancamentos.lancar(carla, {
       itemOsId: analista,
       data,
-      minutos: 480,
+      entrada: '08:00',
+      saida: '17:00',
       atividade: ATIVIDADES_CARLA[i % ATIVIDADES_CARLA.length],
     });
     idsCarla.push(id);
@@ -396,7 +397,8 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
   const recusado = await lancamentos.lancar(carla, {
     itemOsId: analista,
     data: '2026-12-16',
-    minutos: 240,
+    entrada: '08:00',
+    saida: '12:00',
     atividade: 'Ajustes diversos',
   });
   await aprovacao.recusar(ana, recusado.id, 'Falta detalhar a atividade.');
@@ -407,26 +409,30 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
   const aprovado = await lancamentos.lancar(bruno, {
     itemOsId: dev3,
     data: '2026-12-14',
-    minutos: 480,
+    entrada: '09:00',
+    saida: '18:00',
     atividade: 'Implementação da consulta de protocolos',
   });
   await aprovacao.aprovar(ana, [aprovado.id]);
   await lancamentos.lancar(bruno, {
     itemOsId: dev3,
     data: '2026-12-15',
-    minutos: 480,
+    entrada: '09:00',
+    saida: '18:00',
     atividade: 'Correção de erro na busca por número',
   });
   await lancamentos.lancar(bruno, {
     itemOsId: dev3,
     data: '2026-12-16',
-    minutos: 390,
+    entrada: '08:00',
+    saida: '15:30',
     atividade: 'Testes automatizados do cadastro',
   });
   await lancamentos.lancar(bruno, {
     itemOsId: dev6,
     data: '2026-12-17',
-    minutos: 420,
+    entrada: '08:00',
+    saida: '16:00',
     atividade: 'Ajuste de layout na tela inicial',
   });
 }

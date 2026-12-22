@@ -107,6 +107,12 @@
   font-size: var(--fonte-xl);
 }
 
+.tabela small.aprovacao__horario {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 // A atividade em tom de apoio, cortada em duas linhas.
 .aprovacao__atividade {
   display: -webkit-box;

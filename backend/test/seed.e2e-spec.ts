@@ -148,6 +148,20 @@ describe('Dados de exemplo (e2e)', () => {
     expect(await situacoes('Bruno Lima')).toEqual({ aprovado: 1, pendente: 3 });
   });
 
+  it('todos os lançamentos de exemplo têm horário', async () => {
+    await semearComOrdens(ds);
+    const [{ n }] = await ds.query(
+      `SELECT count(*)::int AS n FROM apontamentos
+        WHERE hora_entrada IS NULL OR hora_saida IS NULL`,
+    );
+    expect(n).toBe(0);
+    const [{ bruno }] = await ds.query(
+      `SELECT sum(a.minutos)::int AS bruno FROM apontamentos a
+         JOIN pessoas p ON p.id = a.pessoa_id WHERE p.nome = 'Bruno Lima'`,
+    );
+    expect(bruno).toBe(1770);
+  });
+
   it('a OS 2/2026 fica com 96.000000 consumidas', async () => {
     await semearComOrdens(ds);
     const l: { c: string }[] = await ds.query(

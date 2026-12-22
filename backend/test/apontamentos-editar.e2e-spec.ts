@@ -3,7 +3,11 @@ import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
 import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
-import { comCookie, sessoesDasPessoas } from './helpers/apontamentos.js';
+import {
+  comCookie,
+  inserirApontamento,
+  sessoesDasPessoas,
+} from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -124,7 +128,8 @@ describe('Editar e excluir lançamento (e2e)', () => {
     return {
       itemOsId: itemA,
       data: '2026-12-01',
-      minutos: 450,
+      entrada: '08:00',
+      saida: '16:30',
       atividade: 'Levantamento de requisitos',
       ...extra,
     };
@@ -167,7 +172,11 @@ describe('Editar e excluir lançamento (e2e)', () => {
     const id = await lancado();
     const res = await editar(
       id,
-      entrada({ minutos: 120, atividade: 'Revisão do levantamento' }),
+      entrada({
+        entrada: '08:00',
+        saida: '10:00',
+        atividade: 'Revisão do levantamento',
+      }),
     ).expect(200);
     expect(res.body).toEqual({ id });
     const l = await linha(id);
@@ -177,23 +186,41 @@ describe('Editar e excluir lançamento (e2e)', () => {
   });
 
   it('editar sem mudar as horas num item que está cheio é aceito', async () => {
-    const id = await lancado({ itemOsId: itemD, minutos: 435 });
+    const id = await lancado({
+      itemOsId: itemD,
+      entrada: '08:00',
+      saida: '16:15',
+    });
     expect(await consumoMinutos(itemD)).toBe(435);
     await editar(
       id,
-      entrada({ itemOsId: itemD, minutos: 435, atividade: 'Outra descrição' }),
+      entrada({
+        itemOsId: itemD,
+        entrada: '08:00',
+        saida: '16:15',
+        atividade: 'Outra descrição',
+      }),
     ).expect(200);
     // Passar do saldo continua recusado.
-    const res = await editar(id, entrada({ itemOsId: itemD, minutos: 436 }));
+    const res = await editar(
+      id,
+      entrada({ itemOsId: itemD, entrada: '08:00', saida: '16:16' }),
+    );
     expect(res.status).toBe(422);
     expect(res.body.codigo).toBe('AP_SEM_SALDO');
     // O limite do dia também não conta o próprio lançamento: 1200 no dia cabe.
-    await editar(id, entrada({ itemOsId: itemD, minutos: 435 })).expect(200);
+    await editar(
+      id,
+      entrada({ itemOsId: itemD, entrada: '08:00', saida: '16:15' }),
+    ).expect(200);
   });
 
   it('mover para o outro item em que a pessoa está alocada', async () => {
-    const id = await lancado({ minutos: 60 });
-    await editar(id, entrada({ itemOsId: itemD, minutos: 60 })).expect(200);
+    const id = await lancado({ entrada: '08:00', saida: '09:00' });
+    await editar(
+      id,
+      entrada({ itemOsId: itemD, entrada: '08:00', saida: '09:00' }),
+    ).expect(200);
     expect((await linha(id)).item_os_id).toBe(itemD);
     expect(await consumoMinutos(itemD)).toBe(60);
     expect(await consumoMinutos(itemA)).toBe(0);
@@ -203,22 +230,59 @@ describe('Editar e excluir lançamento (e2e)', () => {
     const outraOs = await criarOs({ ...base(), numero: '2/2026' });
     const itemOutra = await itemOs(outraOs, ids['Analista de Sistemas']);
     await alocar(outraOs, itemOutra, carla);
-    const id = await lancado({ minutos: 60 });
+    const id = await lancado({ entrada: '08:00', saida: '09:00' });
     expect(await consumoMinutos(itemA)).toBe(60);
-    await editar(id, entrada({ itemOsId: itemOutra, minutos: 60 })).expect(200);
+    await editar(
+      id,
+      entrada({ itemOsId: itemOutra, entrada: '08:00', saida: '09:00' }),
+    ).expect(200);
     expect((await linha(id)).item_os_id).toBe(itemOutra);
     expect(await consumoMinutos(itemOutra)).toBe(60);
     expect(await consumoMinutos(itemA)).toBe(0);
   });
 
   it('editar que passa de 1200 minutos no dia responde AP_LIMITE_DO_DIA', async () => {
-    const id = await lancado({ minutos: 600 });
-    await lancado({ minutos: 600 });
-    const res = await editar(id, entrada({ minutos: 601 })).expect(422);
+    await lancado({ entrada: '00:00', saida: '11:00' });
+    const id = await lancado({ entrada: '11:00', saida: '22:00' });
+    const res = await editar(
+      id,
+      entrada({ entrada: '11:00', saida: '22:01' }),
+    ).expect(422);
     expect(res.body.codigo).toBe('AP_LIMITE_DO_DIA');
     expect((await linha(id)).minutos).toBe(600);
     // O dia já tem 1200 contando o próprio lançamento: manter 600 é aceito.
-    await editar(id, entrada({ minutos: 600 })).expect(200);
+    await editar(id, entrada({ entrada: '11:00', saida: '22:00' })).expect(200);
+  });
+
+  it('editar não conta o próprio horário, mas recusa o de outro lançamento', async () => {
+    await lancado({ entrada: '08:00', saida: '10:00' });
+    const id = await lancado({ entrada: '10:00', saida: '12:00' });
+    await editar(id, entrada({ entrada: '10:30', saida: '12:30' })).expect(200);
+    const res = await editar(
+      id,
+      entrada({ entrada: '09:59', saida: '12:00' }),
+    ).expect(422);
+    expect(res.body.codigo).toBe('AP_HORARIO_SOBREPOSTO');
+    expect(await linha(id)).toMatchObject({
+      hora_entrada: '10:30:00',
+      hora_saida: '12:30:00',
+      minutos: 120,
+    });
+  });
+
+  it('editar um lançamento antigo grava o horário', async () => {
+    const id = await inserirApontamento(ds, {
+      pessoaId: carla,
+      itemOsId: itemA,
+      data: '2026-12-01',
+      minutos: 60,
+    });
+    await editar(id, entrada({ entrada: '08:00', saida: '17:00' })).expect(200);
+    expect(await linha(id)).toMatchObject({
+      hora_entrada: '08:00:00',
+      hora_saida: '17:00:00',
+      minutos: 480,
+    });
   });
 
   it('editar aprovado ou recusado responde AP_NAO_EDITAVEL', async () => {
@@ -229,7 +293,10 @@ describe('Editar e excluir lançamento (e2e)', () => {
     // Vale também com a OS suspensa: a situação do lançamento vem antes.
     await situacaoDaOs('suspensa');
     for (const id of [aprovado, recusado]) {
-      const res = await editar(id, entrada({ minutos: 30 })).expect(422);
+      const res = await editar(
+        id,
+        entrada({ entrada: '08:00', saida: '08:30' }),
+      ).expect(422);
       expect(res.body.codigo).toBe('AP_NAO_EDITAVEL');
     }
     expect((await linha(aprovado)).minutos).toBe(450);
@@ -247,13 +314,16 @@ describe('Editar e excluir lançamento (e2e)', () => {
   it('editar com a OS suspensa responde AP_OS_NAO_ATIVA', async () => {
     const id = await lancado();
     await situacaoDaOs('suspensa');
-    const res = await editar(id, entrada({ minutos: 30 })).expect(422);
+    const res = await editar(
+      id,
+      entrada({ entrada: '08:00', saida: '08:30' }),
+    ).expect(422);
     expect(res.body.codigo).toBe('AP_OS_NAO_ATIVA');
     expect((await linha(id)).minutos).toBe(450);
   });
 
   it('exclui pendente e o consumo cai', async () => {
-    const id = await lancado({ minutos: 60 });
+    const id = await lancado({ entrada: '08:00', saida: '09:00' });
     expect(await consumoMinutos(itemA)).toBe(60);
     await excluir(id).expect(204);
     expect(await consumoMinutos(itemA)).toBe(0);
