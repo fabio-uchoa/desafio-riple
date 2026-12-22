@@ -3,7 +3,6 @@ import { DataSource, EntityManager } from 'typeorm';
 import type { EntradaOs } from './dto.js';
 import { ErroRegra } from './erro-regra.js';
 import {
-  horasConsumidas,
   numeroOsValido,
   osEditavel,
   processoSeiValido,
@@ -91,6 +90,7 @@ export class OrdensServicoService {
         );
       }
       await preValidar(m, entrada, id);
+      await validarLancamentosNaEdicao(m, id, entrada);
       await travarEspsDoProjeto(m, entrada, [os.esp_id, entrada.espId]);
       const atual: OsAtual = {
         id,
@@ -158,6 +158,9 @@ export class OrdensServicoService {
           `Não é possível mudar a OS de ${ROTULO_SITUACAO[os.situacao]} para ${ROTULO_SITUACAO[para]}.`,
         );
       }
+      if (para === 'concluida' || para === 'cancelada') {
+        await validarLancamentosNaSituacao(m, id, para);
+      }
       if (para === 'cancelada') {
         await m.query('SELECT 1 FROM esps WHERE id = $1 FOR UPDATE', [
           os.esp_id,
@@ -179,7 +182,7 @@ export class OrdensServicoService {
     });
   }
 
-  // Totais por OS em SQL. Não há tabela de apontamentos ainda: horasConsumidas é 0 (RN-20).
+  // Totais por OS em SQL. O consumo vem da view consumo_itens_os: pendente + aprovado (RN-20).
   listar(): Promise<unknown[]> {
     return this.ds.query(`
       SELECT o.id,
@@ -191,8 +194,8 @@ export class OrdensServicoService {
              to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
              to_char(o.vigencia_fim, 'YYYY-MM-DD') AS "vigenciaFim",
              t.horas::numeric(15,6)::text AS "horasTotais",
-             0::numeric(15,6)::text AS "horasConsumidas",
-             (t.horas - 0::numeric(15,6))::numeric(15,6)::text AS "saldoHoras",
+             t.consumidas::numeric(15,6)::text AS "horasConsumidas",
+             (t.horas - t.consumidas)::numeric(15,6)::text AS "saldoHoras",
              t.valor::numeric(14,2)::text AS "valorTotal"
         FROM ordens_servico o
         JOIN projetos p ON p.id = o.projeto_id
@@ -200,8 +203,11 @@ export class OrdensServicoService {
         JOIN fornecedores f ON f.id = c.fornecedor_id
         CROSS JOIN LATERAL (
           SELECT COALESCE(sum(io.horas), 0) AS horas,
-                 COALESCE(sum(round(io.horas * io.valor_unitario, 2)), 0) AS valor
-            FROM itens_os io WHERE io.os_id = o.id
+                 COALESCE(sum(round(io.horas * io.valor_unitario, 2)), 0) AS valor,
+                 COALESCE(sum(c.minutos), 0) / 60.0 AS consumidas
+            FROM itens_os io
+            LEFT JOIN consumo_itens_os c ON c.item_os_id = io.id
+           WHERE io.os_id = o.id
         ) t
        ORDER BY o.criado_em DESC, o.numero`);
   }
@@ -215,8 +221,8 @@ export class OrdensServicoService {
               json_build_object('razaoSocial', f.razao_social) AS fornecedor,
               o.situacao,
               t.horas::numeric(15,6)::text AS "horasTotais",
-              0::numeric(15,6)::text AS "horasConsumidas",
-              (t.horas - 0::numeric(15,6))::numeric(15,6)::text AS "saldoHoras",
+              t.consumidas::numeric(15,6)::text AS "horasConsumidas",
+              (t.horas - t.consumidas)::numeric(15,6)::text AS "saldoHoras",
               t.valor::numeric(14,2)::text AS "valorTotal",
               json_build_object(
                 'id', c.id,
@@ -246,8 +252,7 @@ export class OrdensServicoService {
                            'horas', io.horas::text,
                            'valorUnitario', io.valor_unitario::text,
                            'valorTotal', round(io.horas * io.valor_unitario, 2)::text,
-                           -- Não há tabela de apontamentos ainda: o consumo do item é 0 (RN-20).
-                           'horasConsumidas', 0::numeric(15,6)::text,
+                           'horasConsumidas', (COALESCE(ci.minutos, 0) / 60.0)::numeric(15,6)::text,
                            'noContrato', json_build_object(
                              'horasTotais', ic.horas::numeric(15,6)::text,
                              'horasDestaOs', h.desta::numeric(15,6)::text,
@@ -265,6 +270,7 @@ export class OrdensServicoService {
                          ) ORDER BY ic.perfil, io.id)
                   FROM itens_os io
                   JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+                  LEFT JOIN consumo_itens_os ci ON ci.item_os_id = io.id
                   -- Horas tomadas do item de contrato, na mesma definição da regra de saldo
                   -- (validarNaTransacao, RN-15): só OS não canceladas. Assim horasLivres é o
                   -- que uma OS nova ainda pode pedir, e horasDestaOs + horasLivres é o máximo
@@ -291,8 +297,11 @@ export class OrdensServicoService {
          JOIN unidades u ON u.id = o.unidade_id
          CROSS JOIN LATERAL (
            SELECT COALESCE(sum(i2.horas), 0) AS horas,
-                  COALESCE(sum(round(i2.horas * i2.valor_unitario, 2)), 0) AS valor
-             FROM itens_os i2 WHERE i2.os_id = o.id
+                  COALESCE(sum(round(i2.horas * i2.valor_unitario, 2)), 0) AS valor,
+                  COALESCE(sum(c2.minutos), 0) / 60.0 AS consumidas
+             FROM itens_os i2
+             LEFT JOIN consumo_itens_os c2 ON c2.item_os_id = i2.id
+            WHERE i2.os_id = o.id
          ) t
          -- RN-17: o que esta OS compromete na ESP. Cancelar libera o valor, então a cancelada é 0.
          CROSS JOIN LATERAL (
@@ -372,6 +381,16 @@ export class OrdensServicoService {
       const os = await travarOs(m, id);
       if (!osEditavel(os.situacao)) throw naoEditavel();
       await itemDaOs(m, id, itemOsId);
+      const comLancamento: unknown[] = await m.query(
+        'SELECT 1 FROM apontamentos WHERE item_os_id = $1 AND pessoa_id = $2 LIMIT 1',
+        [itemOsId, pessoaId],
+      );
+      if (comLancamento.length > 0) {
+        throw new ErroRegra(
+          'OS_PESSOA_COM_APONTAMENTOS',
+          'A pessoa tem horas lançadas neste item e não pode ser desalocada.',
+        );
+      }
       const apagadas: unknown[] = await m.query(
         `WITH d AS (DELETE FROM alocacoes WHERE item_os_id = $1 AND pessoa_id = $2 RETURNING id)
          SELECT id FROM d`,
@@ -410,9 +429,7 @@ async function preValidar(
   if (e.itens.length === 0) {
     throw new ErroRegra('OS_SEM_ITENS', 'Informe ao menos um item na OS.');
   }
-  if (
-    new Set(e.itens.map((i) => i.itemContratoId)).size !== e.itens.length
-  ) {
+  if (new Set(e.itens.map((i) => i.itemContratoId)).size !== e.itens.length) {
     throw new ErroRegra(
       'OS_ITEM_REPETIDO',
       'O mesmo item do contrato não pode aparecer duas vezes na OS.',
@@ -541,28 +558,44 @@ async function validarNaTransacao(
     );
   }
 
-  // DN-03: nenhum item cai abaixo das horas já consumidas (sem apontamentos ainda, consumo é 0).
+  // DN-03: nenhum item cai abaixo das horas já consumidas por ele (pendente + aprovado).
   if (osId !== null) {
-    const atuais: { item_contrato_id: string; perfil: string; horas: string }[] =
-      await m.query(
-        `SELECT io.item_contrato_id, ic.perfil, io.horas::text AS horas
-           FROM itens_os io JOIN itens_contrato ic ON ic.id = io.item_contrato_id
-          WHERE io.os_id = $1`,
-        [osId],
-      );
+    const atuais: {
+      item_contrato_id: string;
+      perfil: string;
+      consumidas: string;
+    }[] = await m.query(
+      `SELECT io.item_contrato_id, ic.perfil,
+              (COALESCE(ci.minutos, 0) / 60.0)::numeric(15,6)::text AS consumidas
+         FROM itens_os io
+         JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+         LEFT JOIN consumo_itens_os ci ON ci.item_os_id = io.id
+        WHERE io.os_id = $1`,
+      [osId],
+    );
     const novas = new Map(
-      e.itens.map((i) => [i.itemContratoId, i.horas] as const),
+      e.itens.map((i) => [i.itemContratoId, String(i.horas)] as const),
     );
-    // Hoje o consumo é da OS inteira e vale sempre 0, porque ainda não há apontamentos. Quando o
-    // módulo de apontamento chegar, o consumo tem de ser calculado por item (por item_contrato_id).
-    const consumido = horasConsumidas([]);
-    const abaixo = atuais.find(
-      (a) => (novas.get(a.item_contrato_id) ?? 0) < consumido,
-    );
-    if (abaixo) {
+    // Comparação em SQL (numeric), sem ponto flutuante.
+    const abaixo = atuais.length
+      ? await m.query(
+          `SELECT t.perfil
+             FROM unnest($1::text[], $2::numeric[], $3::numeric[]) AS t(perfil, nova, consumida)
+            WHERE t.nova < t.consumida
+            LIMIT 1`,
+          [
+            atuais.map((a) => a.perfil),
+            atuais.map((a) => novas.get(a.item_contrato_id) ?? null),
+            atuais.map((a) => a.consumidas),
+          ],
+        )
+      : [];
+    // Item que sai da OS é tratado em validarLancamentosNaEdicao (DN-17).
+    const estoura = (abaixo as { perfil: string }[])[0];
+    if (estoura) {
       throw new ErroRegra(
         'OS_ITEM_ABAIXO_DO_CONSUMO',
-        `O item "${abaixo.perfil}" não pode ficar abaixo das horas já consumidas.`,
+        `O item "${estoura.perfil}" não pode ficar abaixo das horas já consumidas.`,
       );
     }
   }
@@ -576,9 +609,7 @@ async function validarNaTransacao(
   );
   // Na mesma ESP, o que a OS já tem comprometido volta ao saldo antes da comparação.
   const { anterior } =
-    osId === null
-      ? { anterior: '0.00' }
-      : await valorComprometidoDaOs(m, osId);
+    osId === null ? { anterior: '0.00' } : await valorComprometidoDaOs(m, osId);
   const devolvido = os !== null && os.espId === e.espId ? anterior : '0.00';
   const [esp]: { sem_saldo: boolean }[] = await m.query(
     `SELECT $2::numeric > (valor_total - valor_comprometido + $3::numeric) AS sem_saldo
@@ -612,6 +643,71 @@ async function gravarItens(
       e.itens.map((i) => i.itemContratoId),
       e.itens.map((i) => String(i.horas)),
     ],
+  );
+}
+
+/** DN-17: item com lançamento não sai da OS, e a vigência nova tem de conter todos os lançamentos. */
+async function validarLancamentosNaEdicao(
+  m: Consulta,
+  osId: string,
+  e: EntradaOs,
+): Promise<void> {
+  const itemComLancamento: { perfil: string }[] = await m.query(
+    `SELECT ic.perfil
+       FROM itens_os io
+       JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+      WHERE io.os_id = $1
+        AND io.item_contrato_id <> ALL($2::uuid[])
+        AND EXISTS (SELECT 1 FROM apontamentos a WHERE a.item_os_id = io.id)
+      LIMIT 1`,
+    [osId, e.itens.map((i) => i.itemContratoId)],
+  );
+  if (itemComLancamento.length > 0) {
+    throw new ErroRegra(
+      'OS_ITEM_COM_APONTAMENTOS',
+      `O item "${itemComLancamento[0].perfil}" tem horas lançadas e não pode sair da OS.`,
+    );
+  }
+  const fora: unknown[] = await m.query(
+    `SELECT 1
+       FROM apontamentos a JOIN itens_os io ON io.id = a.item_os_id
+      WHERE io.os_id = $1 AND (a.data < $2::date OR a.data > $3::date)
+      LIMIT 1`,
+    [osId, e.vigenciaInicio, e.vigenciaFim],
+  );
+  if (fora.length > 0) {
+    throw new ErroRegra(
+      'OS_VIGENCIA_DEIXA_APONTAMENTOS',
+      'A nova vigência deixa de fora datas que já têm horas lançadas na OS.',
+    );
+  }
+}
+
+/** DN-16: concluir exige zero pendentes; cancelar exige zero pendentes e aprovados. */
+async function validarLancamentosNaSituacao(
+  m: Consulta,
+  osId: string,
+  para: 'concluida' | 'cancelada',
+): Promise<void> {
+  const situacoes =
+    para === 'concluida' ? ['pendente'] : ['pendente', 'aprovado'];
+  const achou: unknown[] = await m.query(
+    `SELECT 1
+       FROM apontamentos a JOIN itens_os io ON io.id = a.item_os_id
+      WHERE io.os_id = $1 AND a.situacao = ANY($2::text[])
+      LIMIT 1`,
+    [osId, situacoes],
+  );
+  if (achou.length === 0) return;
+  if (para === 'concluida') {
+    throw new ErroRegra(
+      'OS_COM_APONTAMENTOS_PENDENTES',
+      'Há lançamentos pendentes nesta OS: aprove ou recuse antes de concluir.',
+    );
+  }
+  throw new ErroRegra(
+    'OS_COM_APONTAMENTOS',
+    'A OS tem horas lançadas pendentes ou aprovadas e não pode ser cancelada.',
   );
 }
 

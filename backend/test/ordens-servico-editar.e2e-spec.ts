@@ -3,6 +3,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
 import { criarApp } from './helpers/app.js';
+import { inserirApontamento } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -59,6 +60,7 @@ describe('Editar OS e mudar situação (e2e)', () => {
       `SELECT id FROM unidades WHERE nome = 'Gerência de Sistemas'`,
     );
     r.pessoa = await um(`SELECT id FROM pessoas LIMIT 1`);
+    r.ana = await um(`SELECT id FROM pessoas WHERE nome = 'Ana Souza'`);
     return r;
   }
 
@@ -398,6 +400,116 @@ describe('Editar OS e mudar situação (e2e)', () => {
       await estadoIntacto();
     },
   );
+
+  const itemDaOs = (perfil: string) =>
+    um('SELECT id FROM itens_os WHERE os_id = $1 AND item_contrato_id = $2', [
+      osId,
+      ids[perfil],
+    ]);
+
+  const lancamento = async (
+    perfil: string,
+    minutos: number,
+    situacao: 'pendente' | 'aprovado' | 'recusado' = 'pendente',
+    data = '2026-03-02',
+  ) =>
+    inserirApontamento(ds, {
+      pessoaId: ids.pessoa,
+      itemOsId: await itemDaOs(perfil),
+      data,
+      minutos,
+      situacao,
+      decididoPor: situacao === 'pendente' ? undefined : ids.ana,
+    });
+
+  it('reduzir item abaixo do consumo responde OS_ITEM_ABAIXO_DO_CONSUMO', async () => {
+    await lancamento('Analista de Sistemas', 600, 'aprovado');
+    await lancamento('Analista de Sistemas', 600, 'pendente');
+    // consumo de 20 h: 19 h abaixo, 20 h pode
+    const res = await put(osId, base({ itens: itens(19, 50) })).expect(422);
+    expect(res.body.codigo).toBe('OS_ITEM_ABAIXO_DO_CONSUMO');
+    await estadoIntacto();
+    await put(osId, base({ itens: itens(20, 50) })).expect(200);
+  });
+
+  it('tirar item que só tem recusado responde OS_ITEM_COM_APONTAMENTOS', async () => {
+    await lancamento('Desenvolvedor', 60, 'recusado');
+    const res = await put(
+      osId,
+      base({
+        itens: [{ itemContratoId: ids['Analista de Sistemas'], horas: 100 }],
+      }),
+    ).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_ITEM_COM_APONTAMENTOS',
+      mensagem: expect.any(String),
+    });
+    await estadoIntacto();
+    expect(await ds.query('SELECT 1 FROM apontamentos')).toHaveLength(1);
+  });
+
+  it('vigência que deixa lançamento de fora responde OS_VIGENCIA_DEIXA_APONTAMENTOS', async () => {
+    await lancamento('Analista de Sistemas', 60, 'recusado', '2026-03-02');
+    const res = await put(osId, base({ vigenciaInicio: '2026-03-03' })).expect(
+      422,
+    );
+    expect(res.body.codigo).toBe('OS_VIGENCIA_DEIXA_APONTAMENTOS');
+    await put(osId, base({ vigenciaFim: '2026-03-01' })).expect(422);
+    await estadoIntacto();
+    // a data na borda continua dentro
+    await put(osId, base({ vigenciaInicio: '2026-03-02' })).expect(200);
+  });
+
+  it('concluir com pendente responde OS_COM_APONTAMENTOS_PENDENTES; depois de aprovar, conclui', async () => {
+    const ap = await lancamento('Analista de Sistemas', 60);
+    const res = await patch(osId, { situacao: 'concluida' }).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_COM_APONTAMENTOS_PENDENTES',
+      mensagem:
+        'Há lançamentos pendentes nesta OS: aprove ou recuse antes de concluir.',
+    });
+    await ds.query(
+      `UPDATE apontamentos
+          SET situacao = 'aprovado', decidido_por = $2, decidido_em = now()
+        WHERE id = $1`,
+      [ap, ids.ana],
+    );
+    await patch(osId, { situacao: 'concluida' }).expect(200);
+  });
+
+  it('cancelar com aprovado responde OS_COM_APONTAMENTOS e a ESP não muda', async () => {
+    await lancamento('Analista de Sistemas', 60, 'aprovado');
+    const res = await patch(osId, { situacao: 'cancelada' }).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_COM_APONTAMENTOS',
+      mensagem:
+        'A OS tem horas lançadas pendentes ou aprovadas e não pode ser cancelada.',
+    });
+    await estadoIntacto();
+    const [{ situacao }] = await ds.query(
+      'SELECT situacao FROM ordens_servico WHERE id = $1',
+      [osId],
+    );
+    expect(situacao).toBe('ativa');
+  });
+
+  it('cancelar com pendente responde OS_COM_APONTAMENTOS', async () => {
+    await lancamento('Analista de Sistemas', 60);
+    const res = await patch(osId, { situacao: 'cancelada' }).expect(422);
+    expect(res.body.codigo).toBe('OS_COM_APONTAMENTOS');
+  });
+
+  it('cancelar com só recusados é aceito', async () => {
+    await lancamento('Analista de Sistemas', 60, 'recusado');
+    await patch(osId, { situacao: 'cancelada' }).expect(200);
+    expect(await esp(ids.esp1)).toBe('0.00');
+  });
+
+  it('suspender e reativar não olham os lançamentos', async () => {
+    await lancamento('Analista de Sistemas', 60);
+    await patch(osId, { situacao: 'suspensa' }).expect(200);
+    await patch(osId, { situacao: 'ativa' }).expect(200);
+  });
 
   it('erro de regra na edição não mexe em nada', async () => {
     const res = await put(osId, base({ numero: 'x' })).expect(422);

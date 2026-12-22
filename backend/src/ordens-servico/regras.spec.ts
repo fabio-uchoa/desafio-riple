@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  horasConsumidas,
   numeroOsValido,
   osEditavel,
   processoSeiValido,
@@ -81,21 +80,6 @@ describe('osEditavel', () => {
     expect(osEditavel('suspensa')).toBe(true);
     expect(osEditavel('concluida')).toBe(false);
     expect(osEditavel('cancelada')).toBe(false);
-  });
-});
-
-describe('horasConsumidas', () => {
-  it('lista vazia dá 0', () => {
-    expect(horasConsumidas([])).toBe(0);
-  });
-  it('soma horas fracionadas', () => {
-    expect(horasConsumidas([0.5, 7.25])).toBe(7.75);
-  });
-  it('arredonda ao minuto', () => {
-    expect(horasConsumidas([0.3333333])).toBe(20 / 60);
-  });
-  it('três terços dão 1', () => {
-    expect(horasConsumidas([1 / 3, 1 / 3, 1 / 3])).toBe(1);
   });
 });
 

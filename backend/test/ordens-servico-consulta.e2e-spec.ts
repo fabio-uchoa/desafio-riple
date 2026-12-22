@@ -3,6 +3,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
 import { criarApp } from './helpers/app.js';
+import { inserirApontamento } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -552,6 +553,54 @@ describe('Lista e detalhe de OS (e2e)', () => {
       horasOutrasOs: '900.000000',
       horasLivres: '0.000000',
     });
+  });
+
+  it('lista e detalhe somam pendente e aprovado e ignoram recusado', async () => {
+    const itemOsId = await um(
+      'SELECT id FROM itens_os WHERE os_id = $1 AND item_contrato_id = $2',
+      [osId, ids['Analista de Sistemas']],
+    );
+    const lancar = (
+      minutos: number,
+      situacao: 'pendente' | 'aprovado' | 'recusado',
+    ) =>
+      inserirApontamento(ds, {
+        pessoaId: ids.carla,
+        itemOsId,
+        data: '2026-03-02',
+        minutos,
+        situacao,
+        decididoPor: situacao === 'pendente' ? undefined : ids.ana,
+      });
+    await lancar(450, 'pendente');
+    await lancar(60, 'aprovado');
+    await lancar(480, 'recusado');
+
+    const lista = await http().get('/api/ordens-servico').expect(200);
+    expect(lista.body[0]).toMatchObject({
+      horasTotais: '150.000000',
+      horasConsumidas: '8.500000',
+      saldoHoras: '141.500000',
+    });
+    const os = await detalhe(osId);
+    const item = os.itens.find((i) => i.perfil === 'Analista de Sistemas');
+    expect(item?.horasConsumidas).toBe('8.500000');
+    const outro = os.itens.find((i) => i.perfil === 'Desenvolvedor');
+    expect(outro?.horasConsumidas).toBe('0.000000');
+    const bruto = (await http().get(`/api/ordens-servico/${osId}`)).body;
+    expect(bruto.horasConsumidas).toBe('8.500000');
+    expect(bruto.saldoHoras).toBe('141.500000');
+  });
+
+  it('OS sem lançamento continua com 0.000000', async () => {
+    const lista = await http().get('/api/ordens-servico').expect(200);
+    expect(lista.body[0]).toMatchObject({
+      horasConsumidas: '0.000000',
+      saldoHoras: '150.000000',
+    });
+    const bruto = (await http().get(`/api/ordens-servico/${osId}`)).body;
+    expect(bruto.horasConsumidas).toBe('0.000000');
+    expect(bruto.saldoHoras).toBe('150.000000');
   });
 
   it('uuid inexistente é 404 e malformado é 400', async () => {
