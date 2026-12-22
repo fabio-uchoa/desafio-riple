@@ -1,6 +1,6 @@
 # Apontamento e aprovação: design
 
-Data: 22/12/2026. Situação: aguardando aprovação do Fabio. As decisões provisórias (DN-09 a DN-17) entram em `docs/REGRAS_DE_NEGOCIO.md` quando o design for aprovado.
+Data: 22/12/2026. Situação: aprovado por Fabio em 22/12/2026. Regras registradas em `docs/REGRAS_DE_NEGOCIO.md` como RN-23 a RN-34, e decisões como DN-09 a DN-18.
 
 ## Intenção
 
@@ -73,7 +73,7 @@ As duas escolhas são do Fabio, feitas em 22/12/2026.
 
 ## Regras aplicadas (do Riple)
 
-Viram RN-23 em diante em `docs/REGRAS_DE_NEGOCIO.md`.
+Registradas em `docs/REGRAS_DE_NEGOCIO.md` como RN-23 a RN-31; o que fica de fora, como RN-32 a RN-34.
 
 - **Alocação.** Só quem está alocado no item da OS lança nele. Já registrado na RN-19, que passa a valer por inteiro. Fonte: migration `20260917101200_enforce_situacao_aprovacao_apontamento.sql`; RN-OS011.
 - **Situação da OS.** Só se lança em OS ativa. Fonte: `src/utils/osValidation.ts`.
@@ -117,9 +117,9 @@ Valem até o cliente confirmar ou corrigir.
   - Cancelar só é aceito sem lançamentos pendentes ou aprovados. Assim o valor que o cancelamento devolve à ESP (RN-17) não conflita com horas que vão ao faturamento.
 - **DN-17.** Um item da OS com qualquer lançamento, inclusive recusado, não sai da OS na edição, para não apagar o histórico. A redução de horas segue a DN-03. Uma edição de vigência que deixaria lançamentos fora dela também é recusada.
 
-## Lançamentos quando a OS muda
+## Lançamentos quando a OS muda (DN-18)
 
-Decisões minhas, para a fila do gestor nunca ficar presa:
+Para a fila do gestor nunca ficar presa:
 
 - Lançar, editar e excluir um pendente: só com a OS ativa.
 - Excluir um recusado: em qualquer situação da OS.
@@ -179,5 +179,5 @@ Recusar abre o campo de motivo (obrigatório) antes de confirmar.
 
 ## Perguntas para o cliente
 
-- As decisões DN-09 a DN-17 batem com o que o Riple faz na prática?
+- As decisões DN-09 a DN-18 batem com o que o Riple faz na prática?
 - O gestor do Riple também lança horas? Aqui uma pessoa tem um papel só.
