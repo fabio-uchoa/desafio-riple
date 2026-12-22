@@ -1,0 +1,358 @@
+import {
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  FormControl,
+  ReactiveFormsModule,
+  ValidationErrors,
+} from '@angular/forms';
+import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
+import { mensagemDeErro } from '../../erro-api';
+import { formatarData, formatarMinutos } from '../../formatacao';
+import { Icone } from '../../icone';
+import { PerfilAtual } from '../../perfis/perfil-atual';
+import { AprovacaoApi, Pendente } from '../apontamentos.api';
+
+/** O motivo da recusa vai de 1 a 500 caracteres depois do trim, como o servidor confere. */
+const MOTIVO_MAX = 500;
+const MSG_MOTIVO_OBRIGATORIO = 'Informe o motivo da recusa.';
+const MSG_MOTIVO_LONGO = 'O motivo tem até 500 caracteres.';
+
+function motivoValido(c: AbstractControl): ValidationErrors | null {
+  const texto = typeof c.value === 'string' ? c.value.trim() : '';
+  if (!texto) return { required: true };
+  return texto.length > MOTIVO_MAX ? { longo: true } : null;
+}
+
+interface LinhaPendente {
+  p: Pendente;
+  dia: string;
+  item: string;
+  horas: string;
+  /** Complemento do nome dos botões: "o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026". */
+  descricao: string;
+}
+
+/**
+ * Tela "Aprovação" do gestor: a fila de lançamentos pendentes das OS da unidade dele e das
+ * unidades abaixo, para aprovar um, vários de uma vez, ou recusar com motivo. Quem pode e o que
+ * ainda está pendente quem decide é o servidor; depois de cada ação a fila é pedida de novo.
+ */
+@Component({
+  selector: 'app-aprovacao',
+  imports: [ReactiveFormsModule, Icone],
+  templateUrl: './aprovacao.html',
+  styleUrl: './aprovacao.scss',
+})
+export class Aprovacao {
+  private readonly api = inject(AprovacaoApi);
+  private readonly perfil = inject(PerfilAtual);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly motivo = new FormControl('', {
+    nonNullable: true,
+    validators: [motivoValido],
+  });
+
+  // ---- estado ----
+
+  /** Gestor para quem a fila na tela foi pedida. */
+  private pessoaId: string | null = null;
+  /** Muda a cada troca de pessoa: respostas de aprovar e recusar da anterior são ignoradas. */
+  private geracao = 0;
+
+  protected readonly pendentes = signal<readonly Pendente[] | null>(null);
+  protected readonly erroCarga = signal<string | null>(null);
+  /** Uma recarga da fila está no ar: as linhas na tela podem já ter mudado no servidor. */
+  protected readonly recarregando = signal(false);
+  protected readonly selecionados = signal<ReadonlySet<string>>(new Set());
+  /** A linha com o campo de motivo aberto; uma por vez. */
+  protected readonly recusando = signal<string | null>(null);
+  private readonly tentouRecusar = signal(false);
+  /** Aprovar ou recusar no ar: as outras ações esperam. */
+  protected readonly enviando = signal(false);
+  /** Mensagem do servidor na última ação; fica até a próxima ação ou a troca de pessoa. */
+  protected readonly erroAcao = signal<string | null>(null);
+  /** Resultado curto da última ação, lido pela região de status. */
+  protected readonly status = signal('');
+  /** A lista de pessoas carregou (ou falhou) e não há ninguém agindo: a tela não tem o que pedir. */
+  protected readonly semPessoa = signal(false);
+
+  /** Pede a fila do gestor dado; null só cancela o pedido no ar. */
+  private readonly pedidos = new Subject<string | null>();
+
+  // ---- derivados ----
+
+  protected readonly unidade = computed(() => {
+    const atual = this.perfil.atual();
+    return atual?.papel === 'gestor' ? atual.unidade.nome : null;
+  });
+
+  /** Uma ação ou uma recarga no ar: os botões esperam para não agir sobre uma fila velha. */
+  protected readonly ocupado = computed(() => this.enviando() || this.recarregando());
+
+  protected readonly linhas = computed<LinhaPendente[]>(() =>
+    (this.pendentes() ?? []).map((p) => {
+      const dia = formatarData(p.data).slice(0, 5);
+      const horas = formatarMinutos(p.minutos);
+      return {
+        p,
+        dia,
+        item: `${p.os.numero} · ${p.perfil}`,
+        horas,
+        descricao: `o lançamento de ${p.pessoa.nome}, ${horas} h em ${dia}, ${p.os.numero}`,
+      };
+    }),
+  );
+
+  /** "N lançamentos · H:MM h". Minutos inteiros: a soma não tem erro de arredondamento. */
+  protected readonly resumo = computed(() => {
+    const lista = this.pendentes();
+    if (!lista?.length) return null;
+    return {
+      quantidade: lista.length,
+      rotulo: lista.length === 1 ? 'lançamento' : 'lançamentos',
+      horas: formatarMinutos(lista.reduce((soma, p) => soma + p.minutos, 0)),
+    };
+  });
+
+  protected readonly quantosSelecionados = computed(() => this.selecionados().size);
+  protected readonly todosMarcados = computed(() => {
+    const n = this.pendentes()?.length ?? 0;
+    return n > 0 && this.selecionados().size === n;
+  });
+  protected readonly algunsMarcados = computed(
+    () => this.selecionados().size > 0 && !this.todosMarcados(),
+  );
+
+  constructor() {
+    // Uma carga por vez: o pedido novo cancela o anterior (troca de gestor, recarga), então a
+    // resposta atrasada do gestor anterior nunca chega à tela.
+    this.pedidos
+      .pipe(
+        switchMap((id) =>
+          id === null
+            ? EMPTY
+            : this.api.pendentes().pipe(
+                map((lista) => ({ lista, erro: null })),
+                catchError((e: unknown) => of({ lista: null, erro: mensagemDeErro(e) })),
+              ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ lista, erro }) => {
+        this.recarregando.set(false);
+        this.erroCarga.set(erro);
+        if (lista) this.receber(lista);
+      });
+
+    // Trocar a pessoa no seletor leva à mesma URL, que o roteador ignora: a tela reage sozinha.
+    // Só o gestor tem fila: ao trocar para uma pessoa alocada, nada é pedido (seria 403) e a
+    // tela espera a navegação para o início dela.
+    effect(() => {
+      const atual = this.perfil.atual();
+      const id = atual?.papel === 'gestor' ? atual.id : null;
+      untracked(() => this.trocarPessoa(id));
+    });
+    // Sem ninguém agindo depois da carga, um erro curto toma o lugar do esqueleto.
+    void this.perfil.garantirCarregado().then(() => {
+      this.semPessoa.set(this.perfil.atual() === null);
+    });
+  }
+
+  // ---- carga ----
+
+  private trocarPessoa(id: string | null): void {
+    if (id === this.pessoaId) return;
+    this.pessoaId = id;
+    this.geracao++;
+    this.pendentes.set(null);
+    this.erroCarga.set(null);
+    this.selecionados.set(new Set());
+    this.fecharRecusa();
+    this.enviando.set(false);
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.recarregando.set(id !== null);
+    this.pedidos.next(id);
+    if (id) this.semPessoa.set(false);
+  }
+
+  /** A fila nova: a seleção recomeça, e o campo de motivo fecha se a linha dele saiu. */
+  private receber(lista: readonly Pendente[]): void {
+    this.pendentes.set(lista);
+    this.selecionados.set(new Set());
+    const aberto = this.recusando();
+    if (aberto && !lista.some((p) => p.id === aberto)) this.fecharRecusa();
+  }
+
+  private recarregar(): void {
+    this.recarregando.set(true);
+    this.pedidos.next(this.pessoaId);
+  }
+
+  protected tentarDeNovo(): void {
+    this.erroCarga.set(null);
+    this.recarregar();
+  }
+
+  // ---- seleção ----
+
+  protected alternar(id: string): void {
+    const novo = new Set(this.selecionados());
+    if (novo.has(id)) novo.delete(id);
+    else novo.add(id);
+    this.selecionados.set(novo);
+  }
+
+  protected alternarTodos(): void {
+    this.selecionados.set(
+      this.todosMarcados() ? new Set() : new Set((this.pendentes() ?? []).map((p) => p.id)),
+    );
+  }
+
+  // ---- aprovar ----
+
+  protected aprovarLinha(p: Pendente): void {
+    this.aprovar([p.id]);
+  }
+
+  protected aprovarSelecionados(): void {
+    const marcados = this.selecionados();
+    // Na ordem da fila, não na ordem dos cliques.
+    this.aprovar((this.pendentes() ?? []).filter((p) => marcados.has(p.id)).map((p) => p.id));
+  }
+
+  private aprovar(ids: string[]): void {
+    if (this.ocupado() || ids.length === 0) return;
+    const geracao = this.comecarAcao();
+    this.api
+      .aprovar(ids)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ aprovados }) => {
+          if (geracao !== this.geracao) return;
+          this.terminarAcao(
+            aprovados === 1 ? '1 lançamento aprovado.' : `${aprovados} lançamentos aprovados.`,
+          );
+        },
+        error: (e: unknown) => {
+          if (geracao !== this.geracao) return;
+          this.falharAcao(e);
+        },
+      });
+  }
+
+  // ---- recusar ----
+
+  protected pedirRecusa(p: Pendente): void {
+    if (this.ocupado()) return;
+    this.recusando.set(p.id);
+    this.motivo.reset('');
+    this.tentouRecusar.set(false);
+    this.focarDepois(['#campo-motivo']);
+  }
+
+  protected cancelarRecusa(): void {
+    const id = this.recusando();
+    this.fecharRecusa();
+    if (id) this.focarDepois([`#recusar-${id}`, '#titulo-aprovacao']);
+  }
+
+  private fecharRecusa(): void {
+    this.recusando.set(null);
+    this.motivo.reset('');
+    this.tentouRecusar.set(false);
+  }
+
+  protected motivoInvalido(): boolean {
+    return this.tentouRecusar() && this.motivo.invalid;
+  }
+
+  protected erroMotivo(): string | null {
+    if (!this.motivoInvalido()) return null;
+    return this.motivo.hasError('longo') ? MSG_MOTIVO_LONGO : MSG_MOTIVO_OBRIGATORIO;
+  }
+
+  protected confirmarRecusa(p: Pendente): void {
+    if (this.ocupado()) return;
+    this.tentouRecusar.set(true);
+    if (this.motivo.invalid) {
+      this.cdr.detectChanges();
+      this.host.nativeElement.querySelector<HTMLElement>('#campo-motivo')?.focus();
+      return;
+    }
+    const motivo = this.motivo.value.trim();
+    const geracao = this.comecarAcao();
+    this.api
+      .recusar(p.id, motivo)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (geracao !== this.geracao) return;
+          this.fecharRecusa();
+          this.terminarAcao('Lançamento recusado.');
+        },
+        error: (e: unknown) => {
+          if (geracao !== this.geracao) return;
+          this.falharAcao(e);
+        },
+      });
+  }
+
+  // ---- ação: começo e fim ----
+
+  /** Limpa o resultado da ação anterior e marca a nova no ar; devolve a geração de agora. */
+  private comecarAcao(): number {
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.enviando.set(true);
+    return this.geracao;
+  }
+
+  private terminarAcao(mensagem: string): void {
+    this.enviando.set(false);
+    this.status.set(mensagem);
+    this.recarregar();
+    // A linha do botão some com a recarga: o foco vai para o título da tela.
+    this.focarDepois(['#titulo-aprovacao']);
+  }
+
+  /** No 422 (já decidido em outra aba, por exemplo) a fila na tela está velha: recarrega. */
+  private falharAcao(e: unknown): void {
+    this.enviando.set(false);
+    this.erroAcao.set(mensagemDeErro(e));
+    this.recarregar();
+  }
+
+  /** Foca o primeiro seletor que existir depois da próxima renderização. */
+  private focarDepois(seletores: string[]): void {
+    afterNextRender(
+      () => {
+        for (const seletor of seletores) {
+          const alvo = this.host.nativeElement.querySelector<HTMLElement>(seletor);
+          if (alvo) {
+            alvo.focus();
+            return;
+          }
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+}

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApontamentosApi, EntradaLancamento } from './apontamentos.api';
+import { ApontamentosApi, AprovacaoApi, EntradaLancamento } from './apontamentos.api';
 
 describe('ApontamentosApi', () => {
   let api: ApontamentosApi;
@@ -53,5 +53,39 @@ describe('ApontamentosApi', () => {
   it('excluir: DELETE /api/apontamentos/:id', () => {
     api.excluir('a1').subscribe();
     expect(http.expectOne('/api/apontamentos/a1').request.method).toBe('DELETE');
+  });
+});
+
+describe('AprovacaoApi', () => {
+  let api: AprovacaoApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(AprovacaoApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('pendentes: GET /api/aprovacao/pendentes', () => {
+    api.pendentes().subscribe();
+    expect(http.expectOne('/api/aprovacao/pendentes').request.method).toBe('GET');
+  });
+
+  it('aprovar: POST /api/aprovacao/aprovar com { ids }', () => {
+    api.aprovar(['a1', 'a2']).subscribe();
+    const req = http.expectOne('/api/aprovacao/aprovar');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ ids: ['a1', 'a2'] });
+  });
+
+  it('recusar: POST /api/aprovacao/:id/recusar com { motivo }', () => {
+    api.recusar('a1', 'Falta detalhar').subscribe();
+    const req = http.expectOne('/api/aprovacao/a1/recusar');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ motivo: 'Falta detalhar' });
   });
 });

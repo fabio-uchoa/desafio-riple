@@ -73,3 +73,34 @@ export class ApontamentosApi {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 }
+
+/** Lançamento pendente na fila do gestor: das OS da unidade dele e das unidades abaixo. */
+export interface Pendente {
+  id: string;
+  /** `YYYY-MM-DD`. */
+  data: string;
+  minutos: number;
+  atividade: string;
+  pessoa: { id: string; nome: string };
+  os: { id: string; numero: string };
+  perfil: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AprovacaoApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/aprovacao';
+
+  pendentes(): Observable<Pendente[]> {
+    return this.http.get<Pendente[]>(`${this.base}/pendentes`);
+  }
+
+  /** Tudo ou nada: se um dos ids não pode ser aprovado, nenhum é (422). */
+  aprovar(ids: string[]): Observable<{ aprovados: number }> {
+    return this.http.post<{ aprovados: number }>(`${this.base}/aprovar`, { ids });
+  }
+
+  recusar(id: string, motivo: string): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo });
+  }
+}

@@ -1,0 +1,179 @@
+<div class="cabecalho-pagina aprovacao__cabecalho">
+  <div>
+    <h1 id="titulo-aprovacao" tabindex="-1">Aprovação</h1>
+    @if (unidade(); as nome) {
+      <p class="aprovacao__sub">Pendentes das OS da {{ nome }} e abaixo</p>
+    }
+  </div>
+  @if (resumo(); as r) {
+    <p class="aprovacao__resumo">
+      <span class="numero-estreito aprovacao__total">{{ r.quantidade }}</span> {{ r.rotulo }} ·
+      <span class="numero-estreito aprovacao__total">{{ r.horas }}</span> h
+    </p>
+  }
+</div>
+
+<!-- Sempre na página, para o leitor de tela anunciar quando o texto muda. -->
+<p class="aprovacao__status" role="status">{{ status() }}</p>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro aprovacao__erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
+
+@if (semPessoa()) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto">
+      <svg appIcone="alerta"></svg>Não foi possível saber quem está agindo. Escolha com quem agir no
+      seletor "Agindo como".
+    </p>
+  </div>
+} @else if (erroCarga(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="tentarDeNovo()">Tentar de novo</button>
+  </div>
+} @else if (pendentes() === null) {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+} @else if (linhas().length === 0) {
+  <div class="vazio">
+    <p class="vazio__frase">Nenhum lançamento pendente nas OS das suas unidades.</p>
+  </div>
+} @else {
+  <section class="folha" aria-labelledby="titulo-aprovacao">
+    <div class="folha__ferramentas aprovacao__ferramentas">
+      <button
+        type="button"
+        class="botao botao--principal"
+        [disabled]="quantosSelecionados() === 0 || ocupado()"
+        [attr.aria-busy]="enviando() ? 'true' : null"
+        (click)="aprovarSelecionados()"
+      >
+        Aprovar selecionados ({{ quantosSelecionados() }})
+      </button>
+    </div>
+    <div class="tabela-rolagem" role="region" aria-label="Lançamentos pendentes" tabindex="0">
+      <table class="tabela tabela--empilhada" role="table">
+        <caption class="visualmente-oculto">
+          Lançamentos pendentes com pessoa, OS, horas e atividade
+        </caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col" class="aprovacao__marca">
+              <input
+                type="checkbox"
+                class="aprovacao__caixa"
+                aria-label="Selecionar todos os lançamentos"
+                [checked]="todosMarcados()"
+                [indeterminate]="algunsMarcados()"
+                [disabled]="ocupado()"
+                (change)="alternarTodos()"
+              />
+            </th>
+            <th role="columnheader" scope="col">Data</th>
+            <th role="columnheader" scope="col">Pessoa</th>
+            <th role="columnheader" scope="col">OS e perfil</th>
+            <th role="columnheader" scope="col" class="numero">Horas</th>
+            <th role="columnheader" scope="col">Atividade</th>
+            <th role="columnheader" scope="col">
+              <span class="visualmente-oculto">Ações</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @for (linha of linhas(); track linha.p.id) {
+            <tr
+              class="linha-pendente"
+              [class.linha-pendente--recusando]="recusando() === linha.p.id"
+              role="row"
+            >
+              <td role="cell" class="aprovacao__marca">
+                <input
+                  type="checkbox"
+                  class="aprovacao__caixa"
+                  [attr.aria-label]="'Selecionar ' + linha.descricao"
+                  [checked]="selecionados().has(linha.p.id)"
+                  [disabled]="ocupado()"
+                  (change)="alternar(linha.p.id)"
+                />
+              </td>
+              <td role="cell" data-rotulo="Data" class="aprovacao__dia">{{ linha.dia }}</td>
+              <td role="cell" data-rotulo="Pessoa">{{ linha.p.pessoa.nome }}</td>
+              <td role="cell" data-rotulo="OS e perfil">{{ linha.item }}</td>
+              <td role="cell" data-rotulo="Horas" class="numero">
+                <span class="numero-estreito aprovacao__horas">{{ linha.horas }}</span>
+              </td>
+              <td role="cell" data-rotulo="Atividade">
+                <span class="aprovacao__atividade">{{ linha.p.atividade }}</span>
+              </td>
+              <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
+              <td role="cell" class="aprovacao__acoes">
+                <button
+                  type="button"
+                  class="botao botao--compacto"
+                  [disabled]="ocupado()"
+                  (click)="aprovarLinha(linha.p)"
+                >
+                  Aprovar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="botao botao--compacto botao--perigo"
+                  [id]="'recusar-' + linha.p.id"
+                  [disabled]="ocupado()"
+                  [attr.aria-expanded]="recusando() === linha.p.id"
+                  (click)="pedirRecusa(linha.p)"
+                >
+                  Recusar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
+                </button>
+              </td>
+            </tr>
+            @if (recusando() === linha.p.id) {
+              <tr class="linha-recusa" role="row">
+                <td colspan="7" role="cell">
+                  <div class="recusa" role="group" [attr.aria-label]="'Recusar ' + linha.descricao">
+                    <div class="campo recusa__campo">
+                      <label class="campo__rotulo" for="campo-motivo">Motivo da recusa</label>
+                      <textarea
+                        id="campo-motivo"
+                        class="campo__controle"
+                        rows="2"
+                        [formControl]="motivo"
+                        aria-required="true"
+                        [attr.aria-invalid]="motivoInvalido() ? 'true' : null"
+                        [attr.aria-describedby]="motivoInvalido() ? 'erro-motivo' : null"
+                      ></textarea>
+                      @if (erroMotivo(); as msg) {
+                        <p class="campo__erro" id="erro-motivo">{{ msg }}</p>
+                      }
+                    </div>
+                    <div class="recusa__acoes">
+                      <button
+                        type="button"
+                        class="botao botao--perigo-cheio"
+                        [disabled]="ocupado()"
+                        [attr.aria-busy]="enviando() ? 'true' : null"
+                        (click)="confirmarRecusa(linha.p)"
+                      >
+                        Confirmar recusa
+                      </button>
+                      <button type="button" class="botao" (click)="cancelarRecusa()">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

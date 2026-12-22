@@ -1,0 +1,150 @@
+// Aprovação (esboço do design). O que é do app (.cabecalho-pagina, .campo, .botao, .alerta,
+// .esqueleto, .vazio, .folha, .tabela, .numero-estreito) vem de src/styles; aqui fica só a
+// composição desta tela.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+// ---- cabeçalho: título e unidade à esquerda, o resumo da fila à direita ----
+
+.aprovacao__cabecalho {
+  align-items: flex-end;
+
+  h1:focus-visible {
+    outline: 2px solid var(--cor-acao);
+    outline-offset: 2px;
+  }
+}
+
+.aprovacao__sub {
+  margin-top: var(--esp-1);
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+.aprovacao__resumo {
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+.aprovacao__total {
+  font-size: var(--fonte-xl);
+  color: var(--cor-texto);
+}
+
+// O resultado da última ação, curto, acima da fila; vazio não ocupa espaço.
+.aprovacao__status {
+  font-size: var(--fonte-md);
+  font-weight: 600;
+  color: var(--cor-ativa-texto);
+
+  &:not(:empty) {
+    margin-bottom: var(--esp-4);
+  }
+}
+
+.aprovacao__erro {
+  margin-bottom: var(--esp-4);
+}
+
+// ---- a fila ----
+
+.aprovacao__ferramentas {
+  justify-content: flex-end;
+}
+
+.aprovacao__marca {
+  width: 2.75rem;
+}
+
+// A caixa com 20px e o cobalto da ação quando marcada.
+.aprovacao__caixa {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--cor-acao);
+  vertical-align: middle;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.aprovacao__dia {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aprovacao__horas {
+  font-size: var(--fonte-xl);
+}
+
+// A atividade em tom de apoio, cortada em duas linhas.
+.aprovacao__atividade {
+  display: -webkit-box;
+  max-width: 40ch;
+  overflow: hidden;
+  color: var(--cor-texto-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.aprovacao__acoes {
+  text-align: right;
+  white-space: nowrap;
+
+  .botao + .botao {
+    margin-left: var(--esp-2);
+  }
+}
+
+// A linha em recusa fica marcada por um fio vermelho à esquerda.
+.linha-pendente--recusando td {
+  background: var(--cor-linha-hover);
+
+  &:first-child {
+    box-shadow: inset 3px 0 0 var(--cor-critico);
+  }
+}
+
+// ---- recusa: o motivo e as ações na linha de baixo ----
+
+.linha-recusa td {
+  height: auto;
+  padding-top: var(--esp-3);
+  padding-bottom: var(--esp-3);
+  background: var(--cor-linha-hover);
+}
+
+.recusa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--esp-3) var(--esp-4);
+  max-width: 48rem;
+}
+
+.recusa__campo {
+  flex: 1 1 24rem;
+
+  textarea.campo__controle {
+    min-height: 4.25rem;
+  }
+}
+
+.recusa__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+// ---- área estreita: ações à esquerda no cartão ----
+
+@container (max-width: 44rem) {
+  .aprovacao__acoes {
+    text-align: left;
+  }
+}
