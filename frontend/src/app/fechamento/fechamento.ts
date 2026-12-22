@@ -11,12 +11,19 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
 import { Icone } from '../icone';
+import {
+  JUSTIFICATIVA_MIN,
+  caracteresDaJustificativa,
+  justificativaValida,
+  mensagemDaJustificativa,
+} from '../justificativa';
 import {
   Consolidado,
   DetalheDaOs,
@@ -58,13 +65,13 @@ function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
 
 /**
  * Tela "Fechamento" do gestor: escolhe o período e vê, em cada OS das unidades dele, o que falta
- * decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor. Fecha uma OS por vez, depois de confirmar. O período mora
- * no endereço; quem decide se dá para fechar é o servidor, e depois de cada tentativa a lista é
- * pedida de novo.
+ * decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor. Fecha uma OS por
+ * vez, depois de confirmar, e reabre com justificativa. O período mora no endereço; quem decide se
+ * dá para fechar ou reabrir é o servidor, e depois de cada tentativa a lista é pedida de novo.
  */
 @Component({
   selector: 'app-fechamento',
-  imports: [RouterLink, Icone],
+  imports: [ReactiveFormsModule, RouterLink, Icone],
   templateUrl: './fechamento.html',
   styleUrl: './fechamento.scss',
 })
@@ -102,8 +109,19 @@ export class Fechamento {
   protected readonly detalhando = signal<string | null>(null);
   protected readonly detalhe = signal<Resposta<DetalheDaOs> | null>(null);
 
-  protected readonly fechando = signal(false);
-  /** Depois de um erro ao fechar, o foco vai para o alerta assim que a lista recarregar. */
+  /** A OS com o formulário de reabrir. Fica aberto depois de um erro, com o que foi escrito. */
+  protected readonly reabrindo = signal<string | null>(null);
+  protected readonly justificativa = new FormControl('', {
+    nonNullable: true,
+    validators: [justificativaValida],
+  });
+  private readonly textoDigitado = toSignal(this.justificativa.valueChanges, { initialValue: '' });
+  protected readonly digitados = computed(() => caracteresDaJustificativa(this.textoDigitado()));
+  protected readonly minimo = JUSTIFICATIVA_MIN;
+
+  /** Um fechamento ou uma reabertura no ar. */
+  protected readonly enviando = signal(false);
+  /** Depois de um erro ao fechar ou reabrir, o foco vai para o alerta assim que a lista recarregar. */
   private focarErroNaRecarga = false;
   protected readonly erroAcao = signal<string | null>(null);
   /** Resultado curto da última ação, lido pela região de status. */
@@ -118,7 +136,7 @@ export class Fechamento {
     const conta = this.sessao.usuario();
     return conta !== null && conta.unidade === null;
   });
-  protected readonly ocupado = computed(() => this.fechando() || this.recarregando());
+  protected readonly ocupado = computed(() => this.enviando() || this.recarregando());
 
   /** Um período futuro só aparece se o endereço pediu por ele. */
   protected readonly opcoes = computed(() => {
@@ -137,6 +155,9 @@ export class Fechamento {
       horas: formatarMinutos(o.minutos),
       valor: formatarReais(o.valor),
       fechada: o.fechamento ? `por ${o.fechamento.por} em ${formatarData(o.fechamento.em)}` : null,
+      reaberta: o.reabertura
+        ? `reaberta por ${o.reabertura.por} em ${formatarData(o.reabertura.em)}`
+        : null,
     })),
   );
 
@@ -163,6 +184,16 @@ export class Fechamento {
       perfil: i.perfil,
       conta: `${formatarMinutos(i.minutos)} h × ${formatarReais(i.valorUnitario)} = ${formatarReais(i.valor)}`,
       pessoas: i.pessoas.map((p) => ({ ...p, horas: formatarMinutos(p.minutos) })),
+    })),
+  );
+
+  protected readonly historico = computed(() =>
+    (this.detalhe()?.dados?.historico ?? []).map((h) => ({
+      id: h.id,
+      fechada:
+        `Fechada por ${h.fechadoPor} em ${formatarData(h.fechadoEm)}, ` +
+        `com ${formatarMinutos(h.minutos)} h e ${formatarReais(h.valor)}.`,
+      reaberta: `Reaberta por ${h.reabertoPor} em ${formatarData(h.reabertoEm)}: “${h.justificativa}”`,
     })),
   );
 
@@ -212,9 +243,10 @@ export class Fechamento {
     this.erroCarga.set(null);
     this.erroAcao.set(null);
     this.status.set('');
-    this.fechando.set(false);
+    this.enviando.set(false);
     this.focarErroNaRecarga = false;
     this.confirmando.set(null);
+    this.fecharReabertura();
     this.fecharDetalhe();
     this.recarregando.set(contaId !== null);
     this.cargas.next(contaId === null ? null : { periodo });
@@ -225,6 +257,8 @@ export class Fechamento {
     this.periodo.set(periodo);
     this.ordens.set(ordens);
     this.consolidado.set(consolidado);
+    // Outro gestor pode ter reaberto enquanto o formulário estava na tela.
+    if (!ordens.some((o) => o.os.id === this.reabrindo() && o.fechamento)) this.fecharReabertura();
   }
 
   /** Pede de novo o período que está na tela, mesmo que o endereço não o diga. */
@@ -274,6 +308,7 @@ export class Fechamento {
 
   protected pedirConfirmacao(o: OsNoPeriodo): void {
     if (this.ocupado()) return;
+    this.fecharReabertura();
     this.confirmando.set(o.os.id);
     this.focarDepois(['.confirmacao']);
   }
@@ -287,33 +322,81 @@ export class Fechamento {
   protected confirmar(o: OsNoPeriodo): void {
     const periodo = this.periodo();
     if (this.ocupado() || !periodo) return;
+    this.enviar(this.api.fechar(periodo.id, o), `OS ${o.os.numero} fechada em ${periodo.nome}.`);
+  }
+
+  // ---- reabrir ----
+
+  protected pedirReabertura(o: OsNoPeriodo): void {
+    if (this.ocupado()) return;
+    this.confirmando.set(null);
+    this.fecharReabertura();
+    this.reabrindo.set(o.os.id);
+    this.focarDepois(['#justificativa']);
+  }
+
+  protected desistirDeReabrir(): void {
+    const id = this.reabrindo();
+    this.fecharReabertura();
+    if (id) this.focarDepois([`#reabrir-${id}`]);
+  }
+
+  protected reabrir(o: OsNoPeriodo): void {
+    const periodo = this.periodo();
+    if (this.ocupado() || !periodo || !o.fechamento) return;
+    this.justificativa.markAsTouched();
+    if (this.justificativa.invalid) {
+      this.focarDepois(['#justificativa']);
+      return;
+    }
+    const corpo = {
+      fechamentoId: o.fechamento.id,
+      justificativa: this.justificativa.value.trim(),
+    };
+    this.enviar(
+      this.api.reabrir(periodo.id, o.os.id, corpo),
+      `OS ${o.os.numero} reaberta em ${periodo.nome}.`,
+    );
+  }
+
+  protected erroDaJustificativa(): string | null {
+    const c = this.justificativa;
+    return c.invalid && c.touched ? mensagemDaJustificativa(c) : null;
+  }
+
+  private fecharReabertura(): void {
+    this.reabrindo.set(null);
+    this.justificativa.reset();
+  }
+
+  // ---- o que fechar e reabrir têm em comum ----
+
+  private enviar(pedido: Observable<unknown>, sucesso: string): void {
     const geracao = this.geracao;
     this.erroAcao.set(null);
     this.status.set('');
-    this.fechando.set(true);
-    this.api
-      .fechar(periodo.id, o)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          if (geracao !== this.geracao) return;
-          this.terminar();
-          this.status.set(`OS ${o.os.numero} fechada em ${periodo.nome}.`);
-          // O botão some com a recarga: o foco vai para o título da tela.
-          this.focarDepois(['#titulo-fechamento']);
-        },
-        error: (e: unknown) => {
-          if (geracao !== this.geracao) return;
-          this.focarErroNaRecarga = true;
-          this.terminar();
-          this.erroAcao.set(mensagemDeErro(e));
-        },
-      });
+    this.enviando.set(true);
+    pedido.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (geracao !== this.geracao) return;
+        this.fecharReabertura();
+        this.terminar();
+        this.status.set(sucesso);
+        // O botão some com a recarga: o foco vai para o título da tela.
+        this.focarDepois(['#titulo-fechamento']);
+      },
+      error: (e: unknown) => {
+        if (geracao !== this.geracao) return;
+        this.focarErroNaRecarga = true;
+        this.terminar();
+        this.erroAcao.set(mensagemDeErro(e));
+      },
+    });
   }
 
-  /** Fechada ou recusada, a lista na tela está velha: pede de novo. */
+  /** Aceita ou recusada, a lista na tela está velha: pede de novo. */
   private terminar(): void {
-    this.fechando.set(false);
+    this.enviando.set(false);
     this.confirmando.set(null);
     this.fecharDetalhe();
     this.recarregar();

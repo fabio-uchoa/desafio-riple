@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { exigirJustificativa } from '../erros/justificativa.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { ROTULO_SITUACAO, type SituacaoOs } from '../ordens-servico/regras.js';
 import {
@@ -16,7 +17,6 @@ import {
   calcularJornada,
   formatarDataBr,
   formatarMinutos,
-  JUSTIFICATIVA_MINIMA,
   LIMITE_MINUTOS_DIA,
 } from './regras.js';
 
@@ -218,16 +218,12 @@ export class ApontamentosService {
     id: string,
     { justificativa, versao, ...e }: EdicaoGestor,
   ): Promise<{ id: string }> {
-    const motivo = justificativa.trim();
     return this.ds.transaction(async (m) => {
       const { osId, pessoaId } = await this.doGestor(m, g, id);
-      // Por caractere, como o banco conta: um emoji vale 1, não 2.
-      if ([...motivo].length < JUSTIFICATIVA_MINIMA) {
-        throw new ErroRegra(
-          'AP_JUSTIFICATIVA_CURTA',
-          `A justificativa precisa ter pelo menos ${JUSTIFICATIVA_MINIMA} caracteres.`,
-        );
-      }
+      const motivo = exigirJustificativa(
+        justificativa,
+        'AP_JUSTIFICATIVA_CURTA',
+      );
       const novas: { osId: string }[] = await m.query(
         'SELECT os_id AS "osId" FROM itens_os WHERE id = $1',
         [e.itemOsId],

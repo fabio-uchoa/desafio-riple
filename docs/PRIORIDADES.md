@@ -11,7 +11,7 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
 | Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na branch `feature/apontamento` em 22/12. O ATE lança as horas do dia num item da OS em que está alocado. A pessoa informa entrada e saída, e o almoço é descontado (branch `feature/entrada-saida`, 22/12). Sem saída no dia seguinte, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
 | Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | Pronta (simplificada) na branch `feature/apontamento` em 22/12. O gestor aprova ou recusa com motivo os lançamentos das OS da unidade dele e das abaixo. Sem a aprovação em vários níveis das horas extras |
-| Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fechar uma OS por período, com as travas, e o consolidado por fornecedor estão prontos na branch `feature/fechamento` em 22/12. Faltam, nesta ordem: reabertura com justificativa e tela do gestor do fornecedor |
+| Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fechar uma OS por período, com as travas, o consolidado por fornecedor e a reabertura com justificativa estão prontos na branch `feature/fechamento` em 22/12. Falta a tela do gestor do fornecedor |
 | Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período, em horas e em reais fictícios, está na tela Fechamento (branch `feature/fechamento`, 22/12) |
 | Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | Fica de fora | | Não cabe na semana junto com a cadeia de apontamento, que é o centro do Riple |
 | Relatórios | Consulta e exporta os números do que foi feito | A decidir | | |
@@ -24,6 +24,7 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Reabertura feita pelo próprio gestor, com justificativa e histórico (DN-39). Fora: pedir a reabertura ao administrador e reabrir depois do envio ao SEI | Os dois casos dependem do documento no SEI, que o projeto não tem |
 | 22/12/2026 | Consolidado por fornecedor na própria tela Fechamento, com o fechado separado do que está em aberto (DN-38). Fora: exportar para Excel ou PDF, filtro por fornecedor e comparação entre períodos | O gestor vê o efeito do fechamento na hora. O resto não é necessário para o fluxo de ponta a ponta |
 | 22/12/2026 | Fechamento em etapas: primeiro fechar uma OS por período, com as travas; depois consolidado, reabertura e tela do fornecedor | Plano do acompanhamento 1, aprovado pelo Fabio. O primeiro item já completa o fluxo |
 | 22/12/2026 | Fora do fechamento: cadastro de períodos (vêm dos dados de exemplo), fechamento em lote, divergências, documentos e envio ao SEI. Aprovado de período anterior não é capturado (DN-34) | Cortes do plano aprovado. Não são necessários para o fluxo de ponta a ponta |

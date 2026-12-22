@@ -120,7 +120,7 @@ Os períodos de fechamento também vêm do seed: 13, de 21/12/2025 a 20/01/2027.
 | `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, vê quem alterou e por quê, e exclui o recusado |
 | `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
-| `/fechamento` | O gestor escolhe o período e vê, em cada OS da unidade dele e das abaixo, os pendentes, as horas aprovadas, o valor e a situação. Abre as horas por item e por pessoa e fecha uma OS por vez. Com pendentes, um link leva à Aprovação já filtrada. Embaixo, o consolidado por fornecedor separa o que já fechou do que ainda está em aberto |
+| `/fechamento` | O gestor escolhe o período e vê, em cada OS da unidade dele e das abaixo, os pendentes, as horas aprovadas, o valor e a situação. Abre as horas por item e por pessoa e fecha uma OS por vez. Com pendentes, um link leva à Aprovação já filtrada. A OS fechada pode ser reaberta com justificativa, e o detalhe guarda o histórico. Embaixo, o consolidado por fornecedor separa o que já fechou do que ainda está em aberto |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
@@ -155,6 +155,8 @@ Rode `npm run seed` de novo antes, para partir dos dados de exemplo.
 3. Volte a "Fechamento": a OS tem 96:00 h e R$ 9.600,00. Veja em "Detalhar" as horas por item e por pessoa. Clique em "Fechar" e confirme. No quadro "Por fornecedor", a Alfa Sistemas passa a ter 1 de 2 OS fechadas, com 96:00 h e R$ 9.600,00; a Gama Tecnologia segue em aberto.
 4. Na Aprovação, aba "Aprovados", os lançamentos da `2/2026` mostram "Período fechado" no lugar de Editar.
 5. Entre como Carla Dias e tente lançar das 18:00 às 19:00 em 10/12/2026 na `2/2026`: a API recusa porque o período está fechado. Em 21/12/2026, que já é do período de janeiro, o mesmo lançamento entra.
+6. Volte como Ana Souza e clique em "Reabrir" na `2/2026`. Com menos de 20 caracteres de justificativa, a tela não envia. Com o texto completo, a OS volta a "Aberta", dizendo quem reabriu, e sai do valor fechado da Alfa Sistemas.
+7. Como Carla Dias, o lançamento de 10/12/2026 agora entra. Como Ana Souza, aprove-o e feche de novo: a OS fica com 97:00 h e R$ 9.700,00, e "Detalhar" mostra o primeiro fechamento e a justificativa em "Fechamentos reabertos".
 
 ### API
 
@@ -188,9 +190,10 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/aprovacao/:id/itens` | Itens para onde o lançamento pode ir: os da pessoa dona, nas OS ativas que o gestor alcança (`apontamento:aprovar`) |
 | `PUT /api/aprovacao/:id` | Edita um lançamento pendente ou aprovado, com `justificativa` de 20 a 500 caracteres e a `versao`, e registra a alteração (`apontamento:aprovar`) |
 | `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com `motivo` obrigatório e a `versao` (`apontamento:aprovar`) |
-| `GET /api/fechamento?periodo=<id>` | Os períodos, o escolhido (sem `periodo`, o último que terminou) e as OS dele, com fornecedor, pendentes, minutos aprovados, valor e quem fechou. Em `consolidado`, as mesmas OS somadas por fornecedor (`periodo:fechar`) |
-| `GET /api/fechamento/:periodoId/ordens/:osId` | Horas e valor por item da OS no período, com as horas de cada pessoa (`periodo:fechar`) |
+| `GET /api/fechamento?periodo=<id>` | Os períodos, o escolhido (sem `periodo`, o último que terminou) e as OS dele, com fornecedor, pendentes, minutos aprovados, valor, quem fechou e quem reabriu por último. Em `consolidado`, as mesmas OS somadas por fornecedor (`periodo:fechar`) |
+| `GET /api/fechamento/:periodoId/ordens/:osId` | Horas e valor por item da OS no período, com as horas de cada pessoa. Em `historico`, os fechamentos já reabertos, com a justificativa (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId` | Fecha a OS no período, com `{ minutos, valor }` que a tela mostrou. Com pendentes, responde `FE_COM_PENDENTES`; se os números mudaram, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
+| `POST /api/fechamento/:periodoId/ordens/:osId/reabrir` | Reabre a OS no período, com `{ fechamentoId, justificativa }`. Com menos de 20 caracteres, responde `FE_JUSTIFICATIVA_CURTA`; se não está fechada, `FE_NAO_FECHADO`; se já é outro fechamento, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
 
 As rotas de consulta de OS, de apontamento, de aprovação e de fechamento pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor; o administrador não tem nenhuma das três, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 

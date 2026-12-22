@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -9,7 +17,9 @@ import { uuidNaRota } from '../erros/validacao.js';
 import {
   fecharSchema,
   painelSchema,
+  reabrirSchema,
   type EntradaPainel,
+  type EntradaReabrir,
   type TotaisVistos,
 } from './dto.js';
 import { FechamentoPolitica } from './fechamento.politica.js';
@@ -60,6 +70,22 @@ export class FechamentoController {
       periodoId,
       osId,
       visto,
+    );
+  }
+
+  @Post(':periodoId/ordens/:osId/reabrir')
+  @HttpCode(200)
+  async reabrir(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+    @Param('osId', uuidNaRota('osId')) osId: string,
+    @Body({ schema: reabrirSchema }) entrada: EntradaReabrir,
+  ) {
+    return this.fechamento.reabrir(
+      await pessoaDaConta(this.ds, usuario),
+      periodoId,
+      osId,
+      entrada,
     );
   }
 }

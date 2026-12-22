@@ -2,9 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ARVORE } from '../apontamentos/alcance.js';
 import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
+import { exigirJustificativa } from '../erros/justificativa.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
-import type { TotaisVistos } from './dto.js';
+import type { EntradaReabrir, TotaisVistos } from './dto.js';
 import {
   consolidar,
   nomeDoPeriodo,
@@ -33,7 +34,9 @@ export interface OsNoPeriodo {
   minutos: number;
   valor: string;
   /** `em` é a data em São Paulo, AAAA-MM-DD. */
-  fechamento: { por: string; em: string } | null;
+  fechamento: { id: string; por: string; em: string } | null;
+  /** Só na OS aberta: a última vez que ela foi reaberta neste período. */
+  reabertura: { por: string; em: string } | null;
 }
 
 export interface Painel {
@@ -54,6 +57,18 @@ export interface DetalheDaOs {
     valor: string;
     pessoas: { id: string; nome: string; minutos: number }[];
   }[];
+  /** Os fechamentos que foram reabertos, do mais recente ao mais antigo (RN-45). */
+  historico: {
+    id: string;
+    minutos: number;
+    valor: string;
+    fechadoPor: string;
+    /** AAAA-MM-DD, em São Paulo. */
+    fechadoEm: string;
+    reabertoPor: string;
+    reabertoEm: string;
+    justificativa: string;
+  }[];
 }
 
 interface Alvo {
@@ -65,6 +80,10 @@ interface Alvo {
   alcanca: boolean;
   fechamentoId: string | null;
 }
+
+/** O dia de um instante em São Paulo, AAAA-MM-DD. */
+const dia = (coluna: string): string =>
+  `to_char(${coluna} AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD')`;
 
 const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
 
@@ -142,9 +161,14 @@ export class FechamentoService {
               COALESCE(f.minutos, t.minutos) AS minutos,
               COALESCE(f.valor, t.valor)::text AS valor,
               CASE WHEN f.id IS NOT NULL THEN json_build_object(
-                'por', quem.nome,
-                'em', to_char(f.fechado_em AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'))
-              END AS fechamento
+                'id', f.id, 'por', quem.nome, 'em', ${dia('f.fechado_em')})
+              END AS fechamento,
+              CASE WHEN f.id IS NULL THEN (
+                SELECT json_build_object('por', pe.nome, 'em', ${dia('r.reaberto_em')})
+                  FROM fechamentos r JOIN pessoas pe ON pe.id = r.reaberto_por
+                 WHERE r.os_id = o.id AND r.periodo_id = p.id
+                 ORDER BY r.reaberto_em DESC LIMIT 1)
+              END AS reabertura
          FROM ordens_servico o
          JOIN periodos p ON p.id = $2
          JOIN projetos pr ON pr.id = o.projeto_id
@@ -161,7 +185,10 @@ export class FechamentoService {
     );
   }
 
-  /** Horas e valor por item, com as horas de cada pessoa. Fechada, os itens são os da fotografia. */
+  /**
+   * Horas e valor por item, com as horas de cada pessoa, e os fechamentos já reabertos. Fechada, os
+   * itens são os da fotografia.
+   */
   async detalhe(
     g: PessoaAgindo,
     periodoId: string,
@@ -198,7 +225,19 @@ export class FechamentoService {
         ORDER BY i.perfil, i.item_os_id`,
       [osId, periodoId, fechamentoId],
     );
-    return { itens };
+    const historico: DetalheDaOs['historico'] = await this.ds.query(
+      `SELECT f.id, f.minutos, f.valor::text AS valor,
+              quem.nome AS "fechadoPor", ${dia('f.fechado_em')} AS "fechadoEm",
+              r.nome AS "reabertoPor", ${dia('f.reaberto_em')} AS "reabertoEm",
+              f.justificativa_reabertura AS justificativa
+         FROM fechamentos f
+         JOIN pessoas quem ON quem.id = f.fechado_por
+         JOIN pessoas r ON r.id = f.reaberto_por
+        WHERE f.os_id = $1 AND f.periodo_id = $2
+        ORDER BY f.reaberto_em DESC`,
+      [osId, periodoId],
+    );
+    return { itens, historico };
   }
 
   /**
@@ -292,6 +331,53 @@ export class FechamentoService {
         [osId, periodoId, id],
       );
       return { id };
+    });
+  }
+
+  /**
+   * Reabre o período para a OS (RN-45): os lançamentos se soltam e voltam a poder mudar. O
+   * fechamento e a fotografia dele ficam como histórico, com quem reabriu e o motivo (DN-39).
+   */
+  reabrir(
+    g: PessoaAgindo,
+    periodoId: string,
+    osId: string,
+    { fechamentoId, justificativa }: EntradaReabrir,
+  ): Promise<{ id: string }> {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [
+        osId,
+      ]);
+      const alvo = await this.alvo(m, g, periodoId, osId);
+      const motivo = exigirJustificativa(
+        justificativa,
+        'FE_JUSTIFICATIVA_CURTA',
+      );
+      const nome = nomeDoPeriodo(alvo.fim);
+      if (!alvo.fechamentoId) {
+        throw new ErroRegra(
+          'FE_NAO_FECHADO',
+          `A OS ${alvo.numero} não está fechada no período de ${nome}.`,
+        );
+      }
+      // Reaberta e fechada de novo por outro gestor: a tela mostrava outros valores.
+      if (alvo.fechamentoId !== fechamentoId) {
+        throw new ErroRegra(
+          'FE_ALTERADO_AGORA',
+          `A OS ${alvo.numero} foi fechada de novo depois que você abriu a tela. Nada foi reaberto: confira os valores novos e tente outra vez.`,
+        );
+      }
+      await m.query(
+        `UPDATE fechamentos
+            SET reaberto_por = $2, reaberto_em = clock_timestamp(), justificativa_reabertura = $3
+          WHERE id = $1`,
+        [fechamentoId, g.id, motivo],
+      );
+      await m.query(
+        'UPDATE apontamentos SET fechamento_id = NULL WHERE fechamento_id = $1',
+        [fechamentoId],
+      );
+      return { id: fechamentoId };
     });
   }
 

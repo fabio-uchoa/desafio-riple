@@ -48,7 +48,8 @@ const OS1: OsNoPeriodo = {
   pendentes: 0,
   minutos: 600,
   valor: '1000.00',
-  fechamento: { por: 'Ana Souza', em: '2026-12-22' },
+  fechamento: { id: 'f1', por: 'Ana Souza', em: '2026-12-22' },
+  reabertura: null,
 };
 const OS2: OsNoPeriodo = {
   os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
@@ -58,6 +59,7 @@ const OS2: OsNoPeriodo = {
   minutos: 4800,
   valor: '8000.00',
   fechamento: null,
+  reabertura: null,
 };
 const OS3: OsNoPeriodo = {
   os: { id: 'os3', numero: '3/2026', situacao: 'suspensa' },
@@ -67,6 +69,7 @@ const OS3: OsNoPeriodo = {
   minutos: 5760,
   valor: '9600.00',
   fechamento: null,
+  reabertura: null,
 };
 
 const CONSOLIDADO: Consolidado = {
@@ -98,6 +101,7 @@ const CONSOLIDADO: Consolidado = {
 };
 
 const DETALHE: DetalheDaOs = {
+  historico: [],
   itens: [
     {
       itemOsId: 'i1',
@@ -287,7 +291,7 @@ describe('Fechamento', () => {
     pedido.flush({ id: 'f1' }, { status: 201, statusText: 'Created' });
     await atualizar();
     pedidoDoPainel().flush(
-      painel([{ ...OS3, fechamento: { por: 'Ana Souza', em: '2026-12-22' } }]),
+      painel([{ ...OS3, fechamento: { id: 'f1', por: 'Ana Souza', em: '2026-12-22' } }]),
     );
     await atualizar();
     expect(texto(el.querySelector('[role="status"]'))).toBe(
@@ -357,7 +361,7 @@ describe('Fechamento', () => {
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     await atualizar();
     await clicar('Tentar de novo', el.querySelector('.linha-detalhe')!);
-    http.expectOne(rotaDaOs('os3')).flush({ itens: [] });
+    http.expectOne(rotaDaOs('os3')).flush({ itens: [], historico: [] });
     await atualizar();
     expect(texto(el.querySelector('.linha-detalhe'))).toBe('Nenhuma hora aprovada neste período.');
   });
@@ -459,5 +463,145 @@ describe('Fechamento', () => {
     await atualizar();
     expect(texto(el.querySelector('[role="status"]'))).toBe('');
     expect(botao('Fechar', linhas()[0]).disabled).toBe(false);
+  });
+
+  describe('reabrir', () => {
+    const MOTIVO = 'A Carla esqueceu de lançar o dia 10.';
+    const campo = () => el.querySelector<HTMLTextAreaElement>('#justificativa')!;
+
+    async function abrir(): Promise<void> {
+      await montar();
+      await clicar('Reabrir', linhas()[0]);
+    }
+
+    async function escrever(valor: string): Promise<void> {
+      campo().value = valor;
+      campo().dispatchEvent(new Event('input'));
+      await atualizar();
+    }
+
+    it('só a OS fechada tem Reabrir, e o formulário diz o que vai acontecer', async () => {
+      await montar();
+      expect(() => botao('Reabrir', linhas()[1])).toThrow();
+      expect(() => botao('Reabrir', linhas()[2])).toThrow();
+      await clicar('Reabrir', linhas()[0]);
+      const form = texto(el.querySelector('.reabertura'));
+      expect(form).toContain('Reabrir a OS 1/2026 em dezembro de 2026?');
+      expect(form).toContain('10:00 h e R$ 1.000,00 deixam de contar no valor fechado');
+      expect(document.activeElement).toBe(campo());
+    });
+
+    it('envia a justificativa e o fechamento que a tela mostrou', async () => {
+      await abrir();
+      await escrever(`  ${MOTIVO} `);
+      await clicar('Confirmar reabertura');
+      expect(botao('Confirmar reabertura').disabled).toBe(true);
+      const pedido = http.expectOne({ method: 'POST', url: `${rotaDaOs('os1')}/reabrir` });
+      expect(pedido.request.body).toEqual({ fechamentoId: 'f1', justificativa: MOTIVO });
+      pedido.flush({ id: 'f1' });
+      await atualizar();
+      const reaberta = {
+        ...OS1,
+        fechamento: null,
+        reabertura: { por: 'Ana Souza', em: '2026-12-22' },
+      };
+      pedidoDoPainel().flush(painel([reaberta]));
+      await atualizar();
+      expect(texto(el.querySelector('[role="status"]'))).toBe(
+        'OS 1/2026 reaberta em dezembro de 2026.',
+      );
+      expect(el.querySelector('.reabertura')).toBeNull();
+      expect(texto(linhas()[0])).toContain('Aberta reaberta por Ana Souza em 22/12/2026');
+      expect(botao('Fechar', linhas()[0])).toBeTruthy();
+      expect(document.activeElement).toBe(el.querySelector('#titulo-fechamento'));
+    });
+
+    it('justificativa curta não sai da tela, e o contador mostra quanto falta', async () => {
+      await abrir();
+      await escrever('  Faltou o dia 10  ');
+      expect(texto(el.querySelector('.reabertura .campo__ajuda'))).toContain('15 de 20 caracteres');
+      await clicar('Confirmar reabertura');
+      expect(texto(el.querySelector('.reabertura .campo__erro'))).toBe(
+        'A justificativa precisa ter pelo menos 20 caracteres.',
+      );
+      expect(campo().getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(campo());
+    });
+
+    it('com a rede fora, o texto escrito não se perde', async () => {
+      await abrir();
+      await escrever(MOTIVO);
+      await clicar('Confirmar reabertura');
+      http
+        .expectOne({ method: 'POST', url: `${rotaDaOs('os1')}/reabrir` })
+        .error(new ProgressEvent('error'));
+      await atualizar();
+      pedidoDoPainel().error(new ProgressEvent('error'));
+      await atualizar();
+      expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+      await clicar('Tentar de novo');
+      pedidoDoPainel().flush(painel());
+      await atualizar();
+      expect(campo().value).toBe(MOTIVO);
+    });
+
+    it('numa OS que não está ativa, avisa que lançar continua bloqueado', async () => {
+      await montar(painel([{ ...OS1, os: { ...OS1.os, situacao: 'concluida' } }]));
+      await clicar('Reabrir', linhas()[0]);
+      const form = texto(el.querySelector('.reabertura'));
+      expect(form).toContain('lançar e corrigir horas nela continua bloqueado');
+      expect(form).not.toContain('voltam a poder');
+    });
+
+    it('se outro gestor já reabriu, o formulário fecha e a mensagem explica', async () => {
+      await abrir();
+      await escrever(MOTIVO);
+      await clicar('Confirmar reabertura');
+      const mensagem = 'A OS 1/2026 não está fechada no período de dezembro de 2026.';
+      http
+        .expectOne({ method: 'POST', url: `${rotaDaOs('os1')}/reabrir` })
+        .flush({ codigo: 'FE_NAO_FECHADO', mensagem }, ERRO_422);
+      await atualizar();
+      pedidoDoPainel().flush(painel([{ ...OS1, fechamento: null }]));
+      await atualizar();
+      expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
+      expect(el.querySelector('.reabertura')).toBeNull();
+    });
+
+    it('voltar fecha sem enviar, devolve o foco e não guarda o texto para outra OS', async () => {
+      await abrir();
+      await escrever(MOTIVO);
+      await clicar('Voltar');
+      expect(el.querySelector('.reabertura')).toBeNull();
+      expect(document.activeElement).toBe(botao('Reabrir', linhas()[0]));
+      await clicar('Reabrir', linhas()[0]);
+      expect(campo().value).toBe('');
+    });
+
+    it('o detalhe mostra o histórico: quem fechou, quem reabriu e por quê', async () => {
+      await montar();
+      await clicar('Detalhar', linhas()[2]);
+      http.expectOne(rotaDaOs('os3')).flush({
+        ...DETALHE,
+        historico: [
+          {
+            id: 'f0',
+            minutos: 5700,
+            valor: '9500.00',
+            fechadoPor: 'Ana Souza',
+            fechadoEm: '2026-12-21',
+            reabertoPor: 'Diego Alves',
+            reabertoEm: '2026-12-22',
+            justificativa: MOTIVO,
+          },
+        ],
+      });
+      await atualizar();
+      const historico = Array.from(el.querySelectorAll('.historico__item')).map((i) => texto(i));
+      expect(historico).toEqual([
+        'Fechada por Ana Souza em 21/12/2026, com 95:00 h e R$ 9.500,00. ' +
+          `Reaberta por Diego Alves em 22/12/2026: “${MOTIVO}”`,
+      ]);
+    });
   });
 });

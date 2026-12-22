@@ -11,3 +11,11 @@ export const fecharSchema = z.object({
 });
 
 export type TotaisVistos = z.infer<typeof fecharSchema>;
+
+/** O fechamento que a tela mostrou e o motivo; o mínimo de caracteres é regra, no serviço (RN-45). */
+export const reabrirSchema = z.object({
+  fechamentoId: z.uuid(),
+  justificativa: z.string().max(500),
+});
+
+export type EntradaReabrir = z.infer<typeof reabrirSchema>;

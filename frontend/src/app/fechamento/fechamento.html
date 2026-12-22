@@ -11,7 +11,7 @@
       <select
         id="periodo"
         class="seletor"
-        [disabled]="fechando()"
+        [disabled]="enviando()"
         (change)="escolherPeriodo($event)"
       >
         @for (p of opcoes(); track p.id) {
@@ -81,7 +81,9 @@
         @for (l of linhas(); track l.o.os.id) {
           <tr
             class="linha-os"
-            [class.linha-os--aberta]="confirmando() === l.o.os.id || detalhando() === l.o.os.id"
+            [class.linha-os--aberta]="
+              confirmando() === l.o.os.id || reabrindo() === l.o.os.id || detalhando() === l.o.os.id
+            "
             role="row"
           >
             <td role="cell" data-rotulo="OS">
@@ -118,6 +120,8 @@
                 >
                 @if (l.fechada; as quem) {
                   &ngsp;<small>{{ quem }}</small>
+                } @else if (l.reaberta) {
+                  &ngsp;<small>{{ l.reaberta }}</small>
                 }
               </span>
             </td>
@@ -132,7 +136,18 @@
                 >
                   Detalhar<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
                 </button>
-                @if (l.o.pendentes > 0) {
+                @if (l.fechada) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'reabrir-' + l.o.os.id"
+                    [disabled]="ocupado()"
+                    [attr.aria-expanded]="reabrindo() === l.o.os.id"
+                    (click)="pedirReabertura(l.o)"
+                  >
+                    Reabrir<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
+                  </button>
+                } @else if (l.o.pendentes > 0) {
                   <a
                     class="botao botao--compacto"
                     routerLink="/aprovacao"
@@ -145,7 +160,7 @@
                       da OS {{ l.o.os.numero }}</span
                     ></a
                   >
-                } @else if (!l.fechada && !periodo()?.futuro) {
+                } @else if (!periodo()?.futuro) {
                   <button
                     type="button"
                     class="botao botao--compacto"
@@ -191,16 +206,85 @@
                       type="button"
                       class="botao botao--principal"
                       [disabled]="ocupado()"
-                      [attr.aria-busy]="fechando() ? 'true' : null"
+                      [attr.aria-busy]="enviando() ? 'true' : null"
                       (click)="confirmar(l.o)"
                     >
                       Sim, fechar
                     </button>
-                    <button type="button" class="botao" [disabled]="fechando()" (click)="voltar()">
+                    <button type="button" class="botao" [disabled]="enviando()" (click)="voltar()">
                       Voltar
                     </button>
                   </div>
                 </div>
+              </td>
+            </tr>
+          }
+          @if (reabrindo() === l.o.os.id) {
+            <tr class="linha-confirmacao" role="row">
+              <td colspan="6" role="cell">
+                <form
+                  class="confirmacao reabertura"
+                  aria-labelledby="pergunta-reabrir"
+                  novalidate
+                  (submit)="$event.preventDefault(); reabrir(l.o)"
+                >
+                  <div class="fechamento__pergunta">
+                    <p id="pergunta-reabrir">
+                      Reabrir a OS {{ l.o.os.numero }} em {{ periodo()?.nome }}?
+                    </p>
+                    <p id="aviso-reabrir" class="fechamento__aviso">
+                      {{ l.horas }} h e {{ l.valor }} deixam de contar no valor fechado até a OS ser
+                      fechada de novo.
+                      @if (l.o.os.situacao === 'ativa') {
+                        As horas do período voltam a poder ser lançadas, corrigidas e excluídas.
+                      } @else {
+                        Como a OS não está ativa, lançar e corrigir horas nela continua bloqueado.
+                      }
+                    </p>
+                  </div>
+                  <div class="campo reabertura__campo">
+                    <label class="campo__rotulo" for="justificativa"
+                      >Justificativa da reabertura</label
+                    >
+                    <textarea
+                      rows="2"
+                      id="justificativa"
+                      class="campo__controle"
+                      [formControl]="justificativa"
+                      required
+                      [attr.aria-invalid]="erroDaJustificativa() ? 'true' : null"
+                      [attr.aria-describedby]="
+                        'aviso-reabrir ajuda-justificativa' +
+                        (erroDaJustificativa() ? ' erro-justificativa' : '')
+                      "
+                    ></textarea>
+                    <p class="campo__ajuda" id="ajuda-justificativa">
+                      {{ digitados() }} de {{ minimo }} caracteres no mínimo. Fica no histórico da
+                      OS.
+                    </p>
+                    @if (erroDaJustificativa(); as msg) {
+                      <p class="campo__erro" id="erro-justificativa">{{ msg }}</p>
+                    }
+                  </div>
+                  <div class="confirmacao__acoes">
+                    <button
+                      type="submit"
+                      class="botao botao--principal"
+                      [disabled]="ocupado()"
+                      [attr.aria-busy]="enviando() ? 'true' : null"
+                    >
+                      Confirmar reabertura
+                    </button>
+                    <button
+                      type="button"
+                      class="botao"
+                      [disabled]="enviando()"
+                      (click)="desistirDeReabrir()"
+                    >
+                      Voltar
+                    </button>
+                  </div>
+                </form>
               </td>
             </tr>
           }
@@ -215,27 +299,43 @@
                         Tentar de novo
                       </button>
                     </div>
-                  } @else if (itens().length === 0) {
-                    <p>Nenhuma hora aprovada neste período.</p>
                   } @else {
-                    <ul
-                      class="detalhe"
-                      [attr.aria-label]="'Horas da OS ' + l.o.os.numero + ' por item e por pessoa'"
-                    >
-                      @for (i of itens(); track i.id) {
-                        <li class="detalhe__item">
-                          <p class="detalhe__perfil">{{ i.perfil }}</p>
-                          <p class="detalhe__conta">{{ i.conta }}</p>
-                          <ul class="detalhe__pessoas">
-                            @for (p of i.pessoas; track p.id) {
-                              <li class="detalhe__pessoa">
-                                <span>{{ p.nome }}</span>&ngsp;<span>{{ p.horas }} h</span>
-                              </li>
-                            }
-                          </ul>
-                        </li>
-                      }
-                    </ul>
+                    @if (itens().length === 0) {
+                      <p>Nenhuma hora aprovada neste período.</p>
+                    } @else {
+                      <ul
+                        class="detalhe"
+                        [attr.aria-label]="
+                          'Horas da OS ' + l.o.os.numero + ' por item e por pessoa'
+                        "
+                      >
+                        @for (i of itens(); track i.id) {
+                          <li class="detalhe__item">
+                            <p class="detalhe__perfil">{{ i.perfil }}</p>
+                            <p class="detalhe__conta">{{ i.conta }}</p>
+                            <ul class="detalhe__pessoas">
+                              @for (p of i.pessoas; track p.id) {
+                                <li class="detalhe__pessoa">
+                                  <span>{{ p.nome }}</span>&ngsp;<span>{{ p.horas }} h</span>
+                                </li>
+                              }
+                            </ul>
+                          </li>
+                        }
+                      </ul>
+                    }
+                    @if (historico().length > 0) {
+                      <div class="historico">
+                        <p class="detalhe__perfil" id="titulo-historico">Fechamentos reabertos</p>
+                        <ul class="detalhe__pessoas" aria-labelledby="titulo-historico">
+                          @for (h of historico(); track h.id) {
+                            <li class="historico__item">
+                              <span>{{ h.fechada }}</span>&ngsp;<span>{{ h.reaberta }}</span>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
                   }
                 } @else {
                   <p aria-busy="true">Carregando...</p>

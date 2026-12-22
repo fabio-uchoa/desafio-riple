@@ -1,6 +1,6 @@
 # Fechamento: design
 
-Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os itens 1 (fechar, com as travas) e 2 (consolidado por fornecedor). Os itens 3 (reabertura) e 4 (tela do gestor do fornecedor) vêm depois da conferência dele.
+Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os itens 1 (fechar, com as travas), 2 (consolidado por fornecedor) e 3 (reabertura com justificativa). O item 4 (tela do gestor do fornecedor) vem depois da conferência dele.
 
 ## O que o gestor faz
 
@@ -13,7 +13,7 @@ Ana abre "Fechamento". A tela já vem no último período que terminou (dezembro
 | RN-42: o período tem início e fim próprios e leva o nome do mês em que termina | tabela `periodos`, `fechamento/regras.ts` |
 | RN-43: fecha-se uma OS por período; só os aprovados entram na soma; com pendente, não fecha | `fechamento.service.ts` |
 | RN-44: depois de fechado, nada do período muda | `apontamentos/periodo-fechado.ts`, usado ao lançar, editar e excluir |
-| RN-45: reabrir exige justificativa | item 3, ainda não construído |
+| RN-45: reabrir exige justificativa | `fechamento.service.ts`; a conferência do texto, em `erros/justificativa.ts`, é a mesma de editar um lançamento |
 
 Decisões nossas (DN-34 a DN-37): cada período fecha só o seu intervalo; que OS aparecem e quando dá para fechar; a conta do valor; fechar só o que o gestor viu.
 
@@ -24,7 +24,7 @@ Decisões nossas (DN-34 a DN-37): cada período fecha só o seu intervalo; que O
 - `fechamentos_itens`: a fotografia de cada item, com perfil, preço, minutos e valor.
 - `apontamentos.fechamento_id`: o vínculo. Só o aprovado pode ter.
 
-A conversa tem um número de migração só. Por isso as colunas da reabertura (`reaberto_por`, `reaberto_em`, `justificativa_reabertura`) já nascem aqui, vazias, e nada as preenche até o item 3.
+A conversa tem um número de migração só. Por isso as colunas da reabertura (`reaberto_por`, `reaberto_em`, `justificativa_reabertura`) já nascem aqui e só são preenchidas ao reabrir.
 
 ## API
 
@@ -35,6 +35,7 @@ Permissão nova, `periodo:fechar`, só do gestor com pessoa ligada à conta.
 | `GET /api/fechamento?periodo=<id>` | Os períodos para o seletor, o escolhido (sem `periodo`, o último que terminou) e as OS dele |
 | `GET /api/fechamento/:periodoId/ordens/:osId` | Horas e valor por item, com as horas de cada pessoa |
 | `POST /api/fechamento/:periodoId/ordens/:osId` | Fecha, com `{ minutos, valor }` que a tela mostrou |
+| `POST /api/fechamento/:periodoId/ordens/:osId/reabrir` | Reabre, com `{ fechamentoId, justificativa }` |
 
 Ordem das recusas ao fechar: `FE_FORA_DA_UNIDADE`, `FE_PERIODO_FUTURO`, `FE_OS_CANCELADA`, `FE_OS_FORA_DO_PERIODO`, `FE_JA_FECHADO`, `FE_COM_PENDENTES`, `FE_ALTERADO_AGORA`. Período ou OS que não existe responde 404. Mexer em lançamento de período fechado responde `AP_PERIODO_FECHADO`.
 
@@ -44,10 +45,18 @@ Um quadro abaixo das OS, na mesma tela e no mesmo período: por fornecedor, as O
 
 `GET /api/fechamento` ganha `fornecedor` em cada OS e o campo `consolidado`. Ele é somado a partir da mesma lista de OS da resposta (`consolidar`, em `fechamento/regras.ts`), sem segunda consulta: os dois quadros nunca mostram momentos diferentes. A soma é feita em centavos inteiros. A OS fechada entra com a fotografia, então mudar o preço depois não muda o consolidado.
 
+## Reabertura com justificativa (item 3, DN-39)
+
+A OS fechada tem o botão "Reabrir", que abre um formulário abaixo da linha: o que deixa de contar no valor fechado, a justificativa com contador e os botões. Com erro, o texto escrito continua lá.
+
+Reabrir preenche quem, quando e por que no fechamento e solta os lançamentos dele. O fechamento e a fotografia ficam no banco, e o detalhe da OS os mostra em "Fechamentos reabertos", do mais recente ao mais antigo, mesmo depois de fechar de novo. A tela manda o `id` do fechamento que mostrou: se outro gestor reabriu e fechou nesse meio tempo, nada muda.
+
+Ordem das recusas: `FE_FORA_DA_UNIDADE`, `FE_JUSTIFICATIVA_CURTA`, `FE_NAO_FECHADO`, `FE_ALTERADO_AGORA`.
+
 ## Dois pedidos ao mesmo tempo
 
-Fechar, lançar e editar travam a linha da OS antes de conferir. Quem chega depois espera e lê o resultado do primeiro: um lançamento nunca entra num período que acabou de fechar, e dois gestores não fecham a mesma OS duas vezes. Aprovar e recusar não travam a OS: enquanto a decisão não é gravada, o lançamento ainda conta como pendente e segura o fechamento.
+Fechar, reabrir, lançar e editar travam a linha da OS antes de conferir. Quem chega depois espera e lê o resultado do primeiro: um lançamento nunca entra num período que acabou de fechar, e dois gestores não fecham a mesma OS duas vezes. Aprovar e recusar não travam a OS: enquanto a decisão não é gravada, o lançamento ainda conta como pendente e segura o fechamento.
 
 ## Fora
 
-Exportação do consolidado, cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.
+Exportação do consolidado, pedido de reabertura ao administrador, cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.

@@ -24,7 +24,9 @@ export interface OsNoPeriodo {
   minutos: number;
   valor: string;
   /** Quem fechou e o dia, `YYYY-MM-DD`; nulo na OS aberta. */
-  fechamento: { por: string; em: string } | null;
+  fechamento: { id: string; por: string; em: string } | null;
+  /** Só na OS aberta: quem a reabriu por último neste período. */
+  reabertura: { por: string; em: string } | null;
 }
 
 export interface Painel {
@@ -61,6 +63,17 @@ export interface DetalheDaOs {
     valor: string;
     pessoas: { id: string; nome: string; minutos: number }[];
   }[];
+  /** Os fechamentos já reabertos, do mais recente ao mais antigo. */
+  historico: {
+    id: string;
+    minutos: number;
+    valor: string;
+    fechadoPor: string;
+    fechadoEm: string;
+    reabertoPor: string;
+    reabertoEm: string;
+    justificativa: string;
+  }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -80,6 +93,15 @@ export class FechamentoApi {
   fechar(periodoId: string, o: OsNoPeriodo): Observable<{ id: string }> {
     const { minutos, valor } = o;
     return this.http.post<{ id: string }>(this.rota(periodoId, o.os.id), { minutos, valor });
+  }
+
+  /** Vai com o fechamento que a tela mostrou: se já é outro, o servidor não reabre (422). */
+  reabrir(
+    periodoId: string,
+    osId: string,
+    corpo: { fechamentoId: string; justificativa: string },
+  ): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.rota(periodoId, osId)}/reabrir`, corpo);
   }
 
   private rota(periodoId: string, osId: string): string {

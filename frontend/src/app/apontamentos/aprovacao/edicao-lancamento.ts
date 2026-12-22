@@ -24,6 +24,12 @@ import {
 import { codigoDeErro, mensagemDeErro } from '../../erro-api';
 import { formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
+import {
+  JUSTIFICATIVA_MIN,
+  caracteresDaJustificativa,
+  justificativaValida,
+  mensagemDaJustificativa,
+} from '../../justificativa';
 import { RELOGIO } from '../../ordens-servico/situacao-os';
 import { AprovacaoApi, ItemDisponivel, LancamentoDaFila } from '../apontamentos.api';
 import {
@@ -34,29 +40,7 @@ import {
 } from '../campos-lancamento';
 import { calcularJornada, contaDaJornada } from '../jornada';
 
-/** A justificativa vai de 20 a 500 caracteres depois do trim, como o servidor confere (RN-40). */
-const JUSTIFICATIVA_MIN = 20;
-const JUSTIFICATIVA_MAX = 500;
-
 type NomeCampo = CampoLancamento | 'justificativa';
-
-/** Por caractere, como o servidor conta: um emoji vale 1, não 2. */
-const caracteres = (texto: string): number => [...texto].length;
-
-function justificativaValida(c: AbstractControl<string>): ValidationErrors | null {
-  const texto = c.value.trim();
-  const tamanho = caracteres(texto);
-  if (tamanho === 0) return { required: true };
-  if (tamanho < JUSTIFICATIVA_MIN) return { curta: true };
-  return texto.length > JUSTIFICATIVA_MAX ? { longa: true } : null;
-}
-
-function mensagemDaJustificativa(c: AbstractControl): string {
-  if (c.hasError('required')) return 'Informe a justificativa.';
-  return c.hasError('curta')
-    ? `A justificativa precisa ter pelo menos ${JUSTIFICATIVA_MIN} caracteres.`
-    : `A justificativa vai até ${JUSTIFICATIVA_MAX} caracteres.`;
-}
 
 /**
  * Formulário com que o gestor corrige um lançamento, aberto abaixo da linha na tela "Aprovação".
@@ -136,7 +120,7 @@ export class EdicaoLancamento implements OnInit {
   });
 
   protected readonly digitados = computed(() =>
-    caracteres((this.valores().justificativa ?? '').trim()),
+    caracteresDaJustificativa(this.valores().justificativa ?? ''),
   );
   protected readonly minimo = JUSTIFICATIVA_MIN;
 

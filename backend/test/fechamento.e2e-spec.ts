@@ -14,6 +14,8 @@ import { limparBanco } from './helpers/banco.js';
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 const JUSTIFICATIVA = 'Horário conferido no registro de acesso.';
 
+const MOTIVO = 'A Carla esqueceu de lançar o dia 10.';
+
 /** Os totais da OS 2/2026 em dezembro com tudo aprovado: 96 h a R$ 100,00. */
 const CHEIO = { minutos: 5760, valor: '9600.00' };
 const ZERO = { minutos: 0, valor: '0.00' };
@@ -25,7 +27,8 @@ interface LinhaOs {
   pendentes: number;
   minutos: number;
   valor: string;
-  fechamento: { por: string; em: string } | null;
+  fechamento: { id: string; por: string; em: string } | null;
+  reabertura: { por: string; em: string } | null;
 }
 
 interface Consolidado {
@@ -144,10 +147,20 @@ describe('Fechamento do período (e2e)', () => {
       .expect(200);
   }
 
-  async function fechada(): Promise<void> {
+  /** Fecha a 2/2026 em dezembro e devolve o id do fechamento. */
+  async function fechada(): Promise<string> {
     await aprovarPendentes('2/2026');
-    await fechar(os2).expect(201);
+    const { body } = await fechar(os2).expect(201);
+    return body.id;
   }
+
+  const reabrir = (
+    fechamentoId: string,
+    { justificativa = MOTIVO, quem = ana, os = os2 } = {},
+  ): request.Test =>
+    como(quem)
+      .post(`${rota(os)}/reabrir`)
+      .send({ fechamentoId, justificativa });
 
   const lancar = (data: string, itemOsId = analista, quem = carla) =>
     como(quem).post('/api/apontamentos').send({
@@ -433,6 +446,140 @@ describe('Fechamento do período (e2e)', () => {
     });
   });
 
+  describe('reabrir', () => {
+    it('volta a aceitar lançar, editar e excluir, e solta os lançamentos', async () => {
+      const id = await fechada();
+      await lancar('2026-12-10').expect(422);
+      expect((await reabrir(id).expect(200)).body).toEqual({ id });
+
+      const [{ presos }] = await ds.query(
+        `SELECT count(*)::int AS presos FROM apontamentos WHERE fechamento_id IS NOT NULL`,
+      );
+      expect(presos).toBe(0);
+      const mes = await como(carla)
+        .get('/api/apontamentos')
+        .query({ mes: '2026-12' })
+        .expect(200);
+      const recusado = mes.body.lancamentos.find(
+        (l: { situacao: string }) => l.situacao === 'recusado',
+      );
+      expect(recusado.periodoFechado).toBe(false);
+      await como(carla).delete(`/api/apontamentos/${recusado.id}`).expect(204);
+      await editar(await daCarlaEm('2026-12-10'), { saida: '16:00' }).expect(
+        200,
+      );
+      await lancar('2026-12-10').expect(201);
+    });
+
+    it('a OS volta a ficar aberta, dizendo quem reabriu, e sai do valor fechado', async () => {
+      const id = await fechada();
+      expect(await linha('2/2026')).toMatchObject({
+        fechamento: { id, por: 'Ana Souza' },
+        reabertura: null,
+      });
+      await reabrir(id).expect(200);
+      const { ordens, consolidado } = await painel();
+      expect(ordens[0]).toMatchObject({
+        ...CHEIO,
+        fechamento: null,
+        reabertura: {
+          por: 'Ana Souza',
+          em: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        },
+      });
+      expect(consolidado.total).toMatchObject({ fechadas: 0, ...ZERO });
+    });
+
+    it('fecha de novo, e o histórico guarda cada fechamento com o motivo da reabertura', async () => {
+      const id = await fechada();
+      const historico = async () =>
+        (await como(ana).get(rota(os2)).expect(200)).body.historico;
+      expect(await historico()).toEqual([]);
+      await reabrir(id, { justificativa: `  ${MOTIVO}  ` }).expect(200);
+      await editar(await daCarlaEm('2026-12-10'), { saida: '16:00' }).expect(
+        200,
+      );
+      const menos = { minutos: 5700, valor: '9500.00' };
+      const segundo = (await fechar(os2, menos).expect(201)).body.id;
+      const data = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+      const primeira = {
+        id,
+        ...CHEIO,
+        fechadoPor: 'Ana Souza',
+        fechadoEm: data,
+        reabertoPor: 'Ana Souza',
+        reabertoEm: data,
+        justificativa: MOTIVO,
+      };
+      expect(await historico()).toEqual([primeira]);
+      expect(await linha('2/2026')).toMatchObject({
+        ...menos,
+        fechamento: { id: segundo },
+      });
+
+      await reabrir(segundo).expect(200);
+      expect(await historico()).toEqual([
+        { ...primeira, id: segundo, ...menos },
+        primeira,
+      ]);
+      // A fotografia dos dois continua no banco.
+      expect(await quantos('fechamentos_itens')).toBe(2);
+    });
+
+    it('reabre só o período escolhido', async () => {
+      const id = await fechada();
+      await fechar(os2, ZERO, { periodo: novembro }).expect(201);
+      await reabrir(id).expect(200);
+      expect((await linha('2/2026', novembro)).fechamento).not.toBeNull();
+      expect(recusa(await lancar('2026-11-10'))).toEqual([
+        422,
+        'AP_PERIODO_FECHADO',
+      ]);
+    });
+
+    it('exige justificativa de 20 caracteres, sem contar os espaços das pontas', async () => {
+      const id = await fechada();
+      for (const justificativa of [
+        '',
+        'a'.repeat(19),
+        `${'a'.repeat(19)}   `,
+      ]) {
+        expect(recusa(await reabrir(id, { justificativa }))).toEqual([
+          422,
+          'FE_JUSTIFICATIVA_CURTA',
+        ]);
+      }
+      await reabrir(id, { justificativa: 'a'.repeat(501) }).expect(400);
+      expect((await linha('2/2026')).fechamento).not.toBeNull();
+      await reabrir(id, { justificativa: 'a'.repeat(20) }).expect(200);
+    });
+
+    it('recusa o que não está fechado e o fechamento que já não é o que vale', async () => {
+      expect(recusa(await reabrir(INEXISTENTE))).toEqual([
+        422,
+        'FE_NAO_FECHADO',
+      ]);
+      const primeiro = await fechada();
+      await reabrir(primeiro).expect(200);
+      await fechar(os2).expect(201);
+      expect(recusa(await reabrir(primeiro))).toEqual([
+        422,
+        'FE_ALTERADO_AGORA',
+      ]);
+      expect((await linha('2/2026')).fechamento).not.toBeNull();
+    });
+
+    it('recusa gestor de outra unidade, OS que não existe e corpo malformado', async () => {
+      const id = await fechada();
+      expect(recusa(await reabrir(id, { quem: diego }))).toEqual([
+        422,
+        'FE_FORA_DA_UNIDADE',
+      ]);
+      await reabrir(id, { os: INEXISTENTE }).expect(404);
+      await reabrir('abc').expect(400);
+    });
+  });
+
   describe('dois pedidos ao mesmo tempo', () => {
     /** Segura a OS, põe os pedidos na fila nessa ordem e solta: o resultado não depende de sorte. */
     async function emFila(...pedidos: (() => request.Test)[]) {
@@ -476,6 +623,25 @@ describe('Fechamento do período (e2e)', () => {
         [422, 'FE_JA_FECHADO'],
       ]);
       expect(await quantos('fechamentos')).toBe(1);
+    });
+
+    it('duas reaberturas: só a primeira vale', async () => {
+      const { id } = (await fechar(os2).expect(201)).body;
+      const r = () => reabrir(id);
+      expect(await emFila(r, r)).toEqual([
+        [200, undefined],
+        [422, 'FE_NAO_FECHADO'],
+      ]);
+    });
+
+    it('reabrir e lançar: quem lança depois já encontra o período aberto', async () => {
+      const { id } = (await fechar(os2).expect(201)).body;
+      const l = () => lancar('2026-12-10');
+      expect(await emFila(l, () => reabrir(id), l)).toEqual([
+        [422, 'AP_PERIODO_FECHADO'],
+        [200, undefined],
+        [201, undefined],
+      ]);
     });
 
     it('fechar e lançar: quem chega depois é recusado, nas duas ordens', async () => {
@@ -677,6 +843,10 @@ describe('Fechamento do período (e2e)', () => {
       c.get('/api/fechamento'),
       c.get(rota(os2)),
       c.post(rota(os2)).send(CHEIO),
+      c.post(`${rota(os2)}/reabrir`).send({
+        fechamentoId: INEXISTENTE,
+        justificativa: MOTIVO,
+      }),
     ];
     for (const r of chamadas(como(carla))) await r.expect(403);
     for (const r of chamadas(comoAdmin(app))) await r.expect(403);
