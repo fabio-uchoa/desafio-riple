@@ -1,4 +1,8 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { DataSource } from 'typeorm';
+import type { Perfil } from '../../src/acesso/permissoes.js';
+import { abrirSessao } from './acesso.js';
 
 // Grava um apontamento direto no banco, sem passar pelas regras. Devolve o id.
 export async function inserirApontamento(
@@ -33,4 +37,24 @@ export async function inserirApontamento(
     ],
   );
   return id;
+}
+
+/**
+ * Abre uma conta com sessão para cada pessoa, com o perfil dado (`ate` lança, `gestor` aprova),
+ * e devolve o cookie de cada uma pelo id da pessoa.
+ */
+export async function sessoesDasPessoas(
+  ds: DataSource,
+  perfis: Record<string, Perfil>,
+): Promise<Record<string, string>> {
+  const cookies: Record<string, string> = {};
+  for (const [pessoaId, perfil] of Object.entries(perfis)) {
+    cookies[pessoaId] = (await abrirSessao(ds, [perfil], { pessoaId })).cookie;
+  }
+  return cookies;
+}
+
+/** Cliente HTTP autenticado com o cookie dado. */
+export function comCookie(app: INestApplication, cookie: string) {
+  return request.agent(app.getHttpServer()).set('Cookie', cookie);
 }

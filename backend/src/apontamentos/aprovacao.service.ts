@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
-import type { PessoaAgindo } from '../perfis/agindo.js';
+import type { PessoaAgindo } from './pessoa-agindo.js';
 
 export interface Pendente {
   id: string;

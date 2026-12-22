@@ -1,14 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
 import { fixarHoje } from '../../ordens-servico/situacao-os';
-import { cabecalhoPessoa } from '../../perfis/cabecalho-pessoa.interceptor';
-import { PerfilAtual } from '../../perfis/perfil-atual';
-import { PESSOAS } from '../../perfis/pessoas.fixture';
+import { Conta, Sessao } from '../../acesso/sessao';
+import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
 import { SituacaoOs } from '../../ordens-servico/ordens-servico.api';
 import { ItemDisponivel, LancamentosDoMes } from '../apontamentos.api';
 import { Lancamentos } from './lancamentos';
@@ -78,6 +77,16 @@ const MES: LancamentosDoMes = {
   ],
 };
 
+const CARLA: Conta = {
+  ...ATE,
+  id: 'u-carla',
+  nome: 'Carla Dias',
+  email: 'carla@exemplo.test',
+};
+
+/** Conta ATE sem pessoa ligada: a API não teria unidade para devolver. */
+const ATE_SEM_PESSOA: Conta = { ...ATE, id: 'u-sem-pessoa', unidade: null };
+
 const MES_VAZIO = (mes: string): LancamentosDoMes => ({
   mes,
   totais: { minutos: 0, aprovados: 0, pendentes: 0, recusados: 0 },
@@ -90,13 +99,12 @@ describe('Lancamentos', () => {
   let el: HTMLElement;
 
   beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem('riple.agindoComo', 'p3');
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([cabecalhoPessoa])),
+        provideHttpClient(),
         provideHttpClientTesting(),
         fixarHoje('2026-12-22'),
+        comSessao(CARLA),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -104,7 +112,6 @@ describe('Lancamentos', () => {
 
   afterEach(() => {
     http.verify();
-    localStorage.clear();
   });
 
   function pedidoDoMes(mes: string): TestRequest {
@@ -118,10 +125,6 @@ describe('Lancamentos', () => {
   }
 
   async function montar(itens = ITENS, mes = MES): Promise<void> {
-    const perfil = TestBed.inject(PerfilAtual);
-    const pronto = perfil.garantirCarregado();
-    http.expectOne('/api/pessoas').flush(PESSOAS);
-    await pronto;
     fixture = TestBed.createComponent(Lancamentos);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
@@ -242,7 +245,6 @@ describe('Lancamentos', () => {
       minutos: 450,
       atividade: 'Ajuste no relatório',
     });
-    expect(req.request.headers.get('X-Pessoa-Id')).toBe('p3');
     req.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
     await atualizar();
 
@@ -430,22 +432,19 @@ describe('Lancamentos', () => {
     expect(linhas().length).toBe(3);
   });
 
-  it('trocar de pessoa recarrega itens e mês', async () => {
+  it('trocar de conta recarrega itens e mês', async () => {
     await montar();
-    // Um pedido da pessoa anterior ainda no ar fica para trás.
+    // Um pedido da conta anterior ainda no ar fica para trás.
     botao('Mês anterior').click();
     await atualizar();
     const antigo = pedidoDoMes('2026-11');
-    expect(antigo.request.headers.get('X-Pessoa-Id')).toBe('p3');
 
-    TestBed.inject(PerfilAtual).escolher('p2');
+    TestBed.inject(Sessao).definir(ATE);
     await atualizar();
 
     expect(antigo.cancelled).toBe(true);
     const itens = pedidoDosItens();
     const mes = pedidoDoMes('2026-12');
-    expect(itens.request.headers.get('X-Pessoa-Id')).toBe('p2');
-    expect(mes.request.headers.get('X-Pessoa-Id')).toBe('p2');
     itens.flush([ITENS[1]]);
     mes.flush(MES_VAZIO('2026-12'));
     await atualizar();
@@ -488,8 +487,31 @@ describe('Lancamentos', () => {
 
   it('trocar para um gestor não faz requisição de apontamentos', async () => {
     await montar();
-    TestBed.inject(PerfilAtual).escolher('p1');
+    TestBed.inject(Sessao).definir(GESTOR);
     await atualizar();
+    http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
+  });
+
+  it('a mesma conta lida de novo não recarrega a tela', async () => {
+    await montar();
+    TestBed.inject(Sessao).definir({ ...CARLA });
+    await atualizar();
+    http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
+    expect(linhas().length).toBe(3);
+  });
+
+  it('sem conta (sessão encerrada), o estado some e o pedido no ar é cancelado', async () => {
+    await montar();
+    botao('Mês anterior').click();
+    await atualizar();
+    const antigo = pedidoDoMes('2026-11');
+
+    TestBed.inject(Sessao).encerrarPorExpiracao();
+    await atualizar();
+
+    expect(antigo.cancelled).toBe(true);
+    expect(el.textContent).not.toContain('Ajuste no relatório de horas');
+    expect(el.textContent).not.toContain('Sua conta não está ligada');
     http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
   });
 
@@ -504,15 +526,15 @@ describe('Lancamentos', () => {
     );
   });
 
-  it('sem pessoa depois de carregar o perfil, mostra erro curto no lugar do esqueleto', async () => {
+  it('conta sem pessoa mostra erro curto no lugar do esqueleto', async () => {
+    TestBed.inject(Sessao).definir(ATE_SEM_PESSOA);
     fixture = TestBed.createComponent(Lancamentos);
     el = fixture.nativeElement as HTMLElement;
     await atualizar();
-    http.expectOne('/api/pessoas').flush(null, { status: 500, statusText: 'Erro' });
-    await atualizar();
-    await atualizar();
     expect(el.querySelector('.esqueleto')).toBeNull();
-    expect(el.textContent).toContain('Escolha com quem agir no seletor "Agindo como".');
+    expect(el.textContent).toContain(
+      'Sua conta não está ligada a uma pessoa dos dados de exemplo.',
+    );
     // O mês já começa no mês de hoje, mesmo sem pessoa.
     expect(el.textContent).toContain('Dezembro de 2026');
     http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
@@ -549,10 +571,6 @@ describe('Lancamentos', () => {
   });
 
   it('erro ao carregar o mês mostra a mensagem e tenta de novo', async () => {
-    const perfil = TestBed.inject(PerfilAtual);
-    const pronto = perfil.garantirCarregado();
-    http.expectOne('/api/pessoas').flush(PESSOAS);
-    await pronto;
     fixture = TestBed.createComponent(Lancamentos);
     el = fixture.nativeElement as HTMLElement;
     await atualizar();

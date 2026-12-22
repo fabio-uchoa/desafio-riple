@@ -39,7 +39,7 @@ Pré-requisitos: Node.js 22 ou mais novo, npm e Docker com Docker Compose.
 
    A conexão usa os valores padrão do `docker-compose.yml`. Para mudar, copie `backend/.env.example` para `backend/.env` e ajuste.
 
-   Com o banco no ar, carregue os dados de exemplo (fictícios) em `backend/`. O comando limpa as tabelas e insere sempre o mesmo conjunto, então pode rodar de novo quando quiser:
+   Com o banco no ar, carregue os dados de exemplo (fictícios) e os [logins de teste](#logins-de-teste) em `backend/`. O comando limpa as tabelas e insere sempre o mesmo conjunto, então pode rodar de novo quando quiser (quem estiver com sessão aberta precisa entrar de novo):
 
    ```bash
    npm run seed
@@ -53,9 +53,33 @@ Pré-requisitos: Node.js 22 ou mais novo, npm e Docker com Docker Compose.
    npm start
    ```
 
-4. Abra http://localhost:4200. A tela inicial, "Situação dos serviços", mostra se a API e o banco estão funcionando. O menu muda conforme a pessoa escolhida em "Agindo como" (veja [Perfis simulados](#perfis-simulados)).
+4. Abra http://localhost:4200 e entre com um dos logins de teste. O menu "Situação dos serviços" mostra se a API e o banco estão funcionando.
 
 O front encaminha toda chamada `/api` para a API (`frontend/proxy.conf.json`), então não há configuração de CORS. A API aplica as migrations sozinha ao subir.
+
+## Logins de teste
+
+Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem recuperação de senha.
+
+| Perfil | E-mail | Senha | O que faz |
+| --- | --- | --- | --- |
+| Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera. Não lança nem aprova horas |
+| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova as horas das OS da unidade dela e das abaixo |
+| Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Entra, mas ainda não tem telas |
+| ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Só consulta as OS em que está alocado (3/2026 e 6/2026) e lança as horas dele |
+| ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Só consulta a OS em que está alocada (2/2026) e lança as horas dela |
+| ATE, conta inativa | `inativo@exemplo.test` | `Inativo@2026` | Diego Alves. Não entra: vê o aviso de conta inativa |
+
+A conta da Carla existe para a demonstração do apontamento, por decisão do Fabio (22/12/2026).
+
+Estas senhas são públicas e servem só para uso local. Com `NODE_ENV=production`, o seed exige a variável `SENHA_EXEMPLOS`, que vira a senha de todas as contas, e para com erro se ela faltar.
+
+### Como o login funciona
+
+- A sessão fica no PostgreSQL, e o navegador recebe só um cookie que o JavaScript não lê. Sair encerra a sessão na hora. Ela também termina após 8 horas sem uso ou 7 dias no total.
+- Toda rota da API exige login, exceto entrar, sair e `GET /api/health`. A API é quem decide o que cada perfil pode; a tela só esconde o que não vai funcionar.
+- São aceitas 10 tentativas por e-mail e IP a cada 15 minutos (e 60 por IP). Depois disso, a API responde 429. Se a API ficar atrás de proxy, defina `PROXIES_CONFIAVEIS` com o número exato de proxies: sem isso, todos contam como o mesmo IP.
+- O cookie exige HTTPS. O navegador abre exceção para `localhost`; por outro endereço sem HTTPS (como o IP da máquina na rede), o login não se mantém.
 
 ## Publicação no Railway
 
@@ -66,49 +90,41 @@ O projeto no Railway precisa de um PostgreSQL e de um serviço ligado a este rep
 | Variável | Valor |
 | --- | --- |
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` | Os dados do PostgreSQL do projeto |
-| `CARREGAR_EXEMPLOS` | `true` para inserir os dados fictícios quando o banco estiver vazio. Banco com dados nunca é alterado |
+| `CARREGAR_EXEMPLOS` | `true` para inserir os dados fictícios quando o banco estiver vazio e criar as contas de teste que faltarem. Dado que já existe nunca é alterado |
+| `SENHA_EXEMPLOS` | A senha de todas as contas de teste. Obrigatória com `CARREGAR_EXEMPLOS=true` enquanto as contas não existirem: sem ela, a versão nova não sobe |
+| `PROXIES_CONFIAVEIS` | Quantos proxies há entre a internet e a API, para o limite de tentativas contar por pessoa. Confira o número no ambiente antes de definir |
 
-As migrations rodam sozinhas ao subir. Como não há login (os perfis são simulados), quem tiver o endereço pode ver e alterar os dados: use só dados fictícios.
+As migrations rodam sozinhas ao subir. O acesso exige login, com as mesmas contas dos [logins de teste](#logins-de-teste) e a senha de `SENHA_EXEMPLOS`. Use só dados fictícios.
 
-Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) pela migration, mas os lançamentos de exemplo só aparecem depois de recarregar os dados de exemplo (seed sem `--se-vazio`), o que apaga os dados.
+Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) pela migration, e a conta da Carla entra com as outras contas que faltarem. Os lançamentos de exemplo, porém, só aparecem depois de recarregar os dados de exemplo (seed sem `--se-vazio`), o que apaga os dados.
 
 ## O que já funciona: Ordem de Serviço, Apontamento e Aprovação
-
-### Perfis simulados
-
-Não há login. No pé do menu lateral (no topo, no celular), o seletor "Agindo como" escolhe com quem agir entre as pessoas dos dados de exemplo. A escolha fica guardada no navegador, e toda chamada à API leva o cabeçalho `X-Pessoa-Id` com o id da pessoa.
-
-| Papel | Pessoas | O que vê no menu |
-| --- | --- | --- |
-| Gestor | Ana Souza, Diego Alves | Ordens de serviço, Aprovação e Situação dos serviços |
-| Pessoa alocada | Bruno Lima, Carla Dias | Apontamentos e Situação dos serviços |
-
-A API confere o papel nas rotas de apontamento e de aprovação. É uma simulação de perfil, não é segurança: qualquer um pode mandar o cabeçalho com o id de outra pessoa. As telas de OS seguem abertas, como antes.
 
 ### Dados de exemplo
 
 Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
 
-O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Há lançamentos de exemplo nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96,00 h consumidas de 127,25 h, 75%, em atenção.
+O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Ana, Bruno e Carla têm login (veja [Logins de teste](#logins-de-teste)); a conta do Diego é a inativa, então ele não entra. Há lançamentos de exemplo nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96,00 h consumidas de 127,25 h, 75%, em atenção.
 
 ### Telas
 
 | Endereço | O que a pessoa faz |
 | --- | --- |
+| `/entrar` | Entra com e-mail e senha e volta à página que tinha pedido |
 | `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
-| `/apontamentos` | A pessoa alocada lança as horas do dia (data, item da OS, horas em H:MM e atividade) e vê quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, edita ou exclui o pendente e exclui o recusado |
+| `/apontamentos` | O ATE lança as horas do dia (data, item da OS, horas em H:MM e atividade) e vê quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, edita ou exclui o pendente e exclui o recusado |
 | `/aprovacao` | O gestor vê os lançamentos pendentes das OS da unidade dele e das abaixo, aprova vários de uma vez ou recusa um com motivo |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
 ### Roteiro de demonstração (com os dados de exemplo)
 
-Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo.
+Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Entre como administrador. No fim, saia e entre como ATE para mostrar a mesma tela só com as OS dele e sem ações.
 
-1. Agindo como Ana Souza (a pessoa padrão), mostre na lista a conta das OS em andamento, o gráfico de horas por OS e os filtros da tabela.
+1. Na lista, mostre a conta das OS em andamento, o gráfico de horas por OS e os filtros da tabela.
 2. Abra a OS `2/2026`: prazo quase no fim, 96,00 h consumidas de 127,25 h (75%, em atenção), e a parte dela no contrato `0001` e na `ESP-001`.
 3. Em "Nova OS", crie a OS `7/2026` no contrato `0001`, projeto `PRJ-001`, ESP `ESP-001`, com dois itens. O saldo da ESP cai no valor da OS.
 4. Tente o contrato `0002`: o fornecedor dele está inativo e a tela não deixa escolher. Na API, a criação é recusada com `OS_FORNECEDOR_INATIVO`.
@@ -117,12 +133,12 @@ Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo.
 
 #### Apontamento e aprovação
 
-1. Em "Agindo como", troque para Carla Dias. O menu passa a mostrar "Apontamentos", e a tela abre nele.
+1. Entre como Carla Dias (`carla@exemplo.test`, senha `Carla@2026`). O menu mostra "Apontamentos"; abra essa tela.
 2. Com a data de hoje e o item `2/2026 · Analista de Sistemas`, lance 7:30 h com uma atividade. A tela mostra antes quanto ainda cabe no item, e a linha nova aparece no mês como pendente.
 3. Tente lançar 13:00 h no mesmo dia: a soma do dia passaria de 20:00 h e a API recusa, com a mensagem junto do botão.
-4. Troque para Ana Souza e abra "Aprovação". O lançamento da Carla está na fila com os pendentes de exemplo. Marque-o e clique em "Aprovar selecionados". Depois, recuse um lançamento do Bruno Lima com um motivo.
-5. Volte a Carla: o lançamento de hoje aparece no mês como aprovado.
-6. Como Ana, abra a OS `2/2026`: o consumo passou de 96,00 h para 103,50 h (81%, ainda em atenção), com as 7:30 h lançadas pela Carla.
+4. Saia e entre como Ana Souza (`gestor@exemplo.test`, senha `Gestor@2026`). Abra "Aprovação": o subtítulo mostra a unidade dela, e o lançamento da Carla está na fila com os pendentes de exemplo. Marque-o e clique em "Aprovar selecionados". Depois, recuse um lançamento do Bruno Lima com um motivo.
+5. Ainda como Ana, abra a OS `2/2026`: o consumo passou de 96,00 h para 103,50 h (81%, ainda em atenção), com as 7:30 h lançadas pela Carla.
+6. Se quiser, saia e entre de novo como Carla: o lançamento de hoje aparece no mês como aprovado.
 
 ### API
 
@@ -131,10 +147,13 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | Método e rota | O que faz |
 | --- | --- |
 | `GET /api/health` | Diz se a API e o banco estão no ar |
+| `POST /api/auth/entrar` | Entra com `{ email, senha }`, abre a sessão e devolve a conta, com perfis e permissões |
+| `GET /api/auth/eu` | Devolve a conta da sessão |
+| `POST /api/auth/sair` | Encerra a sessão |
 | `GET /api/contratos` | Contratos com fornecedor, vigência e itens, com as horas ainda disponíveis em cada item |
 | `GET /api/projetos` | Projetos com as ESPs e o saldo disponível de cada uma |
 | `GET /api/unidades` | Unidades com a unidade-mãe |
-| `GET /api/pessoas` | Pessoas com a unidade de lotação e o papel (gestor ou alocada). Não exige o cabeçalho `X-Pessoa-Id` |
+| `GET /api/pessoas` | Pessoas com a unidade de lotação |
 | `GET /api/ordens-servico` | Lista de OS, com vigência e totais de horas e valor |
 | `GET /api/ordens-servico/:id` | Detalhe da OS, com itens, pessoas alocadas e a parte da OS em cada item de contrato e na ESP (esta OS, outras OS e livre) |
 | `POST /api/ordens-servico` | Cria a OS e compromete o valor na ESP |
@@ -143,18 +162,18 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/ordens-servico/:id/pessoas-elegiveis` | Pessoas que podem ser alocadas na OS |
 | `POST /api/ordens-servico/:id/itens/:itemOsId/alocacoes` | Aloca uma pessoa num item |
 | `DELETE /api/ordens-servico/:id/itens/:itemOsId/alocacoes/:pessoaId` | Remove a alocação |
-| `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa está alocada, com o saldo de cada um (alocada) |
-| `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa, com totais por situação (alocada) |
-| `POST /api/apontamentos` | Lança horas (em minutos) num item (alocada) |
-| `PUT /api/apontamentos/:id` | Edita um lançamento pendente (alocada) |
-| `DELETE /api/apontamentos/:id` | Exclui um lançamento pendente ou recusado (alocada) |
-| `GET /api/aprovacao/pendentes` | Lançamentos pendentes das OS da unidade do gestor e das abaixo dela (gestor) |
-| `POST /api/aprovacao/aprovar` | Aprova um lote de lançamentos, tudo ou nada (gestor) |
-| `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com motivo obrigatório (gestor) |
+| `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa da conta está alocada, com o saldo de cada um (`apontamento:lancar`) |
+| `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa da conta, com totais por situação (`apontamento:lancar`) |
+| `POST /api/apontamentos` | Lança horas (em minutos) num item (`apontamento:lancar`) |
+| `PUT /api/apontamentos/:id` | Edita um lançamento pendente (`apontamento:lancar`) |
+| `DELETE /api/apontamentos/:id` | Exclui um lançamento pendente ou recusado (`apontamento:lancar`) |
+| `GET /api/aprovacao/pendentes` | Lançamentos pendentes das OS da unidade do gestor e das abaixo dela (`apontamento:aprovar`) |
+| `POST /api/aprovacao/aprovar` | Aprova um lote de lançamentos, tudo ou nada (`apontamento:aprovar`) |
+| `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com motivo obrigatório (`apontamento:aprovar`) |
 
-As rotas de `/api/apontamentos` e `/api/aprovacao` pedem o cabeçalho `X-Pessoa-Id` com o id de uma pessoa de `/api/pessoas`. Ele diz quem age e qual é o papel dela: sem o cabeçalho a resposta é 401, e com o papel errado é 403. É uma simulação de perfil, não é segurança. As rotas de OS, de consultas e de saúde seguem sem o cabeçalho.
+As rotas de apontamento e de aprovação pedem a permissão entre parênteses. `apontamento:lancar` é só do ATE e `apontamento:aprovar` é só do gestor; o administrador não tem nenhuma das duas, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
-Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400 e registro inexistente responde 404.
+Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
 
 ### Testes
 

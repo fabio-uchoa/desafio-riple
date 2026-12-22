@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import type { EntradaOs } from './dto.js';
 import { ErroRegra } from './erro-regra.js';
+import type { EscopoOs } from './ordens-servico.politica.js';
 import {
   numeroOsValido,
   osEditavel,
@@ -22,6 +23,18 @@ interface OsAtual {
   espId: string;
   contratoId: string;
 }
+
+/** Condição sobre `ordens_servico o`: vê todas, ou só as que têm a pessoa alocada em algum item. */
+const noEscopo = (
+  todas: string,
+  pessoa: string,
+) => `(${todas}::boolean OR EXISTS (
+          SELECT 1 FROM alocacoes al
+            JOIN itens_os ie ON ie.id = al.item_os_id
+           WHERE ie.os_id = o.id AND al.pessoa_id = ${pessoa}::uuid))`;
+
+const parametrosDe = (e: EscopoOs): [boolean, string | null] =>
+  e.todas ? [true, null] : [false, e.pessoaId];
 
 function violouUnicidade(erro: unknown): boolean {
   const e = erro as { code?: string; driverError?: { code?: string } };
@@ -183,8 +196,9 @@ export class OrdensServicoService {
   }
 
   // Totais por OS em SQL. O consumo vem da view consumo_itens_os: pendente + aprovado (RN-20).
-  listar(): Promise<unknown[]> {
-    return this.ds.query(`
+  listar(escopo: EscopoOs): Promise<unknown[]> {
+    return this.ds.query(
+      `
       SELECT o.id,
              o.numero,
              o.processo_sei AS "processoSei",
@@ -209,10 +223,14 @@ export class OrdensServicoService {
             LEFT JOIN consumo_itens_os c ON c.item_os_id = io.id
            WHERE io.os_id = o.id
         ) t
-       ORDER BY o.criado_em DESC, o.numero`);
+       WHERE ${noEscopo('$1', '$2')}
+       ORDER BY o.criado_em DESC, o.numero`,
+      parametrosDe(escopo),
+    );
   }
 
-  async detalhar(id: string): Promise<unknown> {
+  /** Fora do escopo responde 404, igual à OS que não existe. */
+  async detalhar(id: string, escopo: EscopoOs): Promise<unknown> {
     const rows: unknown[] = await this.ds.query(
       `SELECT o.id,
               o.numero,
@@ -307,8 +325,8 @@ export class OrdensServicoService {
          CROSS JOIN LATERAL (
            SELECT CASE WHEN o.situacao = 'cancelada' THEN 0 ELSE t.valor END AS desta
          ) v
-        WHERE o.id = $1`,
-      [id],
+        WHERE o.id = $1 AND ${noEscopo('$2', '$3')}`,
+      [id, ...parametrosDe(escopo)],
     );
     if (rows.length === 0)
       throw new NotFoundException('Ordem de serviço não encontrada.');

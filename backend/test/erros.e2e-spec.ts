@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
+import { limparBanco } from './helpers/banco.js';
 
 // Todo erro responde `{ codigo, mensagem }`, com o status de sempre.
 describe('Corpo de erro uniforme (e2e)', () => {
@@ -9,13 +11,14 @@ describe('Corpo de erro uniforme (e2e)', () => {
 
   beforeAll(async () => {
     app = await criarApp();
+    await limparBanco(app.get(DataSource));
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => comoAdmin(app);
 
   it('400 de validação: ENTRADA_INVALIDA citando os campos, em português', async () => {
     const res = await http()

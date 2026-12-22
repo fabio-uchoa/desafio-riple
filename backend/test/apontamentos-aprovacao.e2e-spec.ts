@@ -2,8 +2,17 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import {
+  abrirSessao,
+  abrirSessaoDoAdmin,
+  comoAdmin,
+} from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
-import { inserirApontamento } from './helpers/apontamentos.js';
+import {
+  comCookie,
+  inserirApontamento,
+  sessoesDasPessoas,
+} from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
@@ -20,6 +29,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
   let p1: string;
   let p2: string;
   let p3: string;
+  let cookies: Record<string, string>;
 
   beforeAll(async () => {
     app = await criarApp();
@@ -29,6 +39,8 @@ describe('Aprovação pelo gestor (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
     const pessoa = (nome: string) =>
       um('SELECT id FROM pessoas WHERE nome = $1', [nome]);
     ana = await pessoa('Ana Souza');
@@ -38,6 +50,12 @@ describe('Aprovação pelo gestor (e2e)', () => {
       `SELECT p.id FROM pessoas p JOIN unidades u ON u.id = p.unidade_id
         WHERE u.nome = 'Diretoria Administrativa' AND p.papel = 'gestor'`,
     );
+    // Diego é gestor de outra diretoria: a fila dele não alcança a gerência.
+    cookies = await sessoesDasPessoas(ds, {
+      [ana]: 'gestor',
+      [diego]: 'gestor',
+      [carla]: 'ate',
+    });
     const perfil = await um(
       `SELECT id FROM itens_contrato WHERE perfil = 'Analista de Sistemas'`,
     );
@@ -98,19 +116,16 @@ describe('Aprovação pelo gestor (e2e)', () => {
     const rows: { id: string }[] = await ds.query(sql, params);
     return rows[0].id;
   }
-  const http = () => request(app.getHttpServer());
+  // As chamadas de OS vão como administrador; as de aprovação, com a conta da pessoa.
+  const http = () => comoAdmin(app);
+  const semLogin = () => request(app.getHttpServer());
+  const comoPessoa = (pessoa: string) => comCookie(app, cookies[pessoa]);
   const fila = (pessoa: string) =>
-    http().get('/api/aprovacao/pendentes').set('X-Pessoa-Id', pessoa);
+    comoPessoa(pessoa).get('/api/aprovacao/pendentes');
   const aprovar = (pessoa: string, ids: string[]) =>
-    http()
-      .post('/api/aprovacao/aprovar')
-      .set('X-Pessoa-Id', pessoa)
-      .send({ ids });
+    comoPessoa(pessoa).post('/api/aprovacao/aprovar').send({ ids });
   const recusar = (pessoa: string, id: string, motivo: string) =>
-    http()
-      .post(`/api/aprovacao/${id}/recusar`)
-      .set('X-Pessoa-Id', pessoa)
-      .send({ motivo });
+    comoPessoa(pessoa).post(`/api/aprovacao/${id}/recusar`).send({ motivo });
   const situacao = async (id: string) =>
     (
       await ds.query(
@@ -136,10 +151,52 @@ describe('Aprovação pelo gestor (e2e)', () => {
       const res = await fila(diego).expect(200);
       expect(res.body).toEqual([]);
     });
+  });
 
-    it('Carla recebe 403', async () => {
-      const res = await fila(carla).expect(403);
-      expect(res.body.codigo).toBe('PERFIL_SEM_PERMISSAO');
+  describe('acesso', () => {
+    const NEGADO = { codigo: 'ERRO_HTTP_403', mensagem: 'Acesso negado.' };
+
+    // As três rotas da aprovação, com o cliente dado.
+    const rotas = (cliente: () => ReturnType<typeof semLogin>) => [
+      cliente().get('/api/aprovacao/pendentes'),
+      cliente()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p1] }),
+      cliente().post(`/api/aprovacao/${p1}/recusar`).send({ motivo: 'M' }),
+    ];
+    const nada = async () =>
+      expect((await situacao(p1)).situacao).toBe('pendente');
+
+    it('sem login recebe 401', async () => {
+      for (const r of rotas(semLogin)) {
+        expect((await r.expect(401)).body).toEqual({
+          codigo: 'ERRO_HTTP_401',
+          mensagem: 'Não autenticado.',
+        });
+      }
+      await nada();
+    });
+
+    it('ATE (Carla) recebe 403', async () => {
+      for (const r of rotas(() => comoPessoa(carla))) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      await nada();
+    });
+
+    it('administrador recebe 403: não tem pessoa nem unidade', async () => {
+      for (const r of rotas(http)) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      await nada();
+    });
+
+    it('conta de gestor sem pessoa ligada recebe 403', async () => {
+      const { cookie } = await abrirSessao(ds, ['gestor']);
+      for (const r of rotas(() => comCookie(app, cookie))) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      await nada();
     });
   });
 

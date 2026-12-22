@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { semearComOrdens } from '../src/database/seed.js';
 import { AprovacaoService } from '../src/apontamentos/aprovacao.service.js';
-import type { PessoaAgindo } from '../src/perfis/agindo.js';
+import type { PessoaAgindo } from '../src/apontamentos/pessoa-agindo.js';
 import { criarApp } from './helpers/app.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -121,13 +121,8 @@ describe('Dados de exemplo (e2e)', () => {
   });
 
   async function pessoa(nome: string): Promise<PessoaAgindo> {
-    const l: {
-      id: string;
-      nome: string;
-      papel: PessoaAgindo['papel'];
-      unidadeId: string;
-    }[] = await ds.query(
-      `SELECT id, nome, papel, unidade_id AS "unidadeId" FROM pessoas WHERE nome = $1`,
+    const l: PessoaAgindo[] = await ds.query(
+      `SELECT id, nome, unidade_id AS "unidadeId" FROM pessoas WHERE nome = $1`,
       [nome],
     );
     return l[0];

@@ -1,8 +1,9 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
+import { comCookie, sessoesDasPessoas } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -16,6 +17,7 @@ describe('Editar e excluir lançamento (e2e)', () => {
   let itemA: string;
   let itemD: string;
   let carla: string;
+  let cookies: Record<string, string>;
 
   beforeAll(async () => {
     app = await criarApp();
@@ -25,8 +27,15 @@ describe('Editar e excluir lançamento (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
     ids = await carregarIds();
     carla = ids['Carla Dias'];
+    cookies = await sessoesDasPessoas(ds, {
+      [carla]: 'ate',
+      [ids['Bruno Lima']]: 'ate',
+      [ids['Ana Souza']]: 'gestor',
+    });
     osId = await criarOs(base());
     itemA = await itemOs(osId, ids['Analista de Sistemas']);
     itemD = await itemOs(osId, ids['Desenvolvedor']);
@@ -85,7 +94,9 @@ describe('Editar e excluir lançamento (e2e)', () => {
     };
   }
 
-  const http = () => request(app.getHttpServer());
+  // As chamadas de OS vão como administrador; as de horas, com a conta da pessoa.
+  const http = () => comoAdmin(app);
+  const comoPessoa = (pessoa: string) => comCookie(app, cookies[pessoa]);
 
   async function criarOs(corpo: ReturnType<typeof base>): Promise<string> {
     const res = await http()
@@ -103,14 +114,11 @@ describe('Editar e excluir lançamento (e2e)', () => {
   }
 
   const lancar = (corpo: object, pessoa = carla) =>
-    http().post('/api/apontamentos').set('X-Pessoa-Id', pessoa).send(corpo);
+    comoPessoa(pessoa).post('/api/apontamentos').send(corpo);
   const editar = (id: string, corpo: object, pessoa = carla) =>
-    http()
-      .put(`/api/apontamentos/${id}`)
-      .set('X-Pessoa-Id', pessoa)
-      .send(corpo);
+    comoPessoa(pessoa).put(`/api/apontamentos/${id}`).send(corpo);
   const excluir = (id: string, pessoa = carla) =>
-    http().delete(`/api/apontamentos/${id}`).set('X-Pessoa-Id', pessoa);
+    comoPessoa(pessoa).delete(`/api/apontamentos/${id}`);
 
   function entrada(extra: object = {}) {
     return {

@@ -3,10 +3,16 @@ import { OrdensServicoService } from '../ordens-servico/ordens-servico.service.j
 import type { EntradaOs } from '../ordens-servico/dto.js';
 import { ApontamentosService } from '../apontamentos/apontamentos.service.js';
 import { AprovacaoService } from '../apontamentos/aprovacao.service.js';
-import type { PessoaAgindo } from '../perfis/agindo.js';
+import {
+  lerPessoaAgindo,
+  type PessoaAgindo,
+} from '../apontamentos/pessoa-agindo.js';
 
 const TABELAS = [
   'apontamentos',
+  'sessoes',
+  'usuarios_perfis',
+  'usuarios',
   'esp_movimentacoes',
   'alocacoes',
   'itens_os',
@@ -330,11 +336,11 @@ async function pessoaAgindo(
   ds: DataSource,
   nome: string,
 ): Promise<PessoaAgindo> {
-  const linhas: PessoaAgindo[] = await ds.query(
-    `SELECT id, nome, papel, unidade_id AS "unidadeId" FROM pessoas WHERE nome = $1`,
+  const [{ id }]: Linha[] = await ds.query(
+    'SELECT id FROM pessoas WHERE nome = $1',
     [nome],
   );
-  return linhas[0];
+  return (await lerPessoaAgindo(ds, id))!;
 }
 
 async function itemDaOs(

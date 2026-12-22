@@ -6,11 +6,11 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
-| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Pronto (simplificado) com o apontamento. Perfis simulados: a pessoa escolhe com quem age (gestor ou pessoa alocada), sem login nem senha. Vem junto com o apontamento, que é quando passa a importar quem faz o quê |
+| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Pronto na `main` em 22/12: login por e-mail e senha e quatro perfis, valendo na OS, no apontamento (o ATE lança) e na aprovação (o gestor aprova). Sem cadastro de conta |
 | Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Fica de fora | | Os cadastros existem só pelos dados de exemplo. As telas são parecidas entre si e mostram menos do Riple que a cadeia de apontamento |
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
-| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na branch `feature/apontamento` em 22/12. A pessoa alocada lança as horas do dia num item da OS. Sem entrada, saída e pausas, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
-| Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | Pronta (simplificada) na branch `feature/apontamento` em 22/12. O gestor aprova ou recusa com motivo. Sem a aprovação em vários níveis das horas extras |
+| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na branch `feature/apontamento` em 22/12. O ATE lança as horas do dia num item da OS em que está alocado. Sem entrada, saída e pausas, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
+| Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | Pronta (simplificada) na branch `feature/apontamento` em 22/12. O gestor aprova ou recusa com motivo os lançamentos das OS da unidade dele e das abaixo. Sem a aprovação em vários níveis das horas extras |
 | Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fecha o mês e soma o que foi aprovado. É o primeiro a cair se faltar tempo |
 | Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período fechado. Em reais ou só em horas, conforme a dúvida sobre valores fictícios |
 | Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | Fica de fora | | Não cabe na semana junto com a cadeia de apontamento, que é o centro do Riple |
@@ -24,6 +24,10 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Apontamento e aprovação usam o login (ATE lança, gestor aprova) no lugar dos perfis simulados; conta de teste da Carla criada | Decisão do Fabio ao juntar com a autenticação |
+| 22/12/2026 | Login com sessão em cookie que o JavaScript não lê, guardada no PostgreSQL, em vez de token JWT no navegador | Sair encerra o acesso na hora, e um script na página não alcança a credencial |
+| 22/12/2026 | Fora do login nesta entrega: cadastro de conta, recuperação de senha, Gov.br, tela de usuários, edição de permissões e recorte do gestor por unidade | O Fabio pediu o login sem cadastro; o resto não é necessário para usar os perfis na OS |
+| 22/12/2026 | Quatro perfis (administrador, gestor, gestor do fornecedor e ATE), com efeito na OS. O gestor do fornecedor entra, mas ainda não tem telas | Escolha do Fabio. As telas do fornecedor vêm com o faturamento |
 | 22/12/2026 | Plano até a entrega de 24/12: apontamento, aprovação e fechamento simplificados, nessa ordem, com perfis simulados. Telas de cadastro e cotas e solicitação de OS ficam de fora. Se faltar tempo, o fechamento cai primeiro | Aprovado pelo Fabio. Mostra a cadeia do Riple inteira na entrega (OS, apontamento, aprovação e fechamento). Os cadastros já existem pelos dados de exemplo |
 | 22/12/2026 | Publicação no Railway com um serviço só: a API entrega o front compilado | Um endereço, sem CORS e sem um segundo serviço para manter |
 | 22/12/2026 | Telas de OS refeitas na organização C2 (conta com sinais de menos e igual, menu em aba com a contagem de OS, barras arredondadas, situação com ponto), mantendo a tipografia Archivo e a paleta grafite e cobalto | Pedido do Fabio depois de ver a versão C1 construída. A troca custou um ciclo de telas, mas só no front: a API ganhou apenas o cliente da ESP no detalhe |
@@ -44,3 +48,4 @@ O que no Riple depende de sistema externo e aqui foi simulado.
 | Item | Como é no Riple | Como ficou aqui |
 | --- | --- | --- |
 | Processo SEI da OS | Integração com o SEI, o sistema de processos do governo | O número do processo é só um texto com o formato conferido. Não há consulta ao SEI |
+| Login pelo Gov.br | O Riple entra também pelo Gov.br | Só e-mail e senha, com contas de exemplo criadas pelo `npm run seed` |

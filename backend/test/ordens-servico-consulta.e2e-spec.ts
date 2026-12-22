@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { inserirApontamento } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
@@ -23,8 +23,10 @@ describe('Lista e detalhe de OS (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
     ids = await carregarIds();
-    const res = await request(app.getHttpServer())
+    const res = await comoAdmin(app)
       .post('/api/ordens-servico')
       .send(base())
       .expect(201);
@@ -80,7 +82,7 @@ describe('Lista e detalhe de OS (e2e)', () => {
     };
   }
 
-  const http = () => request(app.getHttpServer());
+  const http = () => comoAdmin(app);
 
   it('lista a OS com vigência, horas e valor somados em SQL', async () => {
     const res = await http().get('/api/ordens-servico').expect(200);

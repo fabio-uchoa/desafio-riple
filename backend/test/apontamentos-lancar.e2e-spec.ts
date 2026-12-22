@@ -2,7 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import {
+  abrirSessao,
+  abrirSessaoDoAdmin,
+  comoAdmin,
+} from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
+import { comCookie, sessoesDasPessoas } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -17,6 +23,7 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
   let itemA: string;
   let itemD: string;
   let carla: string;
+  let cookies: Record<string, string>;
 
   beforeAll(async () => {
     app = await criarApp();
@@ -26,8 +33,15 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
     ids = await carregarIds();
     carla = ids['Carla Dias'];
+    cookies = await sessoesDasPessoas(ds, {
+      [carla]: 'ate',
+      [ids['Bruno Lima']]: 'ate',
+      [ids['Ana Souza']]: 'gestor',
+    });
     osId = await criarOs(base());
     itemA = await itemOs(osId, ids['Analista de Sistemas']);
     itemD = await itemOs(osId, ids['Desenvolvedor']);
@@ -86,7 +100,10 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     };
   }
 
-  const http = () => request(app.getHttpServer());
+  // As chamadas de OS vão como administrador; as de horas, com a conta da pessoa.
+  const http = () => comoAdmin(app);
+  const semLogin = () => request(app.getHttpServer());
+  const comoPessoa = (pessoa: string) => comCookie(app, cookies[pessoa]);
 
   async function criarOs(corpo: ReturnType<typeof base>): Promise<string> {
     const res = await http()
@@ -104,11 +121,11 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
   }
 
   const lancar = (corpo: object, pessoa = carla) =>
-    http().post('/api/apontamentos').set('X-Pessoa-Id', pessoa).send(corpo);
+    comoPessoa(pessoa).post('/api/apontamentos').send(corpo);
   const doMes = (mes: string, pessoa = carla) =>
-    http().get('/api/apontamentos').query({ mes }).set('X-Pessoa-Id', pessoa);
+    comoPessoa(pessoa).get('/api/apontamentos').query({ mes });
   const itens = (pessoa = carla) =>
-    http().get('/api/apontamentos/itens').set('X-Pessoa-Id', pessoa);
+    comoPessoa(pessoa).get('/api/apontamentos/itens');
 
   function entrada(extra: object = {}) {
     return {
@@ -281,21 +298,44 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     ]);
   });
 
-  it('Ana (gestora) recebe 403', async () => {
-    const res = await lancar(entrada(), ids['Ana Souza']).expect(403);
-    expect(res.body.codigo).toBe('PERFIL_SEM_PERMISSAO');
-    await itens(ids['Ana Souza']).expect(403);
-    await doMes('2026-12', ids['Ana Souza']).expect(403);
+  const NEGADO = { codigo: 'ERRO_HTTP_403', mensagem: 'Acesso negado.' };
+
+  // As três rotas de lançamento, com o cliente dado.
+  const rotas = (cliente: () => ReturnType<typeof semLogin>) => [
+    cliente().post('/api/apontamentos').send(entrada()),
+    cliente().get('/api/apontamentos/itens'),
+    cliente().get('/api/apontamentos?mes=2026-12'),
+    cliente().put(`/api/apontamentos/${INEXISTENTE}`).send(entrada()),
+    cliente().delete(`/api/apontamentos/${INEXISTENTE}`),
+  ];
+
+  it('sem login recebe 401', async () => {
+    for (const r of rotas(semLogin)) {
+      const res = await r.expect(401);
+      expect(res.body).toEqual({
+        codigo: 'ERRO_HTTP_401',
+        mensagem: 'Não autenticado.',
+      });
+    }
   });
 
-  it('sem cabeçalho recebe 401', async () => {
-    const res = await http()
-      .post('/api/apontamentos')
-      .send(entrada())
-      .expect(401);
-    expect(res.body.codigo).toBe('PERFIL_NAO_INFORMADO');
-    await http().get('/api/apontamentos/itens').expect(401);
-    await http().get('/api/apontamentos?mes=2026-12').expect(401);
+  it('gestor (Ana) recebe 403', async () => {
+    for (const r of rotas(() => comoPessoa(ids['Ana Souza']))) {
+      expect((await r.expect(403)).body).toEqual(NEGADO);
+    }
+  });
+
+  it('administrador recebe 403: não tem pessoa nem unidade', async () => {
+    for (const r of rotas(http)) {
+      expect((await r.expect(403)).body).toEqual(NEGADO);
+    }
+  });
+
+  it('conta ATE sem pessoa ligada recebe 403', async () => {
+    const { cookie } = await abrirSessao(ds, ['ate']);
+    for (const r of rotas(() => comCookie(app, cookie))) {
+      expect((await r.expect(403)).body).toEqual(NEGADO);
+    }
   });
 
   it('400 para minutos 0, 1201 e 7.5, atividade "   ", data "2026-13-01" e mes "2026-1"', async () => {

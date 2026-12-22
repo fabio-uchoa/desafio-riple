@@ -5,10 +5,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FiltroDeErros } from './erros/filtro-de-erros.js';
 import { pipeDeValidacao } from './erros/validacao.js';
 import { migrations } from './database/migrations/index.js';
+import { AcessoModule } from './acesso/acesso.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ConsultasModule } from './consultas/consultas.module.js';
 import { OrdensServicoModule } from './ordens-servico/ordens-servico.module.js';
-import { PerfisModule } from './perfis/perfis.module.js';
 import { ApontamentosModule } from './apontamentos/apontamentos.module.js';
 
 @Module({
@@ -30,10 +30,10 @@ import { ApontamentosModule } from './apontamentos/apontamentos.module.js';
         migrationsRun: true,
       }),
     }),
+    AcessoModule,
     HealthModule,
     ConsultasModule,
     OrdensServicoModule,
-    PerfisModule,
     ApontamentosModule,
   ],
   providers: [

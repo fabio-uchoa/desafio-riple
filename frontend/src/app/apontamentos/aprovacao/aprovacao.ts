@@ -22,7 +22,7 @@ import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
-import { PerfilAtual } from '../../perfis/perfil-atual';
+import { Sessao } from '../../acesso/sessao';
 import { AprovacaoApi, Pendente } from '../apontamentos.api';
 
 /** O servidor aprova até 200 lançamentos por pedido. */
@@ -60,7 +60,7 @@ interface LinhaPendente {
 })
 export class Aprovacao {
   private readonly api = inject(AprovacaoApi);
-  private readonly perfil = inject(PerfilAtual);
+  private readonly sessao = inject(Sessao);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -73,9 +73,9 @@ export class Aprovacao {
 
   // ---- estado ----
 
-  /** Gestor para quem a fila na tela foi pedida. */
-  private pessoaId: string | null = null;
-  /** Muda a cada troca de pessoa: respostas de aprovar e recusar da anterior são ignoradas. */
+  /** Conta do gestor para quem a fila na tela foi pedida. */
+  private contaId: string | null = null;
+  /** Muda a cada troca de conta: respostas de aprovar e recusar da anterior são ignoradas. */
   private geracao = 0;
 
   protected readonly pendentes = signal<readonly Pendente[] | null>(null);
@@ -92,22 +92,19 @@ export class Aprovacao {
   protected readonly aprovandoLote = signal(false);
   /** Depois de um erro de ação, o foco vai para o alerta assim que a fila recarregar. */
   private focarErroNaRecarga = false;
-  /** Mensagem do servidor na última ação; fica até a próxima ação ou a troca de pessoa. */
+  /** Mensagem do servidor na última ação; fica até a próxima ação ou a troca de conta. */
   protected readonly erroAcao = signal<string | null>(null);
   /** Resultado curto da última ação, lido pela região de status. */
   protected readonly status = signal('');
-  /** A lista de pessoas carregou (ou falhou) e não há ninguém agindo: a tela não tem o que pedir. */
+  /** A conta não está ligada a uma pessoa com unidade: a tela não tem o que pedir. */
   protected readonly semPessoa = signal(false);
 
-  /** Pede a fila do gestor dado; null só cancela o pedido no ar. */
+  /** Pede a fila da conta dada; null só cancela o pedido no ar. */
   private readonly pedidos = new Subject<string | null>();
 
   // ---- derivados ----
 
-  protected readonly unidade = computed(() => {
-    const atual = this.perfil.atual();
-    return atual?.papel === 'gestor' ? atual.unidade.nome : null;
-  });
+  protected readonly unidade = computed(() => this.sessao.usuario()?.unidade?.nome ?? null);
 
   /** Uma ação ou uma recarga no ar: os botões esperam para não agir sobre uma fila velha. */
   protected readonly ocupado = computed(() => this.enviando() || this.recarregando());
@@ -149,8 +146,8 @@ export class Aprovacao {
   );
 
   constructor() {
-    // Uma carga por vez: o pedido novo cancela o anterior (troca de gestor, recarga), então a
-    // resposta atrasada do gestor anterior nunca chega à tela.
+    // Uma carga por vez: o pedido novo cancela o anterior (troca de conta, recarga), então a
+    // resposta atrasada da conta anterior nunca chega à tela.
     this.pedidos
       .pipe(
         switchMap((id) =>
@@ -173,25 +170,24 @@ export class Aprovacao {
         }
       });
 
-    // Trocar a pessoa no seletor leva à mesma URL, que o roteador ignora: a tela reage sozinha.
-    // Só o gestor tem fila: ao trocar para uma pessoa alocada, nada é pedido (seria 403) e a
-    // tela espera a navegação para o início dela.
+    // A tela segue a conta: outra conta recarrega a fila, e sem conta (sessão encerrada) o estado
+    // some. Sem a permissão, nada é pedido (seria 403): a guarda já leva a pessoa para outra tela.
     effect(() => {
-      const atual = this.perfil.atual();
-      const id = atual?.papel === 'gestor' ? atual.id : null;
-      untracked(() => this.trocarPessoa(id));
-    });
-    // Sem ninguém agindo depois da carga, um erro curto toma o lugar do esqueleto.
-    void this.perfil.garantirCarregado().then(() => {
-      this.semPessoa.set(this.perfil.atual() === null);
+      const conta = this.sessao.usuario();
+      const ligada = conta !== null && conta.unidade !== null;
+      const id = ligada && conta.permissoes.includes('apontamento:aprovar') ? conta.id : null;
+      untracked(() => {
+        this.trocarConta(id);
+        this.semPessoa.set(conta !== null && !ligada);
+      });
     });
   }
 
   // ---- carga ----
 
-  private trocarPessoa(id: string | null): void {
-    if (id === this.pessoaId) return;
-    this.pessoaId = id;
+  private trocarConta(id: string | null): void {
+    if (id === this.contaId) return;
+    this.contaId = id;
     this.geracao++;
     this.pendentes.set(null);
     this.erroCarga.set(null);
@@ -204,7 +200,6 @@ export class Aprovacao {
     this.status.set('');
     this.recarregando.set(id !== null);
     this.pedidos.next(id);
-    if (id) this.semPessoa.set(false);
   }
 
   /** A fila nova: a seleção recomeça, e o campo de motivo fecha se a linha dele saiu. */
@@ -217,7 +212,7 @@ export class Aprovacao {
 
   private recarregar(): void {
     this.recarregando.set(true);
-    this.pedidos.next(this.pessoaId);
+    this.pedidos.next(this.contaId);
   }
 
   protected tentarDeNovo(): void {

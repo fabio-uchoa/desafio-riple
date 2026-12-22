@@ -1,13 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
-import { cabecalhoPessoa } from '../../perfis/cabecalho-pessoa.interceptor';
-import { PerfilAtual } from '../../perfis/perfil-atual';
-import { PESSOAS } from '../../perfis/pessoas.fixture';
+import { Conta, Sessao } from '../../acesso/sessao';
+import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
 import { Pendente } from '../apontamentos.api';
 import { Aprovacao } from './aprovacao';
 
@@ -41,6 +40,18 @@ const PENDENTES: Pendente[] = [
   },
 ];
 
+/** Gestor de outra diretoria, como o Diego nos dados de exemplo. */
+const DIEGO: Conta = {
+  ...GESTOR,
+  id: 'u-diego',
+  nome: 'Diego Alves',
+  email: 'diego@exemplo.test',
+  unidade: { id: 'un-adm', nome: 'Diretoria Administrativa' },
+};
+
+/** Conta gestora sem pessoa ligada: a API não teria unidade para devolver. */
+const GESTOR_SEM_PESSOA: Conta = { ...GESTOR, id: 'u-sem-pessoa', unidade: null };
+
 const ERRO_422 = { status: 422, statusText: 'Unprocessable Entity' };
 
 describe('Aprovacao', () => {
@@ -49,20 +60,14 @@ describe('Aprovacao', () => {
   let el: HTMLElement;
 
   beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem('riple.agindoComo', 'p1');
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(withInterceptors([cabecalhoPessoa])),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), comSessao(GESTOR)],
     });
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
     http.verify();
-    localStorage.clear();
   });
 
   function pedidoDosPendentes(): TestRequest {
@@ -84,10 +89,6 @@ describe('Aprovacao', () => {
   }
 
   async function montar(pendentes = PENDENTES): Promise<void> {
-    const perfil = TestBed.inject(PerfilAtual);
-    const pronto = perfil.garantirCarregado();
-    http.expectOne('/api/pessoas').flush(PESSOAS);
-    await pronto;
     fixture = TestBed.createComponent(Aprovacao);
     el = fixture.nativeElement as HTMLElement;
     await atualizar();
@@ -134,7 +135,7 @@ describe('Aprovacao', () => {
   it('lista os pendentes com o resumo', async () => {
     await montar();
     expect(texto(el.querySelector('h1'))).toBe('Aprovação');
-    expect(texto(el)).toContain('Pendentes das OS da unidade Unidade A e das abaixo dela');
+    expect(texto(el)).toContain('Pendentes das OS da unidade Diretoria de TI e das abaixo dela');
     expect(texto(campo('.aprovacao__resumo'))).toBe('3 lançamentos · 23:30 h');
 
     expect(linhas().length).toBe(3);
@@ -163,7 +164,6 @@ describe('Aprovacao', () => {
     await atualizar();
     const req = pedidoDeAprovar();
     expect(req.request.body).toEqual({ ids: ['a2'] });
-    expect(req.request.headers.get('X-Pessoa-Id')).toBe('p1');
     req.flush({ aprovados: 1 });
     await atualizar();
 
@@ -478,10 +478,6 @@ describe('Aprovacao', () => {
   });
 
   it('erro ao carregar a fila mostra a mensagem e tenta de novo', async () => {
-    const perfil = TestBed.inject(PerfilAtual);
-    const pronto = perfil.garantirCarregado();
-    http.expectOne('/api/pessoas').flush(PESSOAS);
-    await pronto;
     fixture = TestBed.createComponent(Aprovacao);
     el = fixture.nativeElement as HTMLElement;
     await atualizar();
@@ -496,23 +492,24 @@ describe('Aprovacao', () => {
     expect(linhas().length).toBe(3);
   });
 
-  it('trocar de gestor recarrega', async () => {
+  it('trocar de conta recarrega', async () => {
     await montar();
     botao('Recusar', linhas()[0]).click();
     marcar(caixaDa(linhas()[1]));
     await atualizar();
-    // Um pedido do gestor anterior ainda no ar fica para trás.
+    // Um pedido da conta anterior ainda no ar fica para trás.
     botao('Aprovar', linhas()[2]).click();
     await atualizar();
     const antigo = pedidoDeAprovar();
 
-    TestBed.inject(PerfilAtual).escolher('p4');
+    TestBed.inject(Sessao).definir(DIEGO);
     await atualizar();
     const novo = pedidoDosPendentes();
-    expect(novo.request.headers.get('X-Pessoa-Id')).toBe('p4');
-    expect(texto(el)).toContain('Pendentes das OS da unidade Unidade B e das abaixo dela');
+    expect(texto(el)).toContain(
+      'Pendentes das OS da unidade Diretoria Administrativa e das abaixo dela',
+    );
 
-    // A resposta atrasada do gestor anterior não mexe na tela nem pede outra recarga.
+    // A resposta atrasada da conta anterior não mexe na tela nem pede outra recarga.
     antigo.flush({ aprovados: 1 });
     await atualizar();
     novo.flush([]);
@@ -522,22 +519,38 @@ describe('Aprovacao', () => {
     expect(el.querySelector('#campo-motivo')).toBeNull();
   });
 
-  it('trocar para uma pessoa alocada não faz requisição de aprovação', async () => {
+  it('trocar para uma conta ATE não faz requisição de aprovação', async () => {
     await montar();
-    TestBed.inject(PerfilAtual).escolher('p3');
+    TestBed.inject(Sessao).definir(ATE);
     await atualizar();
     http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
   });
 
-  it('sem pessoa depois de carregar o perfil, mostra erro curto no lugar do esqueleto', async () => {
+  it('o subtítulo mostra a unidade da conta', async () => {
+    await montar();
+    expect(texto(campo('.aprovacao__sub'))).toBe(
+      'Pendentes das OS da unidade Diretoria de TI e das abaixo dela',
+    );
+  });
+
+  it('sem conta (sessão encerrada), a fila some e nada é pedido', async () => {
+    await montar();
+    TestBed.inject(Sessao).encerrarPorExpiracao();
+    await atualizar();
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('.aprovacao__sub')).toBeNull();
+    expect(texto(el)).not.toContain('Sua conta não está ligada');
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('conta sem pessoa mostra erro curto no lugar do esqueleto', async () => {
+    TestBed.inject(Sessao).definir(GESTOR_SEM_PESSOA);
     fixture = TestBed.createComponent(Aprovacao);
     el = fixture.nativeElement as HTMLElement;
     await atualizar();
-    http.expectOne('/api/pessoas').flush(null, { status: 500, statusText: 'Erro' });
-    await atualizar();
-    await atualizar();
     expect(el.querySelector('.esqueleto')).toBeNull();
-    expect(texto(el)).toContain('Escolha com quem agir no seletor "Agindo como".');
+    expect(el.querySelector('.aprovacao__sub')).toBeNull();
+    expect(texto(el)).toContain('Sua conta não está ligada a uma pessoa dos dados de exemplo.');
     http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
   });
 });

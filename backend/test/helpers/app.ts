@@ -1,15 +1,16 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication, Type } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { PasswordHasher } from '@nestjs/authentication';
 import { AppModule } from '../../src/app.module.js';
 
-// `controllers` permite acrescentar controllers só de teste ao AppModule.
-export async function criarApp(
-  controllers: Type<unknown>[] = [],
-): Promise<INestApplication> {
+export async function criarApp(): Promise<INestApplication> {
   const moduleFixture = await Test.createTestingModule({
     imports: [AppModule],
-    controllers,
-  }).compile();
+  })
+    // O custo normal do hash leva uns 0,3 s por senha; nos testes, o mínimo.
+    .overrideProvider(PasswordHasher)
+    .useValue(new PasswordHasher({ logN: 10 }))
+    .compile();
   const app = moduleFixture.createNestApplication();
   app.setGlobalPrefix('api');
   await app.init();

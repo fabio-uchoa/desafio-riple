@@ -1,0 +1,35 @@
+// Entrada: o formulário direto no papel, ao lado do casco grafite, sem caixa em volta. Uma coluna
+// estreita, no terço de cima da tela, com o botão na largura dos campos.
+.entrada {
+  display: grid;
+  gap: var(--esp-5);
+  width: 100%;
+  max-width: 22rem;
+  margin: clamp(var(--esp-6), 16vh, 10rem) auto 0;
+
+  h1 {
+    margin-bottom: var(--esp-2);
+  }
+
+  // Os campos crescem no toque e, com 16px, o celular não dá zoom ao focar.
+  .campo__controle {
+    height: 2.75rem;
+    font-size: 1rem;
+  }
+}
+
+.entrada__motivo {
+  color: var(--cor-texto-2);
+}
+
+.entrada .entrada__enviar {
+  height: 2.75rem;
+  margin-top: var(--esp-1);
+}
+
+@media (max-width: 48rem) {
+  .entrada {
+    max-width: 28rem;
+    margin-top: var(--esp-5);
+  }
+}

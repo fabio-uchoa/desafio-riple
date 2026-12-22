@@ -20,12 +20,12 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { Subject, catchError, map, of, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos, lerMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
 import { RELOGIO, ROTULOS_SITUACAO as ROTULOS_SITUACAO_OS } from '../../ordens-servico/situacao-os';
-import { PerfilAtual } from '../../perfis/perfil-atual';
+import { Sessao } from '../../acesso/sessao';
 import {
   ApontamentosApi,
   EntradaLancamento,
@@ -135,7 +135,7 @@ type NomeCampo = keyof Formulario['controls'];
 })
 export class Lancamentos {
   private readonly api = inject(ApontamentosApi);
-  private readonly perfil = inject(PerfilAtual);
+  private readonly sessao = inject(Sessao);
   private readonly relogio = inject(RELOGIO);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -151,9 +151,9 @@ export class Lancamentos {
 
   // ---- estado ----
 
-  /** Pessoa para quem os dados na tela foram pedidos. */
-  private pessoaId: string | null = null;
-  /** Muda a cada troca de pessoa: respostas de lançar, editar e excluir da anterior são ignoradas. */
+  /** Conta para a qual os dados na tela foram pedidos. */
+  private contaId: string | null = null;
+  /** Muda a cada troca de conta: respostas de lançar, editar e excluir da anterior são ignoradas. */
   private geracao = 0;
 
   protected readonly itens = signal<readonly ItemDisponivel[] | null>(null);
@@ -173,11 +173,12 @@ export class Lancamentos {
   protected readonly erroServidor = signal<string | null>(null);
   protected readonly erroExclusao = signal<string | null>(null);
   private readonly tentou = signal(false);
-  /** A lista de pessoas carregou (ou falhou) e não há ninguém agindo: a tela não tem o que pedir. */
+  /** A conta não está ligada a uma pessoa com unidade: a tela não tem o que pedir. */
   protected readonly semPessoa = signal(false);
 
-  private readonly pedidosItens = new Subject<void>();
-  private readonly pedidosMes = new Subject<string>();
+  /** `false` e `null` só cancelam o pedido no ar (a conta saiu). */
+  private readonly pedidosItens = new Subject<boolean>();
+  private readonly pedidosMes = new Subject<string | null>();
 
   private readonly itemEscolhido = toSignal(this.form.controls.itemOsId.valueChanges, {
     initialValue: '',
@@ -252,15 +253,17 @@ export class Lancamentos {
   });
 
   constructor() {
-    // Uma carga por vez: o pedido novo cancela o anterior (troca de pessoa, de mês, recarga),
-    // então a resposta atrasada da pessoa anterior nunca chega à tela.
+    // Uma carga por vez: o pedido novo cancela o anterior (troca de conta, de mês, recarga),
+    // então a resposta atrasada da conta anterior nunca chega à tela.
     this.pedidosItens
       .pipe(
-        switchMap(() =>
-          this.api.itensDisponiveis().pipe(
-            map((itens) => ({ itens, erro: null })),
-            catchError((e: unknown) => of({ itens: null, erro: mensagemDeErro(e) })),
-          ),
+        switchMap((pedir) =>
+          !pedir
+            ? EMPTY
+            : this.api.itensDisponiveis().pipe(
+                map((itens) => ({ itens, erro: null })),
+                catchError((e: unknown) => of({ itens: null, erro: mensagemDeErro(e) })),
+              ),
         ),
         takeUntilDestroyed(),
       )
@@ -272,10 +275,12 @@ export class Lancamentos {
     this.pedidosMes
       .pipe(
         switchMap((mes) =>
-          this.api.doMes(mes).pipe(
-            map((dados) => ({ dados, erro: null })),
-            catchError((e: unknown) => of({ dados: null, erro: mensagemDeErro(e) })),
-          ),
+          mes === null
+            ? EMPTY
+            : this.api.doMes(mes).pipe(
+                map((dados) => ({ dados, erro: null })),
+                catchError((e: unknown) => of({ dados: null, erro: mensagemDeErro(e) })),
+              ),
         ),
         takeUntilDestroyed(),
       )
@@ -285,17 +290,16 @@ export class Lancamentos {
       });
 
     this.form.disable({ emitEvent: false });
-    // Trocar a pessoa no seletor leva à mesma URL, que o roteador ignora: a tela reage sozinha.
-    // Só a pessoa alocada tem apontamentos: ao trocar para um gestor, nada é pedido (seria 403)
-    // e a tela espera a navegação para o início do gestor.
+    // A tela segue a conta: outra conta recarrega tudo, e sem conta (sessão encerrada) o estado
+    // some. Sem a permissão, nada é pedido (seria 403): a guarda já leva a pessoa para outra tela.
     effect(() => {
-      const atual = this.perfil.atual();
-      const id = atual?.papel === 'alocada' ? atual.id : null;
-      untracked(() => this.trocarPessoa(id));
-    });
-    // Sem ninguém agindo depois da carga, um erro curto toma o lugar do esqueleto.
-    void this.perfil.garantirCarregado().then(() => {
-      this.semPessoa.set(this.perfil.atual() === null);
+      const conta = this.sessao.usuario();
+      const ligada = conta !== null && conta.unidade !== null;
+      const id = ligada && conta.permissoes.includes('apontamento:lancar') ? conta.id : null;
+      untracked(() => {
+        this.trocarConta(id);
+        this.semPessoa.set(conta !== null && !ligada);
+      });
     });
     // 5: o erro do servidor era sobre o que estava no formulário; mexeu, ele some.
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.erroServidor.set(null));
@@ -303,9 +307,9 @@ export class Lancamentos {
 
   // ---- carga ----
 
-  private trocarPessoa(id: string | null): void {
-    if (id === this.pessoaId) return;
-    this.pessoaId = id;
+  private trocarConta(id: string | null): void {
+    if (id === this.contaId) return;
+    this.contaId = id;
     this.geracao++;
     this.editando.set(null);
     this.confirmando.set(null);
@@ -320,9 +324,12 @@ export class Lancamentos {
     this.mes.set(this.mesDeHoje());
     this.dadosMes.set(null);
     this.erroMes.set(null);
-    if (!id) return;
-    this.semPessoa.set(false);
-    this.pedidosItens.next();
+    if (!id) {
+      this.pedidosItens.next(false);
+      this.pedidosMes.next(null);
+      return;
+    }
+    this.pedidosItens.next(true);
     this.pedidosMes.next(this.mes());
   }
 
@@ -343,7 +350,7 @@ export class Lancamentos {
 
   protected recarregarItens(): void {
     this.erroItens.set(null);
-    this.pedidosItens.next();
+    this.pedidosItens.next(true);
   }
 
   protected recarregarMes(): void {
@@ -352,7 +359,7 @@ export class Lancamentos {
   }
 
   private recarregarTudo(): void {
-    this.pedidosItens.next();
+    this.pedidosItens.next(true);
     this.pedidosMes.next(this.mes());
   }
 

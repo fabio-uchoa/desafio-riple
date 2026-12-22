@@ -1,6 +1,7 @@
+import { PasswordHasher } from '@nestjs/authentication';
 import { DataSource } from 'typeorm';
+import { carregarExemplos } from './carregar-exemplos.js';
 import { migrations } from './migrations/index.js';
-import { semearComOrdens } from './seed.js';
 
 // O ConfigModule da API lê o .env; aqui fazemos o mesmo, sem sobrescrever o ambiente.
 try {
@@ -24,16 +25,13 @@ const ds = new DataSource({
 try {
   await ds.initialize();
   await ds.runMigrations();
-  // Na publicação roda a cada início: com `--se-vazio` só carrega em banco novo.
-  const [{ existe }]: { existe: boolean }[] = await ds.query(
-    'SELECT EXISTS (SELECT 1 FROM unidades) AS existe',
+  // Na publicação roda a cada início: com `--se-vazio`, dado que já existe nunca é alterado.
+  console.log(
+    await carregarExemplos(ds, new PasswordHasher(), {
+      seVazio: process.argv.includes('--se-vazio'),
+      env,
+    }),
   );
-  if (existe && process.argv.includes('--se-vazio')) {
-    console.log('O banco já tem dados; nada foi alterado.');
-  } else {
-    await semearComOrdens(ds);
-    console.log('Dados de exemplo carregados.');
-  }
 } finally {
   if (ds.isInitialized) await ds.destroy();
 }

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { ROTULO_SITUACAO, type SituacaoOs } from '../ordens-servico/regras.js';
-import type { PessoaAgindo } from '../perfis/agindo.js';
+import type { PessoaAgindo } from './pessoa-agindo.js';
 import type { EntradaApontamento } from './dto.js';
 import {
   formatarDataBr,
