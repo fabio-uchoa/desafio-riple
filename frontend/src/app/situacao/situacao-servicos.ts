@@ -1,6 +1,18 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { HealthService, Situacao } from '../health.service';
+
+interface Servico {
+  nome: string;
+  situacao: Situacao;
+}
+
+const HORA = new Intl.DateTimeFormat('pt-BR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
 
 @Component({
   selector: 'app-situacao-servicos',
@@ -8,9 +20,28 @@ import { HealthService, Situacao } from '../health.service';
   templateUrl: './situacao-servicos.html',
 })
 export class SituacaoServicos {
-  protected readonly status = toSignal(inject(HealthService).verificar());
+  /** A resposta e a hora em que ela chegou (a tela consulta uma vez, ao abrir). */
+  private readonly consulta = toSignal(
+    inject(HealthService)
+      .verificar()
+      .pipe(map((status) => ({ status, em: new Date() }))),
+  );
+
+  protected readonly servicos = computed<Servico[] | null>(() => {
+    const c = this.consulta();
+    if (!c) return null;
+    return [
+      { nome: 'API', situacao: c.status.api },
+      { nome: 'Banco de dados', situacao: c.status.banco },
+    ];
+  });
+
+  protected readonly consultadoEm = computed(() => {
+    const em = this.consulta()?.em;
+    return em ? { iso: em.toISOString(), hora: HORA.format(em) } : null;
+  });
 
   protected rotulo(situacao: Situacao): string {
-    return situacao === 'ok' ? 'Funcionando' : 'Indisponível';
+    return situacao === 'ok' ? 'Respondendo' : 'Fora do ar';
   }
 }

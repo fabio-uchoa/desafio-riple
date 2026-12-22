@@ -1,55 +1,410 @@
-.num-os {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+// Lista de OS (quadro 1 do esboço c-archivo). O que é global (números, barras, situação, folha,
+// abas, tabela empilhada) vem de src/styles; aqui só a composição desta tela.
+// O host é contêiner: o resumo e a visão se ajustam à largura da área, não da janela.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+// ---- Resumo tipográfico: quatro números direto no papel, sem caixa ----
+.resumo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--esp-4) var(--esp-8);
+  margin: 0;
+  padding-bottom: 1.625rem;
+  border-bottom: 1px solid var(--cor-fio);
+
+  dd {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--esp-2);
+  }
+
+  // O rótulo vem antes no DOM (dt antes de dd); na tela, depois do número.
+  dt {
+    order: 1;
+  }
+
+  .numero-grande__valor {
+    font-size: clamp(2.75rem, 6cqi, var(--numero-lg));
+  }
+}
+
+// ---- Visão: "Horas por OS" e "Por situação", separadas por um fio ----
+.visao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20.625rem;
+  column-gap: var(--esp-14);
+  margin-top: var(--esp-6);
+}
+
+.visao__situacao {
+  margin-left: calc(-1 * var(--esp-4));
+  padding-left: var(--esp-10);
+  border-left: 1px solid var(--cor-fio);
+}
+
+.visao__nada {
+  color: var(--cor-texto-2);
+}
+
+// ---- Horas por OS: rótulos (links) e desenho (role="img") dividem as linhas por subgrid ----
+.horas-os {
+  --reserva: 11rem; // espaço à direita da escala para o percentual e os avisos
+  display: grid;
+  grid-template-columns: 8.25rem minmax(0, 1fr);
+  grid-template-rows: repeat(var(--linhas), minmax(2.625rem, auto)) auto;
+}
+
+.horas-os__rotulos,
+.horas-os__grafico {
+  display: grid;
+  grid-template-rows: subgrid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.horas-os__rotulos {
+  grid-column: 1;
+  grid-row: 1 / span var(--linhas);
+}
+
+.horas-os__grafico {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+
+.horas-os__rotulo,
+.horas-os__plot,
+.horas-os__eixo {
+  grid-row: var(--linha);
+}
+
+.horas-os__rotulo {
+  align-self: center;
+  padding: var(--esp-1) var(--esp-3) var(--esp-1) 0;
+  line-height: 1.25;
+
+  a {
+    font-size: var(--fonte-xl);
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--cor-texto-2);
+  }
+}
+
+// A largura desta faixa é a escala: barras e marcas medem em % dela.
+.horas-os__plot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  margin-right: var(--reserva);
+}
+
+.horas-os__grade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--cor-fio-2);
+}
+
+.horas-os__barra {
+  flex: none;
+}
+
+// Pode avançar sobre a reserva; se ainda faltar espaço, quebra em linhas.
+.horas-os__anotacao {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-1) var(--esp-3);
+  min-width: 0;
+  margin-right: calc(-1 * var(--reserva));
+  padding-block: var(--esp-1);
+}
+
+.horas-os__percentual {
+  font-size: var(--fonte-2xl);
+}
+
+.horas-os__percentual--critico,
+.uso__percentual--critico,
+.saldo--critico {
+  color: var(--cor-critico-texto);
+}
+
+.horas-os__percentual--atencao,
+.uso__percentual--atencao {
+  color: var(--cor-atencao-texto);
+}
+
+.horas-os__suspensa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fonte-sm);
+  font-weight: 560;
+  color: var(--cor-suspensa-texto);
+}
+
+.horas-os__suspensa .icone,
+.uso__percentual .icone {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.horas-os__eixo {
+  position: relative;
+  height: 1.375rem;
+  margin-right: var(--reserva);
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-3);
+
+  span {
+    position: absolute;
+    top: 0.375rem;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  span:first-child {
+    transform: none;
+  }
+}
+
+// ---- Por situação ----
+.unidades {
+  display: flex;
+  gap: 3px;
+  height: 0.625rem;
+  margin: var(--esp-1) 0 0.875rem;
+
+  .amostra {
+    flex: 1;
+    width: auto;
+    height: 100%;
+  }
+}
+
+.por-situacao {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 2.125rem auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--esp-1);
+    padding-block: var(--esp-1);
+    border-top: 1px solid var(--cor-fio-2);
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+
+  small {
+    padding-left: var(--esp-3);
+    color: var(--cor-texto-2);
+    text-align: right;
+  }
+}
+
+.por-situacao__contagem {
+  font-size: 1.875rem;
+}
+
+.por-situacao--zero {
+  color: var(--cor-texto-3);
+}
+
+// ---- Tabela ----
+.lista-os__folha {
+  margin-top: 1.875rem;
+}
+
+.lista-os__os a {
+  font-size: var(--fonte-xl);
+}
+
+.lista-os__vigencia {
+  font-stretch: var(--largura-dado);
   white-space: nowrap;
 }
 
-.projeto-codigo {
-  margin-right: var(--esp-2);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
+.uso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.uso__barra {
+  width: 4.25rem;
+}
+
+.uso__percentual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--esp-1);
+  min-width: 2.25rem;
+  font-size: 1rem;
+  font-weight: 720;
 }
 
 .saldo {
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--esp-1);
-  white-space: nowrap;
+  font-weight: 680;
+
+  // "Horas devolvidas / ao contrato": duas linhas, sem alargar a coluna.
+  small {
+    width: 6rem;
+    font-weight: var(--peso-texto);
+    white-space: normal;
+    text-align: right;
+  }
 }
 
-.saldo__numero {
-  font-size: var(--fonte-md);
-  font-weight: 600;
-}
-
-.saldo__numero--secundario {
+.saldo--secundario {
+  font-weight: 460;
   color: var(--cor-texto-2);
 }
 
-.saldo__apoio {
-  font-size: var(--fonte-xs);
-  color: var(--cor-texto-2);
-}
+// Nove colunas em 1440 px com folga para a barra de rolagem: células internas com 10 px de
+// respiro e o cabeçalho "Projeto e fornecedor" em duas linhas quando falta espaço.
+@media (min-width: 48.0625rem) {
+  .lista-os__folha .tabela :is(th, td):not(:first-child, :last-child) {
+    padding-inline: 0.625rem;
+  }
 
-.selo {
-  padding: 0.25rem var(--esp-3);
-  font-size: var(--fonte-sm);
-}
-
-@media (max-width: 48rem) {
-  .saldo {
-    align-items: flex-start;
+  th.lista-os__projeto {
     white-space: normal;
   }
 
-  .regua--fina {
-    max-width: 100%;
+  td.lista-os__projeto {
+    white-space: nowrap;
+  }
+}
+
+.lista-os__sem-resultado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
+  padding: var(--esp-8) var(--esp-4);
+
+  p {
+    font-weight: var(--peso-medio);
+  }
+}
+
+// ---- Larguras menores ----
+@container (max-width: 62rem) {
+  .visao {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--esp-7);
   }
 
-  // Na célula empilhada (grid), o selo não estica até a largura da coluna.
-  .selo {
-    justify-self: start;
+  .visao__situacao {
+    margin-left: 0;
+    padding: var(--esp-6) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--cor-fio);
+  }
+}
+
+@container (max-width: 46rem) {
+  .resumo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-5) var(--esp-4);
+  }
+
+  .resumo__item {
+    flex-wrap: wrap;
+    row-gap: var(--esp-1);
+  }
+
+  .resumo dt {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 48rem) {
+  // O rótulo da barra sobe para a linha de cima: linhas ímpares são rótulos, pares são barras.
+  .horas-os {
+    --reserva: 6.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--linhas), auto minmax(2.25rem, auto)) auto;
+  }
+
+  .horas-os__rotulos {
+    grid-row: 1 / span var(--linhas-celular);
+  }
+
+  .horas-os__grafico {
+    grid-column: 1;
+    pointer-events: none; // o desenho fica por cima da coluna dos links
+  }
+
+  .horas-os__rotulo,
+  .horas-os__plot,
+  .horas-os__eixo {
+    grid-row: var(--linha-celular);
+  }
+
+  .horas-os__rotulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--esp-2);
+    padding: var(--esp-3) 0 0;
+
+    small {
+      margin: 0;
+    }
+  }
+
+  .lista-os__ferramentas {
+    padding: 0 var(--esp-4) var(--esp-3);
+
+    .abas {
+      flex: 1 1 100%;
+      margin-inline: calc(-1 * var(--esp-2));
+    }
+
+    .seletor {
+      flex: 1 1 100%;
+    }
+  }
+
+  .lista-os__vigencia {
+    white-space: normal;
+  }
+
+  .uso__percentual {
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .saldo {
+    align-items: flex-start;
+
+    small {
+      width: auto;
+      text-align: left;
+    }
   }
 }

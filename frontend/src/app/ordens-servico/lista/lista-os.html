@@ -1,6 +1,8 @@
 <div class="cabecalho-pagina">
   <h1>Ordens de serviço</h1>
-  <a class="botao botao--principal" routerLink="/ordens-servico/nova">Nova OS</a>
+  <a class="botao botao--principal" routerLink="/ordens-servico/nova"
+    ><svg appIcone="mais"></svg>Nova OS</a
+  >
 </div>
 
 @if (carregando()) {
@@ -12,10 +14,8 @@
   </div>
 } @else if (erro(); as mensagem) {
   <div class="alerta alerta--erro" role="alert">
-    <p>{{ mensagem }}</p>
-    <button type="button" class="botao botao--secundario" (click)="carregar()">
-      Tentar de novo
-    </button>
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="carregar()">Tentar de novo</button>
   </div>
 } @else if (linhas().length === 0) {
   <div class="vazio">
@@ -23,62 +23,294 @@
     <p class="vazio__ensina">
       Crie a primeira OS para acompanhar o saldo de horas e alocar pessoas nos itens.
     </p>
-    <a class="botao botao--principal" routerLink="/ordens-servico/nova">Nova OS</a>
+    <a class="botao botao--principal" routerLink="/ordens-servico/nova"
+      ><svg appIcone="mais"></svg>Nova OS</a
+    >
   </div>
 } @else {
-  <div class="tabela-rolagem" role="region" aria-label="Lista de ordens de serviço" tabindex="0">
-    <table class="tabela tabela--empilhada" role="table">
-      <caption class="visualmente-oculto">
-        Ordens de serviço com situação e saldo de horas
-      </caption>
-      <thead role="rowgroup">
-        <tr role="row">
-          <th role="columnheader" scope="col">Número</th>
-          <th role="columnheader" scope="col">Situação</th>
-          <th role="columnheader" scope="col" class="numero">Saldo de horas</th>
-          <th role="columnheader" scope="col">Projeto</th>
-          <th role="columnheader" scope="col">Fornecedor</th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        @for (linha of linhas(); track linha.os.id) {
-          <tr role="row">
-            <td class="num-os" role="cell">
-              <a [routerLink]="['/ordens-servico', linha.os.id]">{{ linha.os.numero }}</a>
-            </td>
-            <td role="cell" data-rotulo="Situação">
-              <span class="selo" [class]="'selo--' + linha.os.situacao">{{ linha.situacao }}</span>
-            </td>
-            <td class="numero" role="cell" data-rotulo="Saldo de horas">
-              <div class="saldo">
-                <span
-                  class="saldo__numero"
-                  [class.saldo__numero--secundario]="linha.exibicao.saldoSecundario"
-                  >{{ linha.exibicao.saldo }}</span
-                >
-                @if (linha.exibicao.apoio; as apoio) {
-                  <span class="saldo__apoio">{{ apoio }}</span>
+  <!-- Resumo tipográfico: a conta das OS em andamento, escrita direto no papel. -->
+  @let r = resumo();
+  <dl class="resumo" aria-label="Resumo das OS ativas e suspensas">
+    <div class="numero-grande resumo__item">
+      <dt class="numero-grande__rotulo">
+        <span class="visualmente-oculto">OS </span>ativas e suspensas
+      </dt>
+      <dd>
+        <span class="numero-grande__valor">{{ r.quantidade }}</span><span
+          class="numero-grande__unidade"
+          aria-hidden="true"
+          >OS</span
+        >
+      </dd>
+    </div>
+    <div class="numero-grande resumo__item">
+      <dt class="numero-grande__rotulo">
+        <span class="visualmente-oculto">Horas </span>reservadas
+      </dt>
+      <dd>
+        <span class="numero-grande__valor">{{ r.reservadas }}</span><span
+          class="numero-grande__unidade"
+          >h</span
+        >
+      </dd>
+    </div>
+    <div class="numero-grande numero-grande--consumo resumo__item">
+      <dt class="numero-grande__rotulo">
+        <span class="visualmente-oculto">Horas </span>consumidas
+      </dt>
+      <dd>
+        <span class="numero-grande__valor">{{ r.consumidas }}</span><span
+          class="numero-grande__unidade"
+          >h</span
+        >
+      </dd>
+    </div>
+    <div class="numero-grande resumo__item">
+      <dt class="numero-grande__rotulo"><span class="visualmente-oculto">Horas </span>de saldo</dt>
+      <dd>
+        <span class="numero-grande__valor">{{ r.saldo }}</span><span class="numero-grande__unidade"
+          >h</span
+        >
+      </dd>
+    </div>
+  </dl>
+
+  <div class="visao">
+    <section class="visao__horas" aria-labelledby="titulo-horas-os">
+      <div class="secao-cabecalho">
+        <h2 id="titulo-horas-os">
+          Horas por OS <span class="secao-cabecalho__sub">ativas e suspensas</span>
+        </h2>
+        <ul class="chave" aria-label="Legenda">
+          <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
+          <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
+        </ul>
+      </div>
+
+      @if (grafico(); as g) {
+        <!-- Rótulos (links) e desenho dividem as mesmas linhas por subgrid; o desenho é um
+             role="img" só, com a descrição completa, e os links ficam fora dele. -->
+        <div
+          class="horas-os"
+          [style.--linhas]="g.barras.length"
+          [style.--linhas-celular]="g.barras.length * 2"
+        >
+          <ul class="horas-os__rotulos">
+            @for (b of g.barras; track b.os.id; let i = $index) {
+              <li
+                class="horas-os__rotulo"
+                [style.--linha]="i + 1"
+                [style.--linha-celular]="i * 2 + 1"
+              >
+                <a class="numero-estreito" [routerLink]="['/ordens-servico', b.os.id]">{{
+                  b.os.numero
+                }}</a>&ngsp;<small>{{ b.os.fornecedor.razaoSocial }}</small>
+              </li>
+            }
+          </ul>
+          <div class="horas-os__grafico" role="img" [attr.aria-label]="g.descricao">
+            @for (b of g.barras; track b.os.id; let i = $index) {
+              <div
+                class="horas-os__plot"
+                [style.--linha]="i + 1"
+                [style.--linha-celular]="i * 2 + 2"
+              >
+                @for (m of g.escala.marcas; track m.valor) {
+                  <i class="horas-os__grade" [style.left]="m.posicao"></i>
                 }
-                <span
-                  class="regua regua--fina"
-                  [class.regua--inativa]="linha.exibicao.reguaInativa"
-                  role="img"
-                  [attr.aria-label]="linha.exibicao.descricaoRegua"
-                >
-                  <span class="regua__saldo" [style.width]="linha.exibicao.larguraSaldo"></span>
+                <span class="barra barra--grossa horas-os__barra" [style.width]="b.larguraTotal">
+                  <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
+                </span>
+                <span class="horas-os__anotacao">
+                  <span
+                    class="numero-estreito horas-os__percentual"
+                    [class.horas-os__percentual--critico]="b.alerta === 'critico'"
+                    [class.horas-os__percentual--atencao]="b.alerta === 'atencao'"
+                    >{{ b.percentual }}</span
+                  >
+                  @if (b.suspensa) {
+                    <span class="horas-os__suspensa"><svg appIcone="pausa"></svg>Suspensa</span>
+                  }
+                  @if (b.aviso; as aviso) {
+                    <span
+                      class="aviso aviso--compacto"
+                      [class.aviso--critico]="b.alerta === 'critico'"
+                      [class.aviso--atencao]="b.alerta === 'atencao'"
+                      ><svg appIcone="alerta"></svg>{{ aviso }}</span
+                    >
+                  }
                 </span>
               </div>
-            </td>
-            <td role="cell" data-rotulo="Projeto">
-              <span
-                ><span class="projeto-codigo">{{ linha.os.projeto.codigo }}</span>
-                {{ linha.os.projeto.nome }}</span
-              >
-            </td>
-            <td role="cell" data-rotulo="Fornecedor">{{ linha.os.fornecedor.razaoSocial }}</td>
-          </tr>
+            }
+            <div
+              class="horas-os__eixo"
+              [style.--linha]="g.barras.length + 1"
+              [style.--linha-celular]="g.barras.length * 2 + 1"
+            >
+              @for (m of g.escala.marcas; track m.valor) {
+                <span [style.left]="m.posicao">{{ m.rotulo }}</span>
+              }
+            </div>
+          </div>
+        </div>
+      } @else {
+        <p class="visao__nada">Nenhuma OS ativa ou suspensa.</p>
+      }
+    </section>
+
+    <section class="visao__situacao" aria-labelledby="titulo-por-situacao">
+      <div class="secao-cabecalho">
+        <h2 id="titulo-por-situacao">Por situação</h2>
+        <span class="secao-cabecalho__meta">{{ linhas().length }} OS</span>
+      </div>
+      <div class="unidades" role="img" [attr.aria-label]="descricaoSituacoes()">
+        @for (os of unidades(); track os.id) {
+          <i [class]="'amostra amostra--' + os.situacao"></i>
         }
-      </tbody>
-    </table>
+      </div>
+      <ul class="por-situacao">
+        @for (g of porSituacao(); track g.situacao) {
+          <li [class.por-situacao--zero]="g.quantidade === 0">
+            <span class="numero-estreito por-situacao__contagem">{{
+              g.quantidade
+            }}</span>&ngsp;<span [class]="'situacao situacao--' + g.situacao">{{ g.nome }}</span>
+            @if (g.numeros) {
+              &ngsp;<small>{{ g.numeros }}</small>
+            }
+          </li>
+        }
+      </ul>
+    </section>
   </div>
+
+  <section class="folha lista-os__folha" aria-labelledby="titulo-lista">
+    <h2 id="titulo-lista" class="visualmente-oculto">Lista de OS</h2>
+    <div class="folha__ferramentas lista-os__ferramentas">
+      <div class="abas" role="group" aria-label="Filtrar por situação">
+        @for (item of abas(); track item.valor) {
+          <button
+            #aba
+            type="button"
+            class="abas__aba"
+            [attr.aria-pressed]="item.valor === filtroSituacao()"
+            (click)="filtrarSituacao(item.valor)"
+          >
+            {{ item.rotulo }} <span class="abas__contagem">{{ item.contagem }}</span>
+          </button>
+        }
+      </div>
+      <label class="visualmente-oculto" for="lista-os-projeto">Projeto</label>
+      <select id="lista-os-projeto" class="seletor" (change)="filtrarProjeto($event)">
+        <option value="" [selected]="filtroProjeto() === ''">Todos os projetos</option>
+        @for (p of projetos(); track p.codigo) {
+          <option [value]="p.codigo" [selected]="p.codigo === filtroProjeto()">
+            {{ p.codigo }} {{ p.nome }}
+          </option>
+        }
+      </select>
+    </div>
+    <p class="visualmente-oculto lista-os__status" role="status">
+      {{ linhasVisiveis().length }} OS na lista
+    </p>
+
+    @if (linhasVisiveis().length > 0) {
+      <div class="tabela-rolagem" role="region" aria-labelledby="titulo-lista" tabindex="0">
+        <table class="tabela tabela--empilhada" role="table">
+          <caption class="visualmente-oculto">
+            Ordens de serviço com situação, vigência, consumo e saldo de horas
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">OS</th>
+              <th role="columnheader" scope="col">Situação</th>
+              <th role="columnheader" scope="col" class="lista-os__projeto">
+                Projeto e fornecedor
+              </th>
+              <th role="columnheader" scope="col">Vigência</th>
+              <th role="columnheader" scope="col">Consumo</th>
+              <th role="columnheader" scope="col" class="numero">Horas totais</th>
+              <th role="columnheader" scope="col" class="numero">Consumidas</th>
+              <th role="columnheader" scope="col" class="numero">Saldo</th>
+              <th role="columnheader" scope="col" class="numero">Valor</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            @for (l of linhasVisiveis(); track l.os.id) {
+              <tr role="row">
+                <td role="cell" class="lista-os__os">
+                  <a class="numero-estreito" [routerLink]="['/ordens-servico', l.os.id]">{{
+                    l.os.numero
+                  }}</a>
+                </td>
+                <td role="cell" data-rotulo="Situação">
+                  <span [class]="'situacao situacao--' + l.os.situacao">{{
+                    l.rotuloSituacao
+                  }}</span>
+                </td>
+                <td role="cell" class="lista-os__projeto" data-rotulo="Projeto e fornecedor">
+                  <span
+                    >{{ l.os.projeto.codigo }}
+                    <small>{{ l.os.fornecedor.razaoSocial }}</small></span
+                  >
+                </td>
+                <td role="cell" data-rotulo="Vigência" class="lista-os__vigencia">
+                  <span>{{ l.vigencia }}</span>
+                </td>
+                <td role="cell" data-rotulo="Consumo">
+                  @if (l.consumo; as c) {
+                    <span class="uso">
+                      <span class="barra barra--fina uso__barra" aria-hidden="true">
+                        <span class="barra__parte" [style.width]="c.largura"></span>
+                      </span>
+                      <span
+                        class="numero-estreito uso__percentual"
+                        [class.uso__percentual--critico]="l.alerta === 'critico'"
+                        [class.uso__percentual--atencao]="l.alerta === 'atencao'"
+                      >
+                        @if (l.textoAlerta; as alerta) {
+                          <svg appIcone="alerta"></svg
+                          ><span class="visualmente-oculto">{{ alerta }} </span>
+                        }
+                        {{ c.percentual }}
+                      </span>
+                    </span>
+                  } @else {
+                    <span class="apagado">—</span>
+                  }
+                </td>
+                <td role="cell" class="numero" data-rotulo="Horas totais">
+                  <span>{{ l.horasTotais }}</span>
+                </td>
+                <td role="cell" class="numero" data-rotulo="Consumidas">
+                  <span>{{ l.consumidas }}</span>
+                </td>
+                <td role="cell" class="numero" data-rotulo="Saldo">
+                  <span
+                    class="saldo"
+                    [class.saldo--secundario]="l.exibicao.saldoSecundario"
+                    [class.saldo--critico]="l.alerta === 'critico'"
+                  >
+                    <span class="saldo__valor">{{ l.exibicao.saldo }}</span>
+                    @if (l.exibicao.apoio; as apoio) {
+                      <small>{{ apoio }}</small>
+                    }
+                  </span>
+                </td>
+                <td role="cell" class="numero" data-rotulo="Valor">
+                  <span>{{ l.valor }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="lista-os__sem-resultado">
+        <p>{{ fraseSemResultado() }}</p>
+        <button type="button" class="botao botao--compacto" (click)="limparFiltros()">
+          Limpar filtros
+        </button>
+      </div>
+    }
+  </section>
 }

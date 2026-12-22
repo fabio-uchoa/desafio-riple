@@ -1,126 +1,286 @@
-.itens__aviso {
-  margin: var(--esp-2) 0 var(--esp-3);
-  color: var(--cor-texto-2);
-  font-size: var(--fonte-sm);
-}
+// Formulário da OS. O que é de todo o app (.trilha, .cabecalho-pagina, .grupo, .campo, .folha,
+// .tabela, .barra, .botao, .alerta, .confirmacao, .situacao) vem de src/styles; aqui fica só o
+// que é desta tela: o título com o número estreito, o rótulo do grupo à esquerda em tela larga,
+// as colunas da tabela de itens, a linha de total e a pilha do celular.
 
-.itens__acoes {
-  margin-top: var(--esp-4);
-}
+// ---- cabeçalho ----
 
-.coluna-item {
-  min-width: 14rem;
-}
-
-.coluna-horas {
-  width: 9rem;
-}
-
-.coluna-acao {
-  text-align: right;
-  white-space: nowrap;
-}
-
-// Linhas com campo: a altura mínima de 2.75rem da tabela cresce se houver erro.
-.tabela td {
-  padding-block: var(--esp-2);
-  vertical-align: top;
-}
-
-.tabela td:not(.coluna-item):not(.coluna-horas):not(.coluna-acao) {
-  padding-top: var(--esp-3);
-}
-
-.rodape {
-  display: grid;
-  gap: var(--esp-4);
-  padding: var(--esp-4) var(--esp-6);
-  background: var(--cor-superficie-2);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-painel);
-}
-
-.rodape__totais {
+.titulo {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--esp-4) var(--esp-12);
-  margin: 0;
+  align-items: baseline;
+  gap: var(--esp-2) var(--esp-5);
 
-  dt {
-    font-size: var(--fonte-sm);
-    color: var(--cor-texto-2);
-  }
-
-  dd {
-    margin: 0;
-    font-size: var(--fonte-xl);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rodape__ajuda {
-    max-width: 28rem;
-    font-size: var(--fonte-sm);
-    font-weight: 400;
-    color: var(--cor-texto-2);
+  .situacao {
+    font-size: 0.9375rem;
   }
 }
 
-.rodape__acoes {
+// "Editar OS" na voz do título e o número na voz dos números: estreito e pesado.
+.titulo__numero {
+  font-size: 1.32em;
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  letter-spacing: -0.005em;
+}
+
+// ---- grupos ----
+
+.grupo__corpo {
+  min-width: 0;
+}
+
+// Com espaço, o título do grupo (e o motivo de uma trava) fica numa coluna à esquerda e os
+// campos à direita; o fio do .grupo continua cortando a página inteira. A medida é a largura
+// do formulário, não a da janela: a tabela de itens precisa de uns 45rem ao lado da coluna.
+// Abaixo disso vale o .grupo global: título em cima, campos embaixo.
+.formulario {
+  --coluna-rotulo: 12rem;
+  --vao-rotulo: var(--esp-10);
+  container: formulario / inline-size;
+}
+
+@container formulario (min-width: 60rem) {
+  .grupo {
+    display: grid;
+    grid-template-columns: var(--coluna-rotulo) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--vao-rotulo);
+    padding-top: var(--esp-5);
+
+    legend {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  .grupo__descricao {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .grupo__corpo {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .formulario__fim {
+    padding-left: calc(var(--coluna-rotulo) + var(--vao-rotulo));
+  }
+}
+
+.ajuda-vigencia {
+  margin-top: var(--esp-3);
+}
+
+// ---- tabela de itens ----
+
+.tabela-itens {
+  // Linhas com campo: a célula cresce com o erro, e tudo começa no topo.
+  tbody td {
+    padding-block: var(--esp-2);
+    vertical-align: top;
+  }
+
+  .coluna-item {
+    min-width: 11rem;
+  }
+
+  .coluna-horas {
+    width: 7rem;
+  }
+
+  // Colunas de número encolhem ao conteúdo (width: 1%) e a sobra fica com o item, que é o
+  // select com o nome do perfil. O cabeçalho mais longo quebra em duas linhas quando falta espaço.
+  .coluna-disponivel,
+  .coluna-valor {
+    width: 1%;
+  }
+
+  th.coluna-disponivel,
+  th.coluna-valor {
+    white-space: normal;
+  }
+
+  // Texto alinhado ao texto dos campos da mesma linha (campo de altura fixa, texto ao meio).
+  tbody td.coluna-texto {
+    padding-top: calc(var(--esp-2) + (var(--altura-controle) - 1lh) / 2);
+  }
+
+  .coluna-acao {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+// Com folga, os cabeçalhos das colunas de número ficam numa linha só.
+@container formulario (min-width: 66rem) {
+  .tabela-itens th.coluna-disponivel,
+  .tabela-itens th.coluna-valor {
+    white-space: nowrap;
+  }
+}
+
+// Disponível no contrato: o número e, embaixo, a barra fina com a parte que a linha pede.
+.disponivel {
+  display: inline-grid;
+  justify-items: end;
+  gap: 0.375rem;
+
+  .barra {
+    width: 5.5rem;
+  }
+}
+
+// Fim da folha: "Adicionar item" logo abaixo dos itens e a linha de total fechando a conta.
+.linha-adicionar td {
+  height: auto;
+  padding-block: var(--esp-3);
+  border-top: 1px solid var(--cor-fio-2);
+  border-bottom: 0;
+}
+
+.linha-total {
+  th,
+  td {
+    height: auto;
+    padding-block: var(--esp-3) var(--esp-4);
+    border-top: 1px solid var(--cor-texto);
+    border-bottom: 0;
+    vertical-align: baseline;
+  }
+
+  th {
+    font-size: var(--fonte-md);
+    font-weight: var(--peso-forte);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cor-texto);
+  }
+
+  // O total das horas para onde termina o número dentro do campo de horas (padding e borda).
+  .coluna-horas .numero-grande {
+    margin-right: calc(var(--esp-3) + 1px);
+  }
+}
+
+.saldo-esp {
+  margin-top: var(--esp-3);
+  margin-bottom: var(--esp-1);
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+
+  strong {
+    margin-left: var(--esp-1);
+    font-weight: var(--peso-forte);
+    color: var(--cor-texto);
+  }
+}
+
+// ---- fim do formulário: erro do servidor e ações ----
+
+.formulario__fim {
+  display: grid;
+  gap: var(--esp-4);
+  padding-top: var(--esp-5);
+  border-top: 1px solid var(--cor-fio);
+}
+
+.formulario__acoes {
   display: flex;
   flex-wrap: wrap;
   gap: var(--esp-3);
 }
 
+// ---- celular: a tabela empilha (global) e as linhas com campo ganham ajustes ----
+
 @media (max-width: 48rem) {
-  .coluna-item,
-  .coluna-horas {
-    width: auto;
-    min-width: 0;
+  .tabela-itens {
+    .coluna-item,
+    .coluna-horas,
+    .coluna-disponivel,
+    .coluna-valor,
+    .coluna-acao {
+      width: auto;
+      min-width: 0;
+    }
+
+    // A regra global de título da primeira célula não vale aqui: a célula do item é um
+    // campo, e a da confirmação é texto corrido.
+    tbody td.coluna-item,
+    .linha-confirmacao td {
+      display: block;
+      padding-top: 0;
+      font-size: var(--fonte-sm);
+      font-weight: 400;
+    }
+
+    .linha-confirmacao {
+      padding-top: 0;
+    }
+
+    .linha-confirmacao td {
+      padding: 0;
+    }
+
+    // A confirmação fica colada ao item que ela pergunta: sem divisória entre os dois.
+    tr:has(+ .linha-confirmacao) {
+      border-bottom: 0;
+    }
+
+    tbody td.coluna-texto {
+      padding-top: var(--esp-1);
+    }
+
+    .coluna-acao {
+      text-align: left;
+
+      .botao {
+        justify-self: start;
+      }
+    }
+
+    // Rodapé: "Adicionar item" e, embaixo, "Total da OS" com as horas e o valor lado a lado
+    // (a unidade, h ou R$, já diz o que é cada número).
+    tfoot,
+    tfoot th {
+      display: block;
+    }
+
+    tfoot tr {
+      padding: var(--esp-3) var(--esp-4);
+    }
+
+    tfoot th,
+    tfoot td {
+      padding: 0;
+      border: 0;
+    }
+
+    .linha-total td.numero {
+      display: inline-block;
+      margin: var(--esp-1) var(--esp-6) 0 0;
+    }
+
+    .coluna-vazia {
+      display: none;
+    }
   }
 
-  .tabela td.coluna-item {
-    display: block;
-    padding-top: 0;
+  .linha-adicionar {
+    border-top: 1px solid var(--cor-fio-2);
   }
 
-  .tabela td.coluna-item .campo__controle {
-    font-weight: 400;
+  .linha-total {
+    border-top: 1px solid var(--cor-texto);
+
+    .coluna-horas .numero-grande {
+      margin-right: 0;
+    }
   }
 
-  .tabela td.coluna-horas .campo__controle,
-  .tabela td.coluna-item .campo__controle {
-    width: 100%;
-  }
-
-  .tabela td.coluna-acao {
-    text-align: left;
-    white-space: normal;
-  }
-
-  .tabela td:not(.coluna-item):not(.coluna-horas):not(.coluna-acao) {
-    padding-top: var(--esp-1);
-  }
-
-  // A regra global de título da primeira célula não vale aqui: a célula do item é um
-  // campo, e a da confirmação é texto corrido.
-  .tabela.tabela--empilhada tbody td.coluna-item,
-  .tabela.tabela--empilhada tbody .linha-confirmacao td {
-    font-size: var(--fonte-sm);
-    font-weight: 400;
-  }
-
-  .linha-confirmacao td {
-    display: block;
-    padding: 0;
-  }
-
-  // A confirmação fica colada ao item que ela pergunta: sem divisória entre os dois.
-  .tabela.tabela--empilhada tbody tr:has(+ .linha-confirmacao) {
-    border-bottom: 0;
-  }
-
-  .tabela.tabela--empilhada tbody tr.linha-confirmacao {
-    padding-top: 0;
+  .disponivel {
+    justify-items: start;
   }
 }

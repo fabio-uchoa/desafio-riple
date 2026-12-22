@@ -2,19 +2,30 @@
   <h1>Situação dos serviços</h1>
 </div>
 
-<section class="status" aria-label="Situação dos serviços">
-  @if (status(); as s) {
-    <dl>
-      <div>
-        <dt>API</dt>
-        <dd [class.ok]="s.api === 'ok'" [class.falha]="s.api !== 'ok'">{{ rotulo(s.api) }}</dd>
-      </div>
-      <div>
-        <dt>Banco de dados</dt>
-        <dd [class.ok]="s.banco === 'ok'" [class.falha]="s.banco !== 'ok'">{{ rotulo(s.banco) }}</dd>
-      </div>
+<section class="servicos" aria-label="Situação dos serviços">
+  @if (servicos(); as lista) {
+    <dl class="servicos__lista">
+      @for (s of lista; track s.nome) {
+        <div class="servico">
+          <dt class="servico__nome">{{ s.nome }}</dt>
+          <dd class="servico__estado">
+            <!-- Quadradinho de cor e o texto: a cor só reforça o que o texto diz. -->
+            <span
+              class="situacao"
+              [class.situacao--respondendo]="s.situacao === 'ok'"
+              [class.situacao--fora]="s.situacao !== 'ok'"
+              >{{ rotulo(s.situacao) }}</span
+            >
+          </dd>
+        </div>
+      }
     </dl>
+    @if (consultadoEm(); as c) {
+      <p class="servicos__consulta">
+        Consultado às <time [attr.datetime]="c.iso">{{ c.hora }}</time>
+      </p>
+    }
   } @else {
-    <p aria-busy="true">Consultando...</p>
+    <p class="servicos__consultando" aria-busy="true">Consultando...</p>
   }
 </section>

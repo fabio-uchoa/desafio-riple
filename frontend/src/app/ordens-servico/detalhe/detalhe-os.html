@@ -1,9 +1,11 @@
-<a class="voltar" routerLink="/ordens-servico">Ordens de serviço</a>
+<nav class="trilha" aria-label="Trilha">
+  <a routerLink="/ordens-servico">Ordens de serviço</a>
+  <svg appIcone="seta"></svg>
+  <span aria-current="page">{{ rotuloTrilha() }}</span>
+</nav>
 
 @if (carregando()) {
-  <div class="cabecalho-pagina">
-    <h1>Ordem de serviço</h1>
-  </div>
+  <h1 class="titulo-provisorio">Ordem de serviço</h1>
   <div class="esqueleto" aria-busy="true">
     <span class="visualmente-oculto">Carregando...</span>
     @for (n of [1, 2, 3, 4, 5]; track n) {
@@ -11,33 +13,31 @@
     }
   </div>
 } @else if (erro(); as mensagem) {
-  <div class="cabecalho-pagina">
-    <h1>Ordem de serviço</h1>
-  </div>
+  <h1 class="titulo-provisorio">Ordem de serviço</h1>
   <div class="alerta alerta--erro" role="alert">
-    <p>{{ mensagem }}</p>
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
     <div class="acoes-erro">
-      <button type="button" class="botao botao--secundario" (click)="tentarDeNovo()">
-        Tentar de novo
-      </button>
-      <a class="botao botao--secundario" routerLink="/ordens-servico">Ordens de serviço</a>
+      @if (!naoEncontrada()) {
+        <button type="button" class="botao" (click)="tentarDeNovo()">Tentar de novo</button>
+      }
+      <a class="botao" routerLink="/ordens-servico">Voltar às ordens de serviço</a>
     </div>
   </div>
 } @else if (os(); as os) {
-  <div class="cabecalho-pagina">
-    <h1 tabindex="-1">
-      OS {{ os.numero }}
-      <span class="selo" [class]="'selo--' + os.situacao">{{ rotuloSituacao() }}</span>
+  <div class="cabecalho-pagina cabecalho-os">
+    <!-- A situação fica dentro do h1: ao receber o foco depois de mudar a situação, o leitor de
+         tela anuncia o número e a situação nova. -->
+    <h1 class="titulo-os" tabindex="-1">
+      <span><span class="titulo-os__prefixo">OS</span> {{ os.numero }}</span>&ngsp;<span
+        class="situacao" [class]="'situacao--' + os.situacao">{{ rotuloSituacao() }}</span>
     </h1>
     @if (editavel()) {
-      <div class="acoes-situacao">
-        <a class="botao botao--secundario" [routerLink]="['/ordens-servico', os.id, 'editar']"
-          >Editar</a
-        >
+      <div class="cabecalho-pagina__acoes acoes-situacao">
+        <a class="botao" [routerLink]="['/ordens-servico', os.id, 'editar']">Editar</a>
         @if (os.situacao === 'ativa') {
           <button
             type="button"
-            class="botao botao--secundario"
+            class="botao"
             [disabled]="ocupado() || confirmando() !== null"
             (click)="mudarSituacao('suspensa')"
           >
@@ -46,7 +46,7 @@
           <button
             type="button"
             id="acao-concluir"
-            class="botao botao--secundario"
+            class="botao botao--principal"
             [disabled]="ocupado() || confirmando() === 'cancelar'"
             (click)="pedirConfirmacao('concluir')"
           >
@@ -55,7 +55,7 @@
         } @else {
           <button
             type="button"
-            class="botao botao--secundario"
+            class="botao"
             [disabled]="ocupado() || confirmando() !== null"
             (click)="mudarSituacao('ativa')"
           >
@@ -76,7 +76,13 @@
   </div>
 
   @if (confirmando(); as qual) {
-    <div class="confirmacao" role="group" aria-labelledby="confirmacao-pergunta" tabindex="-1">
+    <div
+      class="confirmacao"
+      [class.confirmacao--perigo]="qual === 'cancelar'"
+      role="group"
+      aria-labelledby="confirmacao-pergunta"
+      tabindex="-1"
+    >
       <p id="confirmacao-pergunta">{{ pergunta() }}</p>
       <div class="confirmacao__acoes">
         @if (qual === 'cancelar') {
@@ -98,64 +104,191 @@
             Sim, concluir a OS
           </button>
         }
-        <button type="button" class="botao botao--secundario" (click)="voltarDaConfirmacao()">
-          Voltar
-        </button>
+        <button type="button" class="botao" (click)="voltarDaConfirmacao()">Voltar</button>
       </div>
     </div>
   }
 
   @if (erroSituacao(); as mensagem) {
-    <div class="alerta alerta--erro" role="alert">
-      <p>{{ mensagem }}</p>
+    <div class="alerta alerta--erro erro-situacao" role="alert">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
     </div>
   }
 
-  @if (quadro(); as q) {
-    <section class="quadro-horas" aria-labelledby="titulo-quadro">
-      <h2 id="titulo-quadro">Quadro de horas</h2>
-      <span
-        class="regua regua--larga"
-        [class.regua--inativa]="q.reguaInativa"
-        role="img"
-        [attr.aria-label]="q.descricaoRegua"
-      >
-        <span class="regua__saldo" [style.width]="q.larguraSaldo"></span>
-      </span>
-      <dl class="quadro-horas__valores">
-        <div class="quadro-horas__consumidas">
-          <dt>Consumidas</dt>
-          <dd>{{ q.consumidas }}</dd>
-        </div>
-        <div
-          class="quadro-horas__saldo"
-          [class.quadro-horas__saldo--secundario]="q.saldoSecundario"
-        >
-          <dt>Saldo</dt>
-          <dd>{{ q.saldo }}</dd>
-          @if (q.apoio; as apoio) {
-            <dd class="quadro-horas__apoio">{{ apoio }}</dd>
-          }
-        </div>
-        <div class="quadro-horas__totais">
-          <dt>Totais</dt>
-          <dd>{{ q.total }}</dd>
-        </div>
-      </dl>
-    </section>
-  }
+  <!-- O espaço inseparável prende o "·" à palavra anterior: a linha nunca começa com ele. -->
+  <p class="meta-os">
+    Processo SEI <b>{{ os.processoSei }}</b><span aria-hidden="true">&nbsp;· </span>
+    {{ os.fornecedor.razaoSocial }}<span aria-hidden="true">&nbsp;· </span>
+    {{ os.unidade.nome }}<span aria-hidden="true">&nbsp;· </span>
+    <span class="sem-quebra">{{ formatarReais(os.valorTotal) }}</span>
+  </p>
 
-  <section class="painel" aria-labelledby="titulo-vinculos">
+  <div class="linha-um">
+    @if (prazo(); as p) {
+      @if (horas(); as h) {
+        <section class="secao conta" aria-labelledby="titulo-prazo">
+          <div class="secao-cabecalho">
+            <h2 id="titulo-prazo">Prazo x consumo de horas</h2>
+            <span class="secao-cabecalho__meta">Vigência {{ p.inicio }} a {{ p.fim }}</span>
+          </div>
+
+          <div class="par">
+            <p class="numero-grande numero-grande--medio par__prazo">
+              <span class="numero-grande__valor">{{ p.valor }}</span>&ngsp;<span
+                class="numero-grande__unidade"
+                >{{ p.unidade }}</span
+              >&ngsp;<span class="numero-grande__rotulo">{{ p.rotulo[0] }} <br />{{ p.rotulo[1] }}</span>
+            </p>
+            <p
+              class="numero-grande numero-grande--medio par__saldo"
+              [class.par__saldo--secundario]="h.secundario"
+              [class.numero-grande--atencao]="h.alerta === 'atencao'"
+              [class.numero-grande--critico]="h.alerta === 'critico'"
+            >
+              <span class="numero-grande__valor">{{ h.saldo }}</span>&ngsp;@if (h.unidade) {
+                <span class="numero-grande__unidade">{{ h.unidade }}</span>&ngsp;
+              }
+              <span class="numero-grande__rotulo">{{ h.rotulo[0] }} <br />{{ h.rotulo[1] }}</span>
+            </p>
+          </div>
+
+          <!-- Grade de três colunas (nome, barra, valor); a marca "hoje" cobre as duas barras. -->
+          <div class="pxc" role="img" [attr.aria-label]="descricaoPrazoConsumo()">
+            <span class="pxc__nome pxc__nome--prazo"
+              ><i class="amostra amostra--tempo"></i>Prazo decorrido</span
+            >
+            <span class="barra barra--tempo barra--grossa pxc__barra pxc__barra--prazo">
+              <span class="barra__parte" [style.width]="p.largura"></span>
+            </span>
+            <span class="pxc__valor pxc__valor--prazo">
+              <small>{{ p.decorrido }}</small>&ngsp;<span class="numero-estreito pxc__pct">{{
+                p.percentual
+              }}</span>
+            </span>
+
+            <span class="pxc__nome pxc__nome--consumo"
+              ><i class="amostra amostra--consumo"></i>Horas consumidas</span
+            >
+            <span class="barra barra--grossa pxc__barra pxc__barra--consumo">
+              <span class="barra__parte" [style.width]="h.largura"></span>
+            </span>
+            <span class="pxc__valor pxc__valor--consumo">
+              <small>{{ h.consumidas }}</small>&ngsp;<span class="numero-estreito pxc__pct">{{
+                h.percentual
+              }}</span>
+            </span>
+
+            <span class="pxc__eixo"><span>{{ p.inicio }}</span><span>{{ p.fim }}</span></span>
+            @if (p.marcaHoje; as x) {
+              <span class="pxc__hoje"><span class="pxc__marca" [style.left]="x">hoje</span></span>
+            }
+          </div>
+
+          @if (h.alerta; as alerta) {
+            <p class="aviso aviso-consumo" [class]="'aviso--' + alerta">
+              <svg appIcone="alerta"></svg>{{ h.textoAlerta }}
+            </p>
+          }
+        </section>
+      }
+    }
+
+    <section class="secao por-item" aria-labelledby="titulo-por-item">
+      <div class="secao-cabecalho">
+        <h2 id="titulo-por-item">Horas por item</h2>
+        <ul class="chave">
+          <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
+          <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
+        </ul>
+      </div>
+      <ul class="por-item__lista">
+        @for (item of horasPorItem(); track item.id) {
+          <li class="por-item__item">
+            <div class="por-item__topo">
+              <span>{{ item.perfil }}</span>&ngsp;<span class="numero-grande numero-grande--pequeno"
+                ><span class="numero-grande__valor">{{ item.horas }}</span>&ngsp;<span
+                  class="numero-grande__unidade"
+                  >h</span
+                ></span
+              >
+            </div>
+            <!-- Só desenho: horas e consumo estão escritos ao lado. -->
+            <span class="barra" aria-hidden="true" [style.width]="item.trilho">
+              <span class="barra__parte" [style.width]="item.consumo"></span>
+            </span>
+            <div class="por-item__rodape">
+              <span>{{ item.consumidas }}</span>&ngsp;<span>{{ item.valor }}</span>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+
+  <section class="secao parte" aria-labelledby="titulo-parte">
+    <div class="secao-cabecalho">
+      <h2 id="titulo-parte">
+        Parte desta OS no contrato {{ os.contrato.numero }} e na {{ os.esp.numero }}
+      </h2>
+    </div>
+    @if (os.situacao === 'cancelada') {
+      <p class="parte__nota">
+        A OS foi cancelada: as horas voltaram ao contrato {{ os.contrato.numero }} e o valor
+        voltou à {{ os.esp.numero }}. Por isso a parte desta OS está zerada.
+      </p>
+    }
+    <div class="parte__rolagem" role="region" aria-labelledby="titulo-parte" tabindex="0">
+      <table class="tabela tabela--empilhada tabela-parte" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Contrato ou ESP</th>
+            <th role="columnheader" scope="col" class="numero">Total</th>
+            <th role="columnheader" scope="col">Distribuição</th>
+            <th role="columnheader" scope="col" class="numero">
+              <span class="th-chave"><i class="amostra amostra--consumo"></i>Esta OS</span>
+            </th>
+            <th role="columnheader" scope="col" class="numero">
+              <span class="th-chave"><i class="amostra amostra--outras"></i>Outras OS</span>
+            </th>
+            <th role="columnheader" scope="col" class="numero">
+              <span class="th-chave"><i class="amostra amostra--vazia"></i>Livre</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @for (linha of partes(); track linha.chave) {
+            <tr role="row">
+              <td role="cell">
+                <b>{{ linha.nome }}</b><span class="parte__detalhe"> {{ linha.detalhe }}</span>
+              </td>
+              <td role="cell" class="numero" data-rotulo="Total">{{ linha.total }}</td>
+              <td role="cell" class="parte__distribuicao" data-rotulo="Distribuição">
+                <span class="barra" role="img" [attr.aria-label]="linha.descricao">
+                  @if (linha.larguraEsta; as w) {
+                    <span class="barra__parte" [style.width]="w"></span>
+                  }
+                  @if (linha.larguraOutras; as w) {
+                    <span class="barra__parte barra__parte--outras" [style.width]="w"></span>
+                  }
+                </span>
+              </td>
+              <td role="cell" class="numero parte__esta" data-rotulo="Esta OS">{{ linha.esta }}</td>
+              <td role="cell" class="numero" data-rotulo="Outras OS">{{ linha.outras }}</td>
+              <td role="cell" class="numero" data-rotulo="Livre">{{ linha.livre }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="secao" aria-labelledby="titulo-vinculos">
     <h2 id="titulo-vinculos">Vínculos</h2>
     <dl class="vinculos">
       <div>
-        <dt>Processo SEI</dt>
-        <dd class="num">{{ os.processoSei }}</dd>
-      </div>
-      <div>
         <dt>Projeto</dt>
         <dd>
-          <span class="num">{{ os.projeto.codigo }}</span> {{ os.projeto.nome }}
+          {{ os.projeto.codigo }} <small>{{ os.projeto.nome }}</small>
         </dd>
       </div>
       <div>
@@ -165,16 +298,19 @@
       <div>
         <dt>Contrato</dt>
         <dd>
-          <span class="num">{{ os.contrato.numero }}</span>, vigência
-          <span class="num">{{ formatarData(os.contrato.vigenciaInicio) }}</span> a
-          <span class="num">{{ formatarData(os.contrato.vigenciaFim) }}</span>
+          {{ os.contrato.numero }} <small
+            >Vigência {{ formatarData(os.contrato.vigenciaInicio) }} a
+            {{ formatarData(os.contrato.vigenciaFim) }}</small
+          >
         </dd>
       </div>
       <div>
         <dt>ESP</dt>
         <dd>
-          <span class="num">{{ os.esp.numero }}</span>, saldo disponível
-          <span class="num">{{ formatarReais(os.esp.saldoDisponivel) }}</span>
+          {{ os.esp.numero }} <small
+            >Saldo disponível
+            <span class="sem-quebra">{{ formatarReais(os.esp.saldoDisponivel) }}</span></small
+          >
         </dd>
       </div>
       <div>
@@ -182,124 +318,156 @@
         <dd>{{ os.unidade.nome }}</dd>
       </div>
       <div>
+        <dt>Processo SEI</dt>
+        <dd>{{ os.processoSei }}</dd>
+      </div>
+      <div>
         <dt>Vigência da OS</dt>
-        <dd>
-          <span class="num">{{ formatarData(os.vigenciaInicio) }}</span> a
-          <span class="num">{{ formatarData(os.vigenciaFim) }}</span>
-        </dd>
+        <dd>{{ formatarData(os.vigenciaInicio) }} a {{ formatarData(os.vigenciaFim) }}</dd>
       </div>
       <div>
         <dt>Valor total</dt>
-        <dd class="num">{{ formatarReais(os.valorTotal) }}</dd>
+        <dd>{{ formatarReais(os.valorTotal) }}</dd>
       </div>
     </dl>
   </section>
 
-  <h2 class="titulo-itens">Itens</h2>
-  <div class="tabela-rolagem" role="region" aria-label="Itens da ordem de serviço" tabindex="0">
-    <table class="tabela tabela--empilhada tabela-itens" role="table">
-      <caption class="visualmente-oculto">
-        Itens da OS com valores e pessoas alocadas
-      </caption>
-      <thead role="rowgroup">
-        <tr role="row">
-          <th role="columnheader" scope="col">Perfil</th>
-          <th role="columnheader" scope="col" class="numero">Horas</th>
-          <th role="columnheader" scope="col" class="numero">Valor unitário</th>
-          <th role="columnheader" scope="col" class="numero">Valor do item</th>
-          <th role="columnheader" scope="col">Pessoas alocadas</th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        @for (item of os.itens; track item.id) {
-          <tr role="row">
-            <td class="perfil" role="cell">{{ item.perfil }}</td>
-            <td class="numero" role="cell" data-rotulo="Horas">{{ formatarHoras(item.horas) }}</td>
-            <td class="numero" role="cell" data-rotulo="Valor unitário">
-              {{ formatarReais(item.valorUnitario) }}
-            </td>
-            <td class="numero" role="cell" data-rotulo="Valor do item">
-              {{ formatarReais(item.valorTotal) }}
-            </td>
-            <td class="alocacao" role="cell" data-rotulo="Pessoas alocadas">
-              @if (item.alocados.length === 0) {
-                <p class="ninguem">Ninguém alocado neste item.</p>
-              } @else {
-                <ul class="pessoas">
-                  @for (pessoa of item.alocados; track pessoa.pessoaId) {
-                    <li>
-                      <span>{{ pessoa.nome }}</span>
-                      @if (editavel()) {
-                        <button
-                          type="button"
-                          [id]="idBotaoRemover(item.id, pessoa.pessoaId)"
-                          class="botao botao--secundario botao--compacto"
-                          [attr.aria-label]="'Remover ' + pessoa.nome + ' do perfil ' + item.perfil"
-                          [disabled]="ocupado()"
-                          (click)="remover(item.id, pessoa.pessoaId)"
-                        >
-                          Remover
-                        </button>
-                      }
-                    </li>
-                  }
-                </ul>
-              }
+  <section class="secao itens" aria-labelledby="titulo-itens">
+    <div class="secao-cabecalho">
+      <h2 id="titulo-itens">Itens e pessoas alocadas</h2>
+      <span class="secao-cabecalho__meta"
+        >{{ os.itens.length }} {{ os.itens.length === 1 ? 'item' : 'itens' }}</span
+      >
+    </div>
+    <div class="folha">
+      <div class="tabela-rolagem" role="region" aria-label="Itens da ordem de serviço" tabindex="0">
+        <table class="tabela tabela--empilhada tabela-itens" role="table">
+          <caption class="visualmente-oculto">
+            Itens da OS com valores, horas consumidas e pessoas alocadas
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Item</th>
+              <th role="columnheader" scope="col" class="numero">Horas</th>
+              <th role="columnheader" scope="col" class="numero">Valor/h</th>
+              <th role="columnheader" scope="col" class="numero">Valor</th>
+              <th role="columnheader" scope="col" class="numero">Consumidas</th>
+              <th role="columnheader" scope="col">Pessoas alocadas</th>
               @if (editavel()) {
-                <div class="alocar">
-                  @if (elegiveisCarregando()) {
-                    <p class="ninguem">Carregando pessoas...</p>
-                  } @else if (erroElegiveis(); as mensagem) {
-                    <div class="alerta alerta--erro" role="alert">
-                      <p>{{ mensagem }}</p>
-                    </div>
+                <th role="columnheader" scope="col">Alocar pessoa</th>
+              }
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            @for (item of os.itens; track item.id) {
+              <tr role="row">
+                <td class="perfil" role="cell">{{ item.perfil }}</td>
+                <td class="numero" role="cell" data-rotulo="Horas">
+                  {{ formatarHoras(item.horas) }}
+                </td>
+                <td class="numero" role="cell" data-rotulo="Valor/h">
+                  {{ formatarReais(item.valorUnitario) }}
+                </td>
+                <td class="numero" role="cell" data-rotulo="Valor">
+                  {{ formatarReais(item.valorTotal) }}
+                </td>
+                <td class="numero" role="cell" data-rotulo="Consumidas">
+                  {{ formatarHoras(item.horasConsumidas) }}
+                </td>
+                <td role="cell" data-rotulo="Pessoas alocadas">
+                  @if (item.alocados.length === 0) {
+                    <p class="ninguem" [class.ninguem--pendente]="editavel()">
+                      Ninguém alocado neste item.
+                    </p>
                   } @else {
-                    @if (elegiveisDoItem(item.id); as opcoes) {
-                      @if (opcoes.length > 0) {
-                        <label class="campo__rotulo" [for]="'pessoa-' + item.id">
-                          Alocar pessoa<span class="visualmente-oculto">
-                            no item {{ item.perfil }}</span
+                    <ul class="pessoas">
+                      @for (pessoa of item.alocados; track pessoa.pessoaId) {
+                        <li>
+                          <span class="pessoa"
+                            ><span class="pessoa__iniciais" aria-hidden="true">{{
+                              iniciais(pessoa.nome)
+                            }}</span
+                            >{{ pessoa.nome }}</span
                           >
-                        </label>
-                        <div class="alocar__linha">
-                          <select
-                            #escolha
-                            class="campo__controle"
-                            [id]="'pessoa-' + item.id"
-                            [value]="escolhas()[item.id] ?? ''"
-                            (change)="escolher(item.id, escolha.value)"
-                          >
-                            <option value="">Selecione uma pessoa</option>
-                            @for (pessoa of opcoes; track pessoa.id) {
-                              <option [value]="pessoa.id">{{ pessoa.nome }}</option>
-                            }
-                          </select>
-                          <button
-                            type="button"
-                            class="botao botao--principal"
-                            [attr.aria-label]="'Alocar pessoa no item ' + item.perfil"
-                            [disabled]="ocupado() || !escolhas()[item.id]"
-                            (click)="alocar(item.id)"
-                          >
-                            Alocar
-                          </button>
+                          @if (editavel()) {
+                            <button
+                              type="button"
+                              [id]="idBotaoRemover(item.id, pessoa.pessoaId)"
+                              class="botao botao--compacto"
+                              [attr.aria-label]="
+                                'Remover ' + pessoa.nome + ' do perfil ' + item.perfil
+                              "
+                              [disabled]="ocupado()"
+                              (click)="remover(item.id, pessoa.pessoaId)"
+                            >
+                              Remover
+                            </button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                </td>
+                @if (editavel()) {
+                  <td class="alocacao" role="cell" data-rotulo="Alocar pessoa">
+                    <div class="alocar">
+                      @if (elegiveisCarregando()) {
+                        <p class="ninguem">Carregando pessoas...</p>
+                      } @else if (erroElegiveis(); as mensagem) {
+                        <div class="alerta alerta--erro" role="alert">
+                          <p class="alerta__texto">
+                            <svg appIcone="alerta"></svg>{{ mensagem }}
+                          </p>
                         </div>
                       } @else {
-                        <p class="ninguem">Nenhuma outra pessoa elegível para este item.</p>
+                        @if (elegiveisDoItem(item.id); as opcoes) {
+                          @if (opcoes.length > 0) {
+                            <label class="visualmente-oculto" [for]="'pessoa-' + item.id">
+                              Alocar pessoa no item {{ item.perfil }}
+                            </label>
+                            <div class="alocar__linha">
+                              <select
+                                #escolha
+                                class="seletor seletor--compacto"
+                                [id]="'pessoa-' + item.id"
+                                [value]="escolhas()[item.id] ?? ''"
+                                (change)="escolher(item.id, escolha.value)"
+                              >
+                                <option value="">Selecione uma pessoa</option>
+                                @for (pessoa of opcoes; track pessoa.id) {
+                                  <option [value]="pessoa.id">{{ pessoa.nome }}</option>
+                                }
+                              </select>
+                              <button
+                                type="button"
+                                class="botao botao--compacto"
+                                [attr.aria-label]="'Alocar pessoa no item ' + item.perfil"
+                                [disabled]="ocupado() || !escolhas()[item.id]"
+                                (click)="alocar(item.id)"
+                              >
+                                Alocar
+                              </button>
+                            </div>
+                          } @else {
+                            <p class="ninguem">Nenhuma outra pessoa elegível para este item.</p>
+                          }
+                        }
                       }
-                    }
-                  }
-                  @if (errosAlocacao()[item.id]; as mensagem) {
-                    <div class="alerta alerta--erro" role="alert">
-                      <p>{{ mensagem }}</p>
+                      @if (errosAlocacao()[item.id]; as mensagem) {
+                        <div class="alerta alerta--erro" role="alert">
+                          <p class="alerta__texto">
+                            <svg appIcone="alerta"></svg>{{ mensagem }}
+                          </p>
+                        </div>
+                      }
                     </div>
-                  }
-                </div>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 }

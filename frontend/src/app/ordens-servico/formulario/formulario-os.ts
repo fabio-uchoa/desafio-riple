@@ -21,6 +21,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarHoras, formatarReais } from '../../formatacao';
+import { Icone } from '../../icone';
 import {
   Contrato,
   DetalheOs,
@@ -120,17 +121,40 @@ interface PendenciaItem {
   pessoas: number;
 }
 
+/** Quanto do disponível no contrato a linha pede: largura da barra fina e o mesmo em texto. */
+interface PedidoItem {
+  largura: number;
+  texto: string;
+}
+
 interface LinhaItem {
   grupo: FormGroup;
   alocados: number;
   textoAlocados: string | null;
   disponivel: string;
+  pedido: PedidoItem | null;
   valor: string;
+}
+
+/** Só exibição: horas pedidas sobre as disponíveis, sem regra nenhuma (quem recusa é o servidor). */
+function pedidoDoItem(pedidas: bigint, disponiveis: bigint): PedidoItem {
+  if (disponiveis <= 0n) {
+    return pedidas > 0n
+      ? { largura: 100, texto: 'Não há horas disponíveis neste item do contrato' }
+      : { largura: 0, texto: 'Nenhuma hora pedida e nenhuma disponível' };
+  }
+  const decimos = Number((pedidas * 1000n) / disponiveis); // décimos de ponto percentual
+  const inteiro = Math.round(decimos / 10);
+  const percentual = pedidas > 0n && inteiro === 0 ? 'menos de 1%' : `${inteiro}%`;
+  return {
+    largura: Math.min(decimos / 10, 100),
+    texto: `Esta OS pede ${percentual} das horas disponíveis`,
+  };
 }
 
 @Component({
   selector: 'app-formulario-os',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Icone],
   styleUrl: './formulario-os.scss',
   templateUrl: './formulario-os.html',
 })
@@ -154,7 +178,9 @@ export class FormularioOs {
   protected readonly contratos = signal<Contrato[]>([]);
   protected readonly projetos = signal<Projeto[]>([]);
   protected readonly unidades = signal<Unidade[]>([]);
-  private readonly original = signal<DetalheOs | null>(null);
+  /** A OS como veio do servidor, na edição: dá o número e a situação do cabeçalho. */
+  protected readonly original = signal<DetalheOs | null>(null);
+  protected readonly rotulosSituacao = ROTULOS_SITUACAO;
 
   protected readonly itens = new FormArray<FormGroup>([]);
   protected readonly form = new FormGroup({
@@ -184,12 +210,6 @@ export class FormularioOs {
 
   /** Muda a cada alteração do formulário, para os `computed` relerem os controles. */
   private readonly versao = signal(0);
-
-  protected readonly titulo = computed(() => {
-    if (!this.osId) return 'Nova ordem de serviço';
-    const os = this.original();
-    return os ? `Editar OS ${os.numero}` : 'Editar OS';
-  });
 
   protected readonly voltarPara = computed(() =>
     this.osId ? ['/ordens-servico', this.osId] : ['/ordens-servico'],
@@ -244,7 +264,9 @@ export class FormularioOs {
     return this.itens.controls.map((grupo) => {
       const item = contrato?.itens.find((i) => i.id === grupo.controls['itemContratoId'].value);
       const leitura = lerHoras(grupo.controls['horas'].value);
+      const pedidas = 'normalizado' in leitura ? microHoras(leitura.normalizado) : 0n;
       let disponivel = '—';
+      let pedido: PedidoItem | null = null;
       let valor = '—';
       if (item) {
         let micro = microHoras(item.horasDisponiveis);
@@ -255,11 +277,10 @@ export class FormularioOs {
           }
         }
         disponivel = formatarHoras(microParaTexto(micro));
+        pedido = pedidoDoItem(pedidas, micro);
         if ('normalizado' in leitura) {
           valor = formatarReais(
-            centavosParaTexto(
-              valorDoItem(microHoras(leitura.normalizado), centavos(item.valorUnitario)),
-            ),
+            centavosParaTexto(valorDoItem(pedidas, centavos(item.valorUnitario))),
           );
         }
       }
@@ -270,22 +291,32 @@ export class FormularioOs {
           : alocados === 1
             ? '1 pessoa alocada'
             : `${alocados} pessoas alocadas`;
-      return { grupo, alocados, textoAlocados, disponivel, valor };
+      return { grupo, alocados, textoAlocados, disponivel, pedido, valor };
     });
   });
 
-  protected readonly valorTotal = computed(() => {
+  /**
+   * Linha de total da OS: horas das linhas com horas válidas e valor das linhas que também têm
+   * item escolhido. Número e unidade vão separados para a unidade sair menor ao lado do número.
+   */
+  protected readonly totais = computed(() => {
     this.versao();
     const contrato = this.contratoEscolhido();
-    let total = 0n;
+    let horas = 0n;
+    let valor = 0n;
     for (const grupo of this.itens.controls) {
       const item = contrato?.itens.find((i) => i.id === grupo.controls['itemContratoId'].value);
       const leitura = lerHoras(grupo.controls['horas'].value);
-      if (item && 'normalizado' in leitura) {
-        total += valorDoItem(microHoras(leitura.normalizado), centavos(item.valorUnitario));
-      }
+      if (!('normalizado' in leitura)) continue;
+      const micro = microHoras(leitura.normalizado);
+      horas += micro;
+      if (item) valor += valorDoItem(micro, centavos(item.valorUnitario));
     }
-    return formatarReais(centavosParaTexto(total));
+    // formatarHoras dá "127,25 h" e formatarReais dá "R$ 12.580,00" (o total nunca é negativo).
+    return {
+      horas: formatarHoras(microParaTexto(horas)).slice(0, -2),
+      valor: formatarReais(centavosParaTexto(valor)).slice(3),
+    };
   });
 
   protected readonly saldoEsp = computed(() => {

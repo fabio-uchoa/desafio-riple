@@ -1,31 +1,56 @@
-.status {
+// Situação dos serviços: uma linha por serviço, separadas por fios (sem caixas), com o nome à
+// esquerda e a situação (quadradinho mais texto) à direita. O .situacao global só traz as
+// situações da OS; as duas de serviço ficam aqui.
+
+.servicos {
   max-width: 40rem;
 }
 
-.status dl {
-  display: grid;
-  gap: var(--esp-2);
-  margin: 0;
+.servicos__lista {
+  border-top: 1px solid var(--cor-fio);
 }
 
-.status dl > div {
+.servico {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  padding: var(--esp-3) var(--esp-4);
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-painel);
+  gap: var(--esp-2) var(--esp-6);
+  padding: var(--esp-4) 0;
+  border-bottom: 1px solid var(--cor-fio);
 }
 
-.status dd {
-  margin: 0;
-  font-weight: 600;
+.servico__nome {
+  font-size: var(--fonte-xl);
+  font-stretch: var(--largura-secao);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
-.ok {
-  color: var(--cor-ativa);
+.servico__estado {
+  font-size: 0.9375rem;
 }
 
-.falha {
-  color: var(--cor-erro);
+.situacao--respondendo {
+  --situacao-ponto: var(--cor-ativa-ponto);
+}
+
+// Fora do ar: quadradinho e texto no vermelho de estado crítico.
+.situacao--fora {
+  --situacao-ponto: var(--cor-critico);
+  color: var(--cor-critico-texto);
+}
+
+.servicos__consulta,
+.servicos__consultando {
+  margin-top: var(--esp-3);
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+}
+
+.servicos__consulta time {
+  font-weight: var(--peso-medio);
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto);
 }
