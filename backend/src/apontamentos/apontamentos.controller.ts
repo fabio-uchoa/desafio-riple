@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { uuidNaRota } from '../erros/validacao.js';
 import { Agindo, Papeis, type PessoaAgindo } from '../perfis/agindo.js';
 import { ApontamentosService } from './apontamentos.service.js';
 import {
@@ -32,5 +43,23 @@ export class ApontamentosController {
     @Body({ schema: entradaApontamentoSchema }) entrada: EntradaApontamento,
   ) {
     return this.apontamentos.lancar(agindo, entrada);
+  }
+
+  @Put(':id')
+  editar(
+    @Agindo() agindo: PessoaAgindo,
+    @Param('id', uuidNaRota('id')) id: string,
+    @Body({ schema: entradaApontamentoSchema }) entrada: EntradaApontamento,
+  ) {
+    return this.apontamentos.editar(agindo, id, entrada);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async excluir(
+    @Agindo() agindo: PessoaAgindo,
+    @Param('id', uuidNaRota('id')) id: string,
+  ): Promise<void> {
+    await this.apontamentos.excluir(agindo, id);
   }
 }
