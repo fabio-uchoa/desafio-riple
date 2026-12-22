@@ -1,0 +1,441 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { semear } from '../src/database/seed.js';
+import { criarApp } from './helpers/app.js';
+import { limparBanco } from './helpers/banco.js';
+
+type Ids = Record<string, string>;
+const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
+const SQL_HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+
+describe('Lançar horas e consultar o mês (e2e)', () => {
+  let app: INestApplication;
+  let ds: DataSource;
+  let ids: Ids;
+  let osId: string;
+  let itemA: string;
+  let itemD: string;
+  let carla: string;
+
+  beforeAll(async () => {
+    app = await criarApp();
+    ds = app.get(DataSource);
+  });
+
+  beforeEach(async () => {
+    await limparBanco(ds);
+    await semear(ds);
+    ids = await carregarIds();
+    carla = ids['Carla Dias'];
+    osId = await criarOs(base());
+    itemA = await itemOs(osId, ids['Analista de Sistemas']);
+    itemD = await itemOs(osId, ids['Desenvolvedor']);
+    await alocar(osId, itemA, carla);
+    await alocar(osId, itemD, carla);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function um(sql: string, params: unknown[] = []): Promise<string> {
+    const rows: { id: string }[] = await ds.query(sql, params);
+    return rows[0].id;
+  }
+
+  const itemOs = (os: string, itemContratoId: string) =>
+    um('SELECT id FROM itens_os WHERE os_id = $1 AND item_contrato_id = $2', [
+      os,
+      itemContratoId,
+    ]);
+
+  async function carregarIds(): Promise<Ids> {
+    const r: Ids = {};
+    r.c1 = await um(`SELECT id FROM contratos WHERE numero = '0001'`);
+    for (const perfil of ['Analista de Sistemas', 'Desenvolvedor']) {
+      r[perfil] = await um(`SELECT id FROM itens_contrato WHERE perfil = $1`, [
+        perfil,
+      ]);
+    }
+    r.prj = await um(`SELECT id FROM projetos WHERE codigo = 'PRJ-001'`);
+    r.esp1 = await um(`SELECT id FROM esps WHERE numero = 'ESP-001'`);
+    r.un = await um(
+      `SELECT id FROM unidades WHERE nome = 'Gerência de Sistemas'`,
+    );
+    for (const nome of ['Ana Souza', 'Bruno Lima', 'Carla Dias']) {
+      r[nome] = await um('SELECT id FROM pessoas WHERE nome = $1', [nome]);
+    }
+    return r;
+  }
+
+  function base() {
+    return {
+      numero: '1/2026',
+      processoSei: '359.00000001/2026-01',
+      contratoId: ids.c1,
+      projetoId: ids.prj,
+      espId: ids.esp1,
+      unidadeId: ids.un,
+      vigenciaInicio: '2026-02-01',
+      vigenciaFim: '2026-12-31',
+      itens: [
+        { itemContratoId: ids['Analista de Sistemas'], horas: 100 },
+        { itemContratoId: ids['Desenvolvedor'], horas: 7.25 },
+      ],
+    };
+  }
+
+  const http = () => request(app.getHttpServer());
+
+  async function criarOs(corpo: ReturnType<typeof base>): Promise<string> {
+    const res = await http()
+      .post('/api/ordens-servico')
+      .send(corpo)
+      .expect(201);
+    return res.body.id;
+  }
+
+  async function alocar(os: string, item: string, pessoaId: string) {
+    await http()
+      .post(`/api/ordens-servico/${os}/itens/${item}/alocacoes`)
+      .send({ pessoaId })
+      .expect(201);
+  }
+
+  const lancar = (corpo: object, pessoa = carla) =>
+    http().post('/api/apontamentos').set('X-Pessoa-Id', pessoa).send(corpo);
+  const doMes = (mes: string, pessoa = carla) =>
+    http().get('/api/apontamentos').query({ mes }).set('X-Pessoa-Id', pessoa);
+  const itens = (pessoa = carla) =>
+    http().get('/api/apontamentos/itens').set('X-Pessoa-Id', pessoa);
+
+  function entrada(extra: object = {}) {
+    return {
+      itemOsId: itemA,
+      data: '2026-12-01',
+      minutos: 450,
+      atividade: 'Levantamento de requisitos',
+      ...extra,
+    };
+  }
+
+  // Foto dos lançamentos e das OS, para conferir que um erro não muda nada.
+  async function foto(): Promise<unknown> {
+    const [r] = await ds.query(
+      `SELECT (SELECT json_agg(a ORDER BY a.id) FROM apontamentos a) AS apontamentos,
+              (SELECT json_agg(o ORDER BY o.id) FROM ordens_servico o) AS ordens`,
+    );
+    return r;
+  }
+
+  async function esperarErro(
+    corpo: object,
+    codigo: string,
+    pessoa = carla,
+  ): Promise<string> {
+    const antes = await foto();
+    const res = await lancar(corpo, pessoa).expect(422);
+    expect(res.body).toEqual({ codigo, mensagem: expect.any(String) });
+    expect(await foto()).toEqual(antes);
+    return res.body.mensagem;
+  }
+
+  async function datas(): Promise<{
+    hoje: string;
+    amanha: string;
+    inicio: string;
+    fim: string;
+  }> {
+    const [r] = await ds.query(
+      `SELECT (${SQL_HOJE})::text AS hoje,
+              (${SQL_HOJE} + 1)::text AS amanha,
+              (${SQL_HOJE} - 30)::text AS inicio,
+              (${SQL_HOJE} + 30)::text AS fim`,
+    );
+    return r;
+  }
+
+  async function esperarAte(condicao: () => Promise<boolean>): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      if (await condicao()) return;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error('Tempo esgotado esperando a condição.');
+  }
+
+  // OS com vigência de hoje − 30 a hoje + 30, para o teste não vencer com o calendário.
+  async function osEmTornoDeHoje(): Promise<string> {
+    await ds.query(`UPDATE contratos SET vigencia_fim = '2099-12-31'`);
+    const d = await datas();
+    const os = await criarOs({
+      ...base(),
+      numero: '2/2026',
+      processoSei: '359.00000002/2026-02',
+      vigenciaInicio: d.inicio,
+      vigenciaFim: d.fim,
+      itens: [{ itemContratoId: ids['Analista de Sistemas'], horas: 10 }],
+    });
+    const item = await itemOs(os, ids['Analista de Sistemas']);
+    await alocar(os, item, carla);
+    return item;
+  }
+
+  it('lança 450 minutos', async () => {
+    const res = await lancar(entrada()).expect(201);
+    expect(res.body).toEqual({ id: expect.any(String) });
+
+    const mes = await doMes('2026-12').expect(200);
+    expect(mes.body).toEqual({
+      mes: '2026-12',
+      totais: { minutos: 450, aprovados: 0, pendentes: 450, recusados: 0 },
+      lancamentos: [
+        {
+          id: res.body.id,
+          data: '2026-12-01',
+          minutos: 450,
+          atividade: 'Levantamento de requisitos',
+          situacao: 'pendente',
+          motivoRecusa: null,
+          itemOsId: itemA,
+          os: { id: osId, numero: '1/2026', situacao: 'ativa' },
+          perfil: 'Analista de Sistemas',
+        },
+      ],
+    });
+
+    const lista = await itens().expect(200);
+    expect(lista.body).toEqual([
+      {
+        itemOsId: itemA,
+        os: { id: osId, numero: '1/2026' },
+        perfil: 'Analista de Sistemas',
+        vigenciaInicio: '2026-02-01',
+        vigenciaFim: '2026-12-31',
+        horas: '100.000000',
+        horasConsumidas: '7.500000',
+        saldoHoras: '92.500000',
+        saldoMinutos: 5550,
+      },
+      {
+        itemOsId: itemD,
+        os: { id: osId, numero: '1/2026' },
+        perfil: 'Desenvolvedor',
+        vigenciaInicio: '2026-02-01',
+        vigenciaFim: '2026-12-31',
+        horas: '7.250000',
+        horasConsumidas: '0.000000',
+        saldoHoras: '7.250000',
+        saldoMinutos: 435,
+      },
+    ]);
+  });
+
+  it('dois lançamentos no mesmo dia são aceitos', async () => {
+    await lancar(entrada({ minutos: 240 })).expect(201);
+    await lancar(entrada({ minutos: 120, itemOsId: itemD })).expect(201);
+    const mes = await doMes('2026-12').expect(200);
+    expect(mes.body.lancamentos).toHaveLength(2);
+    expect(mes.body.totais.minutos).toBe(360);
+  });
+
+  it('o mês traz só os da própria pessoa e só do mês pedido', async () => {
+    const bruno = ids['Bruno Lima'];
+    await alocar(osId, itemA, bruno);
+    await lancar(entrada({ data: '2026-11-30', minutos: 60 })).expect(201);
+    await lancar(entrada({ data: '2026-12-01', minutos: 90 })).expect(201);
+    await lancar(entrada({ data: '2026-12-03', minutos: 30 })).expect(201);
+    await lancar(entrada({ data: '2026-12-02', minutos: 45 }), bruno).expect(
+      201,
+    );
+
+    const dez = await doMes('2026-12').expect(200);
+    expect(dez.body.lancamentos.map((l: { data: string }) => l.data)).toEqual([
+      '2026-12-03',
+      '2026-12-01',
+    ]);
+    expect(dez.body.totais.minutos).toBe(120);
+
+    const nov = await doMes('2026-11').expect(200);
+    expect(nov.body.lancamentos).toHaveLength(1);
+    expect(nov.body.totais.minutos).toBe(60);
+  });
+
+  it('/itens não traz item de OS suspensa nem item sem alocação', async () => {
+    const outra = await criarOs({
+      ...base(),
+      numero: '3/2026',
+      processoSei: '359.00000003/2026-03',
+    });
+    const outraA = await itemOs(outra, ids['Analista de Sistemas']);
+    await alocar(outra, outraA, carla);
+    // O "Desenvolvedor" da outra OS fica sem a Carla.
+    await http()
+      .patch(`/api/ordens-servico/${osId}/situacao`)
+      .send({ situacao: 'suspensa' })
+      .expect(200);
+
+    const lista = await itens().expect(200);
+    expect(lista.body.map((i: { itemOsId: string }) => i.itemOsId)).toEqual([
+      outraA,
+    ]);
+  });
+
+  it('Ana (gestora) recebe 403', async () => {
+    const res = await lancar(entrada(), ids['Ana Souza']).expect(403);
+    expect(res.body.codigo).toBe('PERFIL_SEM_PERMISSAO');
+    await itens(ids['Ana Souza']).expect(403);
+    await doMes('2026-12', ids['Ana Souza']).expect(403);
+  });
+
+  it('sem cabeçalho recebe 401', async () => {
+    const res = await http()
+      .post('/api/apontamentos')
+      .send(entrada())
+      .expect(401);
+    expect(res.body.codigo).toBe('PERFIL_NAO_INFORMADO');
+    await http().get('/api/apontamentos/itens').expect(401);
+    await http().get('/api/apontamentos?mes=2026-12').expect(401);
+  });
+
+  it('400 para minutos 0, 1201 e 7.5, atividade "   ", data "2026-13-01" e mes "2026-1"', async () => {
+    for (const extra of [
+      { minutos: 0 },
+      { minutos: 1201 },
+      { minutos: 7.5 },
+      { atividade: '   ' },
+      { data: '2026-13-01' },
+    ]) {
+      const res = await lancar(entrada(extra)).expect(400);
+      expect(res.body.codigo).toBe('ENTRADA_INVALIDA');
+    }
+    const res = await doMes('2026-1').expect(400);
+    expect(res.body.codigo).toBe('ENTRADA_INVALIDA');
+    expect(await ds.query('SELECT 1 FROM apontamentos')).toHaveLength(0);
+  });
+
+  it('AP_ITEM_INEXISTENTE', async () => {
+    await esperarErro(
+      entrada({ itemOsId: INEXISTENTE }),
+      'AP_ITEM_INEXISTENTE',
+    );
+  });
+
+  it('AP_SEM_ALOCACAO', async () => {
+    await esperarErro(entrada(), 'AP_SEM_ALOCACAO', ids['Bruno Lima']);
+  });
+
+  it('AP_OS_NAO_ATIVA', async () => {
+    await http()
+      .patch(`/api/ordens-servico/${osId}/situacao`)
+      .send({ situacao: 'suspensa' })
+      .expect(200);
+    await esperarErro(entrada(), 'AP_OS_NAO_ATIVA');
+  });
+
+  it('AP_DATA_FUTURA', async () => {
+    const item = await osEmTornoDeHoje();
+    const { amanha } = await datas();
+    await esperarErro(
+      entrada({ itemOsId: item, data: amanha, minutos: 60 }),
+      'AP_DATA_FUTURA',
+    );
+  });
+
+  it('hoje em São Paulo é aceito', async () => {
+    const item = await osEmTornoDeHoje();
+    const { hoje } = await datas();
+    await lancar(entrada({ itemOsId: item, data: hoje, minutos: 60 })).expect(
+      201,
+    );
+  });
+
+  it('AP_DATA_FORA_DA_VIGENCIA', async () => {
+    const mensagem = await esperarErro(
+      entrada({ data: '2026-01-31' }),
+      'AP_DATA_FORA_DA_VIGENCIA',
+    );
+    expect(mensagem).toBe(
+      'A data fica fora da vigência da OS (01/02/2026 a 31/12/2026).',
+    );
+  });
+
+  it('AP_LIMITE_DO_DIA', async () => {
+    const primeiro = await lancar(entrada({ minutos: 720 })).expect(201);
+    const mensagem = await esperarErro(
+      entrada({ minutos: 540, itemOsId: itemD, atividade: 'Codificação' }),
+      'AP_LIMITE_DO_DIA',
+    );
+    expect(mensagem).toBe(
+      'Com este lançamento, o dia 01/12/2026 passa de 20:00 h. Já lançadas no dia: 12:00 h.',
+    );
+
+    // Recusado não conta na soma do dia.
+    await ds.query(
+      `UPDATE apontamentos
+          SET situacao = 'recusado', motivo_recusa = 'Falta detalhar.',
+              decidido_por = $2, decidido_em = now()
+        WHERE id = $1`,
+      [primeiro.body.id, ids['Ana Souza']],
+    );
+    await lancar(entrada({ minutos: 540 })).expect(201);
+  });
+
+  it('AP_SEM_SALDO', async () => {
+    await lancar(entrada({ itemOsId: itemD, minutos: 420 })).expect(201);
+    const mensagem = await esperarErro(
+      entrada({ itemOsId: itemD, minutos: 30, data: '2026-12-02' }),
+      'AP_SEM_SALDO',
+    );
+    expect(mensagem).toBe(
+      'O lançamento passa do saldo do item. Cabem 0:15 h neste item.',
+    );
+  });
+
+  it('concorrência no saldo', async () => {
+    const os = await criarOs({
+      ...base(),
+      numero: '4/2026',
+      processoSei: '359.00000004/2026-04',
+      itens: [{ itemContratoId: ids['Analista de Sistemas'], horas: 10 }],
+    });
+    const item = await itemOs(os, ids['Analista de Sistemas']);
+    await alocar(os, item, carla);
+
+    // Uma transação do teste segura a tabela de lançamentos até as duas requisições
+    // estarem esperando no banco. Assim elas se cruzam de fato, e só a trava da OS
+    // faz a segunda ler o consumo depois de a primeira gravar.
+    const bloqueio = ds.createQueryRunner();
+    await bloqueio.connect();
+    await bloqueio.startTransaction();
+    await bloqueio.query('LOCK TABLE apontamentos IN ACCESS EXCLUSIVE MODE');
+    const pedidos = Promise.all([
+      lancar(entrada({ itemOsId: item, minutos: 360, data: '2026-12-01' })),
+      lancar(entrada({ itemOsId: item, minutos: 360, data: '2026-12-02' })),
+    ]);
+    try {
+      await esperarAte(async () => {
+        const [{ n }] = await ds.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        return n >= 2;
+      });
+    } finally {
+      await bloqueio.commitTransaction();
+      await bloqueio.release();
+    }
+    const respostas = await pedidos;
+    const status = respostas.map((r) => r.status).sort((a, b) => a - b);
+    expect(status).toEqual([201, 422]);
+    const recusada = respostas.find((r) => r.status === 422)!;
+    expect(recusada.body.codigo).toBe('AP_SEM_SALDO');
+
+    const [{ consumo }] = await ds.query(
+      `SELECT (minutos / 60.0)::numeric(15,6)::text AS consumo
+         FROM consumo_itens_os WHERE item_os_id = $1`,
+      [item],
+    );
+    expect(consumo).toBe('6.000000');
+  });
+});
