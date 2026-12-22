@@ -17,7 +17,7 @@
 <p class="aprovacao__status" role="status">{{ status() }}</p>
 
 @if (erroAcao(); as mensagem) {
-  <div class="alerta alerta--erro aprovacao__erro" role="alert">
+  <div class="alerta alerta--erro aprovacao__erro" role="alert" tabindex="-1">
     <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
   </div>
 }
@@ -52,7 +52,7 @@
         type="button"
         class="botao botao--principal"
         [disabled]="quantosSelecionados() === 0 || ocupado()"
-        [attr.aria-busy]="enviando() ? 'true' : null"
+        [attr.aria-busy]="aprovandoLote() ? 'true' : null"
         (click)="aprovarSelecionados()"
       >
         Aprovar selecionados ({{ quantosSelecionados() }})

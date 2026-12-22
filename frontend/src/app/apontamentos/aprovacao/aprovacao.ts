@@ -86,6 +86,10 @@ export class Aprovacao {
   private readonly tentouRecusar = signal(false);
   /** Aprovar ou recusar no ar: as outras ações esperam. */
   protected readonly enviando = signal(false);
+  /** A ação no ar é a aprovação em lote: só ela deixa "Aprovar selecionados" ocupado. */
+  protected readonly aprovandoLote = signal(false);
+  /** Depois de um erro de ação, o foco vai para o alerta assim que a fila recarregar. */
+  private focarErroNaRecarga = false;
   /** Mensagem do servidor na última ação; fica até a próxima ação ou a troca de pessoa. */
   protected readonly erroAcao = signal<string | null>(null);
   /** Resultado curto da última ação, lido pela região de status. */
@@ -159,6 +163,10 @@ export class Aprovacao {
         this.recarregando.set(false);
         this.erroCarga.set(erro);
         if (lista) this.receber(lista);
+        if (this.focarErroNaRecarga) {
+          this.focarErroNaRecarga = false;
+          this.focarDepois(['.aprovacao__erro', '#titulo-aprovacao']);
+        }
       });
 
     // Trocar a pessoa no seletor leva à mesma URL, que o roteador ignora: a tela reage sozinha.
@@ -186,6 +194,8 @@ export class Aprovacao {
     this.selecionados.set(new Set());
     this.fecharRecusa();
     this.enviando.set(false);
+    this.aprovandoLote.set(false);
+    this.focarErroNaRecarga = false;
     this.erroAcao.set(null);
     this.status.set('');
     this.recarregando.set(id !== null);
@@ -229,18 +239,20 @@ export class Aprovacao {
   // ---- aprovar ----
 
   protected aprovarLinha(p: Pendente): void {
-    this.aprovar([p.id]);
+    this.aprovar([p.id], false);
   }
 
   protected aprovarSelecionados(): void {
     const marcados = this.selecionados();
     // Na ordem da fila, não na ordem dos cliques.
-    this.aprovar((this.pendentes() ?? []).filter((p) => marcados.has(p.id)).map((p) => p.id));
+    const ids = (this.pendentes() ?? []).filter((p) => marcados.has(p.id)).map((p) => p.id);
+    this.aprovar(ids, true);
   }
 
-  private aprovar(ids: string[]): void {
+  private aprovar(ids: string[], emLote: boolean): void {
     if (this.ocupado() || ids.length === 0) return;
     const geracao = this.comecarAcao();
+    this.aprovandoLote.set(emLote);
     this.api
       .aprovar(ids)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -260,8 +272,13 @@ export class Aprovacao {
 
   // ---- recusar ----
 
+  /** Alterna: Recusar na linha já aberta fecha o campo, como diz o aria-expanded. */
   protected pedirRecusa(p: Pendente): void {
     if (this.ocupado()) return;
+    if (this.recusando() === p.id) {
+      this.fecharRecusa();
+      return;
+    }
     this.recusando.set(p.id);
     this.motivo.reset('');
     this.tentouRecusar.set(false);
@@ -327,6 +344,7 @@ export class Aprovacao {
 
   private terminarAcao(mensagem: string): void {
     this.enviando.set(false);
+    this.aprovandoLote.set(false);
     this.status.set(mensagem);
     this.recarregar();
     // A linha do botão some com a recarga: o foco vai para o título da tela.
@@ -336,7 +354,10 @@ export class Aprovacao {
   /** No 422 (já decidido em outra aba, por exemplo) a fila na tela está velha: recarrega. */
   private falharAcao(e: unknown): void {
     this.enviando.set(false);
+    this.aprovandoLote.set(false);
     this.erroAcao.set(mensagemDeErro(e));
+    // O botão clicado pode sumir na recarga; sem isso o foco do teclado cairia no body.
+    this.focarErroNaRecarga = true;
     this.recarregar();
   }
 

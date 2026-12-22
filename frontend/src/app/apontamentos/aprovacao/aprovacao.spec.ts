@@ -363,6 +363,66 @@ describe('Aprovacao', () => {
     expect(botao('Aprovar', linhas()[0]).disabled).toBe(false);
   });
 
+  it('no 422, o foco vai para o alerta depois da recarga', async () => {
+    await montar();
+    const aprovar = botao('Aprovar', linhas()[1]);
+    aprovar.focus();
+    aprovar.click();
+    await atualizar();
+    pedidoDeAprovar().flush(
+      { codigo: 'AP_NAO_PENDENTE', mensagem: 'O lançamento já foi recusado.' },
+      ERRO_422,
+    );
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    await atualizar();
+    const alerta = campo<HTMLElement>('.aprovacao__erro');
+    expect(alerta.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(alerta);
+  });
+
+  it('Recusar na linha já aberta fecha a recusa', async () => {
+    await montar();
+    const recusar = botao('Recusar', linhas()[0]);
+    recusar.click();
+    await atualizar();
+    expect(recusar.getAttribute('aria-expanded')).toBe('true');
+    digitarMotivo('Falta detalhar');
+
+    recusar.click();
+    await atualizar();
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+    expect(recusar.getAttribute('aria-expanded')).toBe('false');
+
+    // Reabrir começa com o campo vazio.
+    recusar.click();
+    await atualizar();
+    expect(campo<HTMLTextAreaElement>('#campo-motivo').value).toBe('');
+    http.expectNone((r) => r.url.includes('/recusar'));
+  });
+
+  it('o aria-busy de Aprovar selecionados só liga na aprovação em lote', async () => {
+    await montar();
+    botao('Aprovar', linhas()[0]).click();
+    await atualizar();
+    expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBeNull();
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[1], PENDENTES[2]]);
+    await atualizar();
+
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    botao('Aprovar selecionados').click();
+    await atualizar();
+    expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBe('true');
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBeNull();
+    pedidoDosPendentes().flush([PENDENTES[2]]);
+    await atualizar();
+  });
+
   it('o nome dos botões e das caixas diz pessoa, horas, dia e OS', async () => {
     await montar();
     const [primeira] = linhas();
