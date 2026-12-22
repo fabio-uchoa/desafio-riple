@@ -82,8 +82,8 @@ describe('App', () => {
     const select = el.querySelector(`select#${rotulo.htmlFor}`) as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
       'Ana Souza (gestor)',
-      'Bruno Lima (pessoa alocada)',
-      'Carla Dias (pessoa alocada)',
+      'Bruno Lima (alocada)',
+      'Carla Dias (alocada)',
       'Diego Alves (gestor)',
     ]);
     expect(select.value).toBe('p1');

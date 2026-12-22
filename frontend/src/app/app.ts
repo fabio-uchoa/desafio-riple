@@ -56,7 +56,8 @@ export class App {
     if (papel) void this.router.navigateByUrl(this.perfil.inicioDoPapel(papel));
   }
 
+  /** Curto, para o nome e o papel caberem no seletor fechado, na largura do casco. */
   protected rotuloPapel(papel: string): string {
-    return papel === 'gestor' ? 'gestor' : 'pessoa alocada';
+    return papel === 'gestor' ? 'gestor' : 'alocada';
   }
 }

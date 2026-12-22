@@ -239,6 +239,7 @@
                       type="button"
                       class="botao botao--compacto"
                       [id]="'editar-' + linha.l.id"
+                      [attr.aria-current]="editando()?.id === linha.l.id ? 'true' : null"
                       [disabled]="salvando()"
                       (click)="editar(linha.l)"
                     >

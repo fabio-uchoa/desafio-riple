@@ -57,7 +57,27 @@
 // ---- a fila ----
 
 .aprovacao__ferramentas {
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  // A caixa de todos alinha com a coluna de caixas, que tem o respiro da primeira célula.
+  padding: var(--esp-2) var(--esp-4) var(--esp-2) var(--esp-5);
+}
+
+// "Selecionar todos" à esquerda da barra; "Aprovar selecionados" à direita.
+.aprovacao__todos,
+.aprovacao__selecionar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: var(--fonte-md);
+  font-weight: 500;
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+// O texto "Selecionar" da linha só aparece no cartão do celular; no computador a coluna explica.
+.aprovacao__selecionar-texto {
+  display: none;
 }
 
 .aprovacao__marca {
@@ -107,13 +127,15 @@
   }
 }
 
-// A linha em recusa fica marcada por um fio vermelho à esquerda.
+// A linha em recusa e a do motivo dividem o mesmo fundo; o Recusar aberto (aria-expanded)
+// fica no desenho do hover de perigo. Sem tarja de lado.
 .linha-pendente--recusando td {
   background: var(--cor-linha-hover);
+}
 
-  &:first-child {
-    box-shadow: inset 3px 0 0 var(--cor-critico);
-  }
+.aprovacao__acoes .botao--perigo[aria-expanded='true'] {
+  border-color: var(--cor-critico);
+  background: var(--cor-critico-fundo);
 }
 
 // ---- recusa: o motivo e as ações na linha de baixo ----
@@ -152,5 +174,31 @@
 @container (max-width: 44rem) {
   .aprovacao__acoes {
     text-align: left;
+  }
+}
+
+// No cartão (tabela empilhada): "Selecionar" ao lado da caixa e os dois botões em partes iguais.
+@media (max-width: 48rem) {
+  .aprovacao__selecionar-texto {
+    display: inline;
+  }
+
+  .tabela td.aprovacao__marca {
+    width: auto;
+  }
+
+  .tabela td.aprovacao__acoes {
+    display: flex;
+    gap: var(--esp-2);
+    padding-top: var(--esp-2);
+
+    .botao {
+      flex: 1 1 0;
+      max-width: 12rem;
+    }
+
+    .botao + .botao {
+      margin-left: 0;
+    }
   }
 }

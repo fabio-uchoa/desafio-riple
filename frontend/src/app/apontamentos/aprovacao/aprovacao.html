@@ -48,6 +48,19 @@
 } @else {
   <section class="folha" aria-labelledby="titulo-aprovacao">
     <div class="folha__ferramentas aprovacao__ferramentas">
+      <!-- Fora do cabeçalho da tabela, para existir também no celular, onde o cabeçalho some. -->
+      <label class="aprovacao__todos">
+        <input
+          type="checkbox"
+          class="aprovacao__caixa"
+          aria-label="Selecionar todos os lançamentos"
+          [checked]="todosMarcados()"
+          [indeterminate]="algunsMarcados()"
+          [disabled]="ocupado()"
+          (change)="alternarTodos()"
+        />
+        <span aria-hidden="true">Selecionar todos</span>
+      </label>
       <button
         type="button"
         class="botao botao--principal"
@@ -66,15 +79,7 @@
         <thead role="rowgroup">
           <tr role="row">
             <th role="columnheader" scope="col" class="aprovacao__marca">
-              <input
-                type="checkbox"
-                class="aprovacao__caixa"
-                aria-label="Selecionar todos os lançamentos"
-                [checked]="todosMarcados()"
-                [indeterminate]="algunsMarcados()"
-                [disabled]="ocupado()"
-                (change)="alternarTodos()"
-              />
+              <span class="visualmente-oculto">Seleção</span>
             </th>
             <th role="columnheader" scope="col">Data</th>
             <th role="columnheader" scope="col">Pessoa</th>
@@ -94,14 +99,18 @@
               role="row"
             >
               <td role="cell" class="aprovacao__marca">
-                <input
-                  type="checkbox"
-                  class="aprovacao__caixa"
-                  [attr.aria-label]="'Selecionar ' + linha.descricao"
-                  [checked]="selecionados().has(linha.p.id)"
-                  [disabled]="ocupado()"
-                  (change)="alternar(linha.p.id)"
-                />
+                <!-- No celular a caixa abre o cartão; o texto ao lado diz para que ela serve. -->
+                <label class="aprovacao__selecionar">
+                  <input
+                    type="checkbox"
+                    class="aprovacao__caixa"
+                    [attr.aria-label]="'Selecionar ' + linha.descricao"
+                    [checked]="selecionados().has(linha.p.id)"
+                    [disabled]="ocupado()"
+                    (change)="alternar(linha.p.id)"
+                  />
+                  <span class="aprovacao__selecionar-texto" aria-hidden="true">Selecionar</span>
+                </label>
               </td>
               <td role="cell" data-rotulo="Data" class="aprovacao__dia">{{ linha.dia }}</td>
               <td role="cell" data-rotulo="Pessoa">{{ linha.p.pessoa.nome }}</td>

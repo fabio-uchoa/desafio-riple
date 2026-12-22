@@ -197,10 +197,13 @@ describe('Aprovacao', () => {
     expect(caixaDa(linhas()[0]).checked).toBe(false);
   });
 
-  it('a caixa do cabeçalho marca e desmarca todos', async () => {
+  it('a caixa "Selecionar todos" da barra marca e desmarca todos', async () => {
     await montar();
-    const todos = campo<HTMLInputElement>('thead input[type="checkbox"]');
+    // Fica na barra da folha, fora do cabeçalho da tabela, para existir também no celular.
+    expect(el.querySelector('thead input[type="checkbox"]')).toBeNull();
+    const todos = campo<HTMLInputElement>('.folha__ferramentas input[type="checkbox"]');
     expect(todos.getAttribute('aria-label')).toBe('Selecionar todos os lançamentos');
+    expect(texto(campo('.aprovacao__todos'))).toBe('Selecionar todos');
     marcar(caixaDa(linhas()[0]));
     await atualizar();
     expect(todos.indeterminate).toBe(true);
@@ -287,7 +290,7 @@ describe('Aprovacao', () => {
 
   it('422 no lote mostra a mensagem e recarrega a fila', async () => {
     await montar();
-    marcar(campo<HTMLInputElement>('thead input[type="checkbox"]'));
+    marcar(campo<HTMLInputElement>('.folha__ferramentas input[type="checkbox"]'));
     await atualizar();
     botao('Aprovar selecionados').click();
     await atualizar();

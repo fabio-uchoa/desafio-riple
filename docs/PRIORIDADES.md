@@ -6,11 +6,11 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
-| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Perfis simulados: a pessoa escolhe com quem age (gestor ou pessoa alocada), sem login nem senha. Vem junto com o apontamento, que é quando passa a importar quem faz o quê |
+| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Pronto (simplificado) com o apontamento. Perfis simulados: a pessoa escolhe com quem age (gestor ou pessoa alocada), sem login nem senha. Vem junto com o apontamento, que é quando passa a importar quem faz o quê |
 | Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Fica de fora | | Os cadastros existem só pelos dados de exemplo. As telas são parecidas entre si e mostram menos do Riple que a cadeia de apontamento |
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
-| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | A pessoa alocada lança as horas do dia num item da OS. Sem entrada, saída e pausas, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
-| Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | O gestor aprova ou recusa com motivo. Sem a aprovação em vários níveis das horas extras |
+| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na branch `feature/apontamento` em 22/12. A pessoa alocada lança as horas do dia num item da OS. Sem entrada, saída e pausas, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
+| Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | Pronta (simplificada) na branch `feature/apontamento` em 22/12. O gestor aprova ou recusa com motivo. Sem a aprovação em vários níveis das horas extras |
 | Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fecha o mês e soma o que foi aprovado. É o primeiro a cair se faltar tempo |
 | Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período fechado. Em reais ou só em horas, conforme a dúvida sobre valores fictícios |
 | Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | Fica de fora | | Não cabe na semana junto com a cadeia de apontamento, que é o centro do Riple |

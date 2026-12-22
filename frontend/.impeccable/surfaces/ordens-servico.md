@@ -17,8 +17,8 @@ Origem: redesenho de 21/12/2026. O Fabio achou a primeira versão "sem graça". 
 
 ## Decisões de tela
 
-- O casco não tem bloco de usuário: não há login. No pé do casco fica a data de hoje, que serve de referência para o prazo.
-- Alerta de consumo segue o Riple (RN-22): só para OS ativa, atenção a partir de 70% das horas, crítico a partir de 85%, sempre com texto além da cor. Hoje o consumo é sempre 0 (RN-20), então nenhum alerta aparece na demonstração.
+- O casco não tem bloco de usuário: não há login. No pé do casco ficam o seletor "Agindo como" (perfis simulados, desde 22/12/2026) e a data de hoje, que serve de referência para o prazo.
+- Alerta de consumo segue o Riple (RN-22): só para OS ativa, atenção a partir de 70% das horas, crítico a partir de 85%, sempre com texto além da cor. Com o apontamento, o consumo é real (RN-20): nos dados de exemplo, a OS 2/2026 aparece em atenção (75%).
 - Prazo não gera alerta: o Riple não avisa por vigência. A tela mostra os dias que faltam como informação neutra.
 
 ## Decisões em aberto

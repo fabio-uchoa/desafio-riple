@@ -323,6 +323,19 @@ describe('Lancamentos', () => {
     expect(() => botao('Cancelar edição')).toThrow();
   });
 
+  it('a linha em edição marca o Editar dela com aria-current, sem tarja de lado', async () => {
+    await montar();
+    botao('Editar', linhas()[0]).click();
+    await atualizar();
+    expect(linhas()[0].classList).toContain('linha-lancamento--editando');
+    expect(botao('Editar', linhas()[0]).getAttribute('aria-current')).toBe('true');
+    expect(el.querySelectorAll('[aria-current="true"]').length).toBe(1);
+
+    botao('Cancelar edição').click();
+    await atualizar();
+    expect(botao('Editar', linhas()[0]).hasAttribute('aria-current')).toBe(false);
+  });
+
   it('cancelar edição volta ao formulário de lançar, sem requisição', async () => {
     await montar();
     botao('Editar', linhas()[0]).click();
