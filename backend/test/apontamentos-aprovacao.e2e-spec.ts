@@ -1,0 +1,364 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { semear } from '../src/database/seed.js';
+import {
+  abrirSessao,
+  abrirSessaoDoAdmin,
+  comoAdmin,
+} from './helpers/acesso.js';
+import { criarApp } from './helpers/app.js';
+import {
+  comCookie,
+  inserirApontamento,
+  sessoesDasPessoas,
+} from './helpers/apontamentos.js';
+import { limparBanco } from './helpers/banco.js';
+
+const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
+
+describe('Aprovação pelo gestor (e2e)', () => {
+  let app: INestApplication;
+  let ds: DataSource;
+  let osId: string;
+  let itemA: string;
+  let ana: string;
+  let diego: string;
+  let carla: string;
+  let bruno: string;
+  let p1: string;
+  let p2: string;
+  let p3: string;
+  let cookies: Record<string, string>;
+
+  beforeAll(async () => {
+    app = await criarApp();
+    ds = app.get(DataSource);
+  });
+
+  beforeEach(async () => {
+    await limparBanco(ds);
+    await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
+    const pessoa = (nome: string) =>
+      um('SELECT id FROM pessoas WHERE nome = $1', [nome]);
+    ana = await pessoa('Ana Souza');
+    bruno = await pessoa('Bruno Lima');
+    carla = await pessoa('Carla Dias');
+    diego = await um(
+      `SELECT p.id FROM pessoas p JOIN unidades u ON u.id = p.unidade_id
+        WHERE u.nome = 'Diretoria Administrativa' AND p.papel = 'gestor'`,
+    );
+    // Diego é gestor de outra diretoria: a fila dele não alcança a gerência.
+    cookies = await sessoesDasPessoas(ds, {
+      [ana]: 'gestor',
+      [diego]: 'gestor',
+      [carla]: 'ate',
+    });
+    const perfil = await um(
+      `SELECT id FROM itens_contrato WHERE perfil = 'Analista de Sistemas'`,
+    );
+    osId = (
+      await http()
+        .post('/api/ordens-servico')
+        .send({
+          numero: '1/2026',
+          processoSei: '359.00000001/2026-01',
+          contratoId: await um(
+            `SELECT id FROM contratos WHERE numero = '0001'`,
+          ),
+          projetoId: await um(
+            `SELECT id FROM projetos WHERE codigo = 'PRJ-001'`,
+          ),
+          espId: await um(`SELECT id FROM esps WHERE numero = 'ESP-001'`),
+          unidadeId: await um(
+            `SELECT id FROM unidades WHERE nome = 'Gerência de Sistemas'`,
+          ),
+          vigenciaInicio: '2026-02-01',
+          vigenciaFim: '2026-12-31',
+          itens: [{ itemContratoId: perfil, horas: 100 }],
+        })
+        .expect(201)
+    ).body.id;
+    itemA = await um('SELECT id FROM itens_os WHERE os_id = $1', [osId]);
+    for (const pessoaId of [carla, bruno]) {
+      await http()
+        .post(`/api/ordens-servico/${osId}/itens/${itemA}/alocacoes`)
+        .send({ pessoaId })
+        .expect(201);
+    }
+    p1 = await inserirApontamento(ds, {
+      pessoaId: carla,
+      itemOsId: itemA,
+      data: '2026-12-03',
+      minutos: 60,
+    });
+    p2 = await inserirApontamento(ds, {
+      pessoaId: bruno,
+      itemOsId: itemA,
+      data: '2026-12-01',
+      minutos: 120,
+    });
+    p3 = await inserirApontamento(ds, {
+      pessoaId: carla,
+      itemOsId: itemA,
+      data: '2026-12-02',
+      minutos: 30,
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function um(sql: string, params: unknown[] = []): Promise<string> {
+    const rows: { id: string }[] = await ds.query(sql, params);
+    return rows[0].id;
+  }
+  // As chamadas de OS vão como administrador; as de aprovação, com a conta da pessoa.
+  const http = () => comoAdmin(app);
+  const semLogin = () => request(app.getHttpServer());
+  const comoPessoa = (pessoa: string) => comCookie(app, cookies[pessoa]);
+  const fila = (pessoa: string) =>
+    comoPessoa(pessoa).get('/api/aprovacao/pendentes');
+  const aprovar = (pessoa: string, ids: string[]) =>
+    comoPessoa(pessoa).post('/api/aprovacao/aprovar').send({ ids });
+  const recusar = (pessoa: string, id: string, motivo: string) =>
+    comoPessoa(pessoa).post(`/api/aprovacao/${id}/recusar`).send({ motivo });
+  const situacao = async (id: string) =>
+    (
+      await ds.query(
+        'SELECT situacao, decidido_por, motivo_recusa FROM apontamentos WHERE id = $1',
+        [id],
+      )
+    )[0];
+
+  describe('fila', () => {
+    it('Ana vê os três pendentes em ordem de data', async () => {
+      const res = await fila(ana).expect(200);
+      expect(res.body.map((p: { id: string }) => p.id)).toEqual([p2, p3, p1]);
+      expect(res.body[0]).toMatchObject({
+        data: '2026-12-01',
+        minutos: 120,
+        pessoa: { id: bruno, nome: 'Bruno Lima' },
+        os: { id: osId, numero: '1/2026' },
+        perfil: 'Analista de Sistemas',
+      });
+    });
+
+    it('Diego vê lista vazia', async () => {
+      const res = await fila(diego).expect(200);
+      expect(res.body).toEqual([]);
+    });
+  });
+
+  describe('acesso', () => {
+    const NEGADO = { codigo: 'ERRO_HTTP_403', mensagem: 'Acesso negado.' };
+
+    // As três rotas da aprovação, com o cliente dado.
+    const rotas = (cliente: () => ReturnType<typeof semLogin>) => [
+      cliente().get('/api/aprovacao/pendentes'),
+      cliente()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p1] }),
+      cliente().post(`/api/aprovacao/${p1}/recusar`).send({ motivo: 'M' }),
+    ];
+    const nada = async () =>
+      expect((await situacao(p1)).situacao).toBe('pendente');
+
+    it('sem login recebe 401', async () => {
+      for (const r of rotas(semLogin)) {
+        expect((await r.expect(401)).body).toEqual({
+          codigo: 'ERRO_HTTP_401',
+          mensagem: 'Não autenticado.',
+        });
+      }
+      await nada();
+    });
+
+    it('ATE (Carla) recebe 403', async () => {
+      for (const r of rotas(() => comoPessoa(carla))) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      await nada();
+    });
+
+    it('administrador recebe 403: não tem pessoa nem unidade', async () => {
+      for (const r of rotas(http)) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      await nada();
+    });
+
+    it('conta de gestor sem pessoa ligada recebe 403', async () => {
+      const { cookie } = await abrirSessao(ds, ['gestor']);
+      for (const r of rotas(() => comCookie(app, cookie))) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      await nada();
+    });
+  });
+
+  describe('aprovar', () => {
+    it('aprova dois de uma vez', async () => {
+      const res = await aprovar(ana, [p1, p2, p1]).expect(200);
+      expect(res.body).toEqual({ aprovados: 2 });
+      for (const id of [p1, p2]) {
+        expect(await situacao(id)).toMatchObject({
+          situacao: 'aprovado',
+          decidido_por: ana,
+        });
+      }
+      expect((await situacao(p3)).situacao).toBe('pendente');
+    });
+
+    it('lote com um já recusado responde AP_NAO_PENDENTE e nenhum muda', async () => {
+      await recusar(ana, p1, 'Fora do escopo').expect(200);
+      const res = await aprovar(ana, [p2, p1]).expect(422);
+      expect(res.body.codigo).toBe('AP_NAO_PENDENTE');
+      expect((await situacao(p2)).situacao).toBe('pendente');
+    });
+
+    it('lote com id inexistente responde AP_LANCAMENTO_INEXISTENTE', async () => {
+      const res = await aprovar(ana, [p1, INEXISTENTE]).expect(422);
+      expect(res.body.codigo).toBe('AP_LANCAMENTO_INEXISTENTE');
+      expect((await situacao(p1)).situacao).toBe('pendente');
+    });
+
+    it('Diego aprovando lançamento da gerência responde AP_FORA_DA_UNIDADE', async () => {
+      const res = await aprovar(diego, [p1]).expect(422);
+      expect(res.body.codigo).toBe('AP_FORA_DA_UNIDADE');
+      expect((await situacao(p1)).situacao).toBe('pendente');
+    });
+
+    it('aprova lançamento de OS suspensa', async () => {
+      await http()
+        .patch(`/api/ordens-servico/${osId}/situacao`)
+        .send({ situacao: 'suspensa' })
+        .expect(200);
+      await aprovar(ana, [p1]).expect(200);
+      expect((await situacao(p1)).situacao).toBe('aprovado');
+    });
+
+    it('lista sem ids responde 400', async () => {
+      await aprovar(ana, []).expect(400);
+    });
+  });
+
+  describe('recusar', () => {
+    it('recusa com motivo', async () => {
+      const antes = await ds.query(
+        'SELECT minutos FROM consumo_itens_os WHERE item_os_id = $1',
+        [itemA],
+      );
+      const res = await recusar(ana, p1, '  Sem relação com o item  ').expect(
+        200,
+      );
+      expect(res.body).toEqual({ id: p1 });
+      expect(await situacao(p1)).toMatchObject({
+        situacao: 'recusado',
+        decidido_por: ana,
+        motivo_recusa: 'Sem relação com o item',
+      });
+      const depois = await ds.query(
+        'SELECT minutos FROM consumo_itens_os WHERE item_os_id = $1',
+        [itemA],
+      );
+      expect(Number(depois[0].minutos)).toBe(Number(antes[0].minutos) - 60);
+    });
+
+    it('motivo "  " responde AP_MOTIVO_OBRIGATORIO', async () => {
+      const res = await recusar(ana, p1, '  ').expect(422);
+      expect(res.body.codigo).toBe('AP_MOTIVO_OBRIGATORIO');
+      expect((await situacao(p1)).situacao).toBe('pendente');
+    });
+
+    it('recusar duas vezes responde AP_NAO_PENDENTE', async () => {
+      await recusar(ana, p1, 'Motivo').expect(200);
+      const res = await recusar(ana, p1, 'Outra vez').expect(422);
+      expect(res.body.codigo).toBe('AP_NAO_PENDENTE');
+    });
+
+    it('motivo com 501 caracteres responde 400', async () => {
+      await recusar(ana, p1, 'a'.repeat(501)).expect(400);
+    });
+
+    it('id inexistente responde 404', async () => {
+      await recusar(ana, INEXISTENTE, 'Motivo').expect(404);
+    });
+
+    it('Diego recusando lançamento da gerência responde AP_FORA_DA_UNIDADE', async () => {
+      const res = await recusar(diego, p1, 'Motivo').expect(422);
+      expect(res.body.codigo).toBe('AP_FORA_DA_UNIDADE');
+    });
+  });
+  describe('lançamentos da própria conta', () => {
+    let gestoraCarla: string;
+
+    beforeEach(async () => {
+      // Carla com os perfis ATE e gestor, na gerência da OS: a fila dela alcançaria os próprios
+      // lançamentos, se a regra não os tirasse.
+      await ds.query(
+        `UPDATE pessoas SET unidade_id = (SELECT id FROM unidades WHERE nome = 'Gerência de Sistemas')
+          WHERE id = $1`,
+        [carla],
+      );
+      // Cada pessoa tem uma conta só: a da Carla ganha também o perfil de gestor.
+      await ds.query(
+        `INSERT INTO usuarios_perfis (usuario_id, perfil)
+         SELECT id, 'gestor' FROM usuarios WHERE pessoa_id = $1`,
+        [carla],
+      );
+      gestoraCarla = cookies[carla];
+    });
+
+    const como = () => comCookie(app, gestoraCarla);
+
+    it('a fila não traz os próprios lançamentos', async () => {
+      const res = await como().get('/api/aprovacao/pendentes').expect(200);
+      expect(res.body.map((p: { id: string }) => p.id)).toEqual([p2]);
+    });
+
+    it('aprovar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {
+      const res = await como()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p2, p1] })
+        .expect(422);
+      expect(res.body).toEqual({
+        codigo: 'AP_PROPRIO_LANCAMENTO',
+        mensagem: 'Ninguém aprova nem recusa os próprios lançamentos.',
+      });
+      expect((await situacao(p1)).situacao).toBe('pendente');
+      expect((await situacao(p2)).situacao).toBe('pendente');
+    });
+
+    it('recusar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {
+      const res = await como()
+        .post(`/api/aprovacao/${p1}/recusar`)
+        .send({ motivo: 'Motivo' })
+        .expect(422);
+      expect(res.body.codigo).toBe('AP_PROPRIO_LANCAMENTO');
+      expect(await situacao(p1)).toMatchObject({
+        situacao: 'pendente',
+        motivo_recusa: null,
+      });
+    });
+
+    it('o id inexistente vem antes do próprio lançamento no lote', async () => {
+      const res = await como()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p1, INEXISTENTE] })
+        .expect(422);
+      expect(res.body.codigo).toBe('AP_LANCAMENTO_INEXISTENTE');
+    });
+
+    it('o lançamento de outra pessoa continua aprovável', async () => {
+      await como()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p2] })
+        .expect(200);
+      expect((await situacao(p2)).situacao).toBe('aprovado');
+    });
+  });
+});

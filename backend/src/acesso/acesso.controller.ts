@@ -18,7 +18,11 @@ import { Can } from '@nestjs/authorization';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import { permissoesDe, type Perfil, type Permissao } from './permissoes.js';
-import { UsuariosRepositorio, type Usuario } from './usuarios.repositorio.js';
+import {
+  UsuariosRepositorio,
+  type UnidadeDaConta,
+  type Usuario,
+} from './usuarios.repositorio.js';
 
 const entradaSchema = z.object({
   // O PostgreSQL não aceita o caractere nulo em texto.
@@ -38,10 +42,15 @@ export interface Conta {
   email: string;
   perfis: Perfil[];
   permissoes: Permissao[];
+  /** Unidade da pessoa ligada à conta; a tela de Aprovação mostra no subtítulo. */
+  unidade: UnidadeDaConta | null;
 }
 
-function paraConta({ id, nome, email, perfis }: Usuario): Conta {
-  return { id, nome, email, perfis, permissoes: permissoesDe(perfis) };
+function paraConta(
+  { id, nome, email, perfis }: Usuario,
+  unidade: UnidadeDaConta | null,
+): Conta {
+  return { id, nome, email, perfis, permissoes: permissoesDe(perfis), unidade };
 }
 
 @Controller('auth')
@@ -76,7 +85,10 @@ export class AcessoController {
       });
     }
     await this.sessoes.signIn(achado.usuario.id, { method: 'password' });
-    return paraConta(achado.usuario);
+    return paraConta(
+      achado.usuario,
+      await this.usuarios.unidadeDe(achado.usuario),
+    );
   }
 
   // Aberta: sair com a sessão já vencida também tem de dar certo.
@@ -89,7 +101,7 @@ export class AcessoController {
 
   @Can.Anyone()
   @Get('eu')
-  eu(@CurrentUser() usuario: Usuario): Conta {
-    return paraConta(usuario);
+  async eu(@CurrentUser() usuario: Usuario): Promise<Conta> {
+    return paraConta(usuario, await this.usuarios.unidadeDe(usuario));
   }
 }

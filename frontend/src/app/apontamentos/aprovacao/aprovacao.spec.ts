@@ -1,0 +1,583 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { Conta, Sessao } from '../../acesso/sessao';
+import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
+import { Pendente } from '../apontamentos.api';
+import { Aprovacao } from './aprovacao';
+
+const PENDENTES: Pendente[] = [
+  {
+    id: 'a1',
+    data: '2026-12-22',
+    minutos: 450,
+    atividade: 'Ajuste no relatório de horas',
+    pessoa: { id: 'p3', nome: 'Carla Dias' },
+    os: { id: 'os2', numero: '2/2026' },
+    perfil: 'Analista de Sistemas',
+  },
+  {
+    id: 'a2',
+    data: '2026-12-22',
+    minutos: 480,
+    atividade: 'Correção do cadastro',
+    pessoa: { id: 'p2', nome: 'Bruno Lima' },
+    os: { id: 'os3', numero: '3/2026' },
+    perfil: 'Desenvolvedor',
+  },
+  {
+    id: 'a3',
+    data: '2026-12-19',
+    minutos: 480,
+    atividade: 'Reunião de alinhamento',
+    pessoa: { id: 'p3', nome: 'Carla Dias' },
+    os: { id: 'os2', numero: '2/2026' },
+    perfil: 'Analista de Sistemas',
+  },
+];
+
+/** Gestor de outra diretoria, como o Diego nos dados de exemplo. */
+const DIEGO: Conta = {
+  ...GESTOR,
+  id: 'u-diego',
+  nome: 'Diego Alves',
+  email: 'diego@exemplo.test',
+  unidade: { id: 'un-adm', nome: 'Diretoria Administrativa' },
+};
+
+/** Conta gestora sem pessoa ligada: a API não teria unidade para devolver. */
+const GESTOR_SEM_PESSOA: Conta = { ...GESTOR, id: 'u-sem-pessoa', unidade: null };
+
+const ERRO_422 = { status: 422, statusText: 'Unprocessable Entity' };
+
+describe('Aprovacao', () => {
+  let fixture: ComponentFixture<Aprovacao>;
+  let http: HttpTestingController;
+  let el: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), comSessao(GESTOR)],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  function pedidoDosPendentes(): TestRequest {
+    return http.expectOne((r) => r.url === '/api/aprovacao/pendentes' && r.method === 'GET');
+  }
+
+  function pedidoDeAprovar(): TestRequest {
+    return http.expectOne((r) => r.url === '/api/aprovacao/aprovar' && r.method === 'POST');
+  }
+
+  function pedidoDeRecusar(id: string): TestRequest {
+    return http.expectOne((r) => r.url === `/api/aprovacao/${id}/recusar` && r.method === 'POST');
+  }
+
+  async function atualizar(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function montar(pendentes = PENDENTES): Promise<void> {
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    pedidoDosPendentes().flush(pendentes);
+    await atualizar();
+  }
+
+  function campo<T extends HTMLElement>(seletor: string, dentro: ParentNode = el): T {
+    const achado = dentro.querySelector<T>(seletor);
+    if (!achado) throw new Error(`não achei ${seletor}`);
+    return achado;
+  }
+
+  function botao(texto: string, dentro: ParentNode = el): HTMLButtonElement {
+    const achado = Array.from(dentro.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.replace(/\s+/g, ' ').trim().startsWith(texto),
+    );
+    if (!achado) throw new Error(`não achei o botão ${texto}`);
+    return achado;
+  }
+
+  function linhas(): HTMLTableRowElement[] {
+    return Array.from(el.querySelectorAll<HTMLTableRowElement>('tbody tr.linha-pendente'));
+  }
+
+  function marcar(caixa: HTMLInputElement): void {
+    caixa.click();
+  }
+
+  function caixaDa(linha: HTMLElement): HTMLInputElement {
+    return campo<HTMLInputElement>('input[type="checkbox"]', linha);
+  }
+
+  function digitarMotivo(texto: string): void {
+    const c = campo<HTMLTextAreaElement>('#campo-motivo');
+    c.value = texto;
+    c.dispatchEvent(new Event('input'));
+  }
+
+  function texto(no: Element | null): string {
+    return no?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  it('lista os pendentes com o resumo', async () => {
+    await montar();
+    expect(texto(el.querySelector('h1'))).toBe('Aprovação');
+    expect(texto(el)).toContain(
+      'Pendentes das OS da unidade Diretoria de Tecnologia e das abaixo dela',
+    );
+    expect(texto(campo('.aprovacao__resumo'))).toBe('3 lançamentos · 23:30 h');
+
+    expect(linhas().length).toBe(3);
+    const [primeira, , terceira] = linhas();
+    expect(texto(primeira)).toContain('22/12');
+    expect(texto(primeira)).toContain('Carla Dias');
+    expect(texto(primeira)).toContain('2/2026 · Analista de Sistemas');
+    expect(texto(primeira)).toContain('7:30');
+    expect(texto(primeira)).toContain('Ajuste no relatório de horas');
+    expect(texto(terceira)).toContain('19/12');
+    // As horas em número estreito.
+    expect(texto(primeira.querySelector('.numero-estreito'))).toBe('7:30');
+    expect(botao('Aprovar', primeira)).toBeTruthy();
+    expect(botao('Recusar', primeira)).toBeTruthy();
+    expect(botao('Aprovar selecionados (0)').disabled).toBe(true);
+  });
+
+  it('um lançamento só fala no singular', async () => {
+    await montar([PENDENTES[0]]);
+    expect(texto(campo('.aprovacao__resumo'))).toBe('1 lançamento · 7:30 h');
+  });
+
+  it('aprovar uma linha envia { ids: [id] }', async () => {
+    await montar();
+    botao('Aprovar', linhas()[1]).click();
+    await atualizar();
+    const req = pedidoDeAprovar();
+    expect(req.request.body).toEqual({ ids: ['a2'] });
+    req.flush({ aprovados: 1 });
+    await atualizar();
+
+    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    await atualizar();
+    expect(linhas().length).toBe(2);
+    expect(texto(campo('[role="status"].aprovacao__status'))).toBe('1 lançamento aprovado.');
+  });
+
+  it('aprovar selecionados envia os ids marcados', async () => {
+    await montar();
+    marcar(caixaDa(linhas()[0]));
+    marcar(caixaDa(linhas()[2]));
+    await atualizar();
+    const lote = botao('Aprovar selecionados');
+    expect(texto(lote)).toBe('Aprovar selecionados (2)');
+    expect(lote.disabled).toBe(false);
+
+    lote.click();
+    await atualizar();
+    const req = pedidoDeAprovar();
+    expect(req.request.body).toEqual({ ids: ['a1', 'a3'] });
+    req.flush({ aprovados: 2 });
+    await atualizar();
+
+    pedidoDosPendentes().flush([PENDENTES[1]]);
+    await atualizar();
+    expect(texto(campo('.aprovacao__status'))).toBe('2 lançamentos aprovados.');
+    // A seleção recomeça depois da recarga.
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (0)');
+    expect(caixaDa(linhas()[0]).checked).toBe(false);
+  });
+
+  it('a caixa "Selecionar todos" da barra marca e desmarca todos', async () => {
+    await montar();
+    // Fica na barra da folha, fora do cabeçalho da tabela, para existir também no celular.
+    expect(el.querySelector('thead input[type="checkbox"]')).toBeNull();
+    const todos = campo<HTMLInputElement>('.folha__ferramentas input[type="checkbox"]');
+    expect(todos.getAttribute('aria-label')).toBe('Selecionar todos os lançamentos');
+    expect(texto(campo('.aprovacao__todos'))).toBe('Selecionar todos');
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    expect(todos.indeterminate).toBe(true);
+
+    marcar(todos);
+    await atualizar();
+    expect(linhas().every((l) => caixaDa(l).checked)).toBe(true);
+    expect(todos.checked).toBe(true);
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (3)');
+
+    marcar(todos);
+    await atualizar();
+    expect(linhas().some((l) => caixaDa(l).checked)).toBe(false);
+    expect(botao('Aprovar selecionados').disabled).toBe(true);
+  });
+
+  it('o lote seleciona no máximo 200 e avisa; as demais caixas ficam desabilitadas', async () => {
+    const muitos: Pendente[] = Array.from({ length: 250 }, (_, i) => ({
+      ...PENDENTES[0],
+      id: `m${i}`,
+    }));
+    await montar(muitos);
+    expect(el.textContent).toContain('O lote aprova até 200 lançamentos de cada vez.');
+    const todos = campo<HTMLInputElement>('.folha__ferramentas input[type="checkbox"]');
+    marcar(todos);
+    await atualizar();
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (200)');
+    expect(todos.checked).toBe(true);
+    expect(caixaDa(linhas()[199]).checked).toBe(true);
+    expect(caixaDa(linhas()[199]).disabled).toBe(false);
+    expect(caixaDa(linhas()[200]).checked).toBe(false);
+    expect(caixaDa(linhas()[200]).disabled).toBe(true);
+
+    // Desmarcar uma libera as demais.
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    expect(caixaDa(linhas()[200]).disabled).toBe(false);
+    expect(todos.indeterminate).toBe(true);
+
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    marcar(todos);
+    await atualizar();
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (0)');
+  });
+
+  it('sem passar de 200 na fila, não mostra o aviso do lote', async () => {
+    await montar();
+    expect(el.textContent).not.toContain('O lote aprova até 200');
+  });
+
+  it('recusar sem motivo não envia e mostra o erro do campo', async () => {
+    await montar();
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    // O campo abre só na linha pedida.
+    expect(el.querySelectorAll('#campo-motivo').length).toBe(1);
+    expect(texto(campo('.linha-recusa'))).toContain('Motivo da recusa');
+
+    botao('Confirmar recusa').click();
+    await atualizar();
+    expect(texto(campo('#erro-motivo'))).toBe('Informe o motivo da recusa.');
+    expect(campo('#campo-motivo').getAttribute('aria-invalid')).toBe('true');
+
+    digitarMotivo('   ');
+    botao('Confirmar recusa').click();
+    await atualizar();
+    expect(texto(campo('#erro-motivo'))).toBe('Informe o motivo da recusa.');
+
+    digitarMotivo('x'.repeat(501));
+    botao('Confirmar recusa').click();
+    await atualizar();
+    expect(texto(campo('#erro-motivo'))).toBe('O motivo tem até 500 caracteres.');
+
+    http.expectNone((r) => r.url.includes('/recusar'));
+  });
+
+  it('cancelar fecha o campo de motivo sem requisição', async () => {
+    await montar();
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    botao('Cancelar', campo('.linha-recusa')).click();
+    await atualizar();
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+    http.expectNone((r) => r.url.includes('/recusar'));
+  });
+
+  it('abrir a recusa de outra linha fecha a anterior', async () => {
+    await montar();
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    digitarMotivo('Falta detalhar');
+    botao('Recusar', linhas()[1]).click();
+    await atualizar();
+    expect(el.querySelectorAll('#campo-motivo').length).toBe(1);
+    expect(campo<HTMLTextAreaElement>('#campo-motivo').value).toBe('');
+    // A linha de recusa fica logo abaixo da segunda linha.
+    expect(linhas()[1].nextElementSibling?.classList.contains('linha-recusa')).toBe(true);
+  });
+
+  it('recusar com motivo envia e recarrega', async () => {
+    await montar();
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    digitarMotivo('  falta detalhar a atividade  ');
+    botao('Confirmar recusa').click();
+    await atualizar();
+    const req = pedidoDeRecusar('a1');
+    expect(req.request.body).toEqual({ motivo: 'falta detalhar a atividade' });
+    req.flush({ id: 'a1' });
+    await atualizar();
+
+    pedidoDosPendentes().flush([PENDENTES[1], PENDENTES[2]]);
+    await atualizar();
+    expect(linhas().length).toBe(2);
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+    expect(texto(campo('.aprovacao__status'))).toBe('Lançamento recusado.');
+  });
+
+  it('422 no lote mostra a mensagem e recarrega a fila', async () => {
+    await montar();
+    marcar(campo<HTMLInputElement>('.folha__ferramentas input[type="checkbox"]'));
+    await atualizar();
+    botao('Aprovar selecionados').click();
+    await atualizar();
+    pedidoDeAprovar().flush(
+      {
+        codigo: 'AP_NAO_PENDENTE',
+        mensagem: 'O lançamento de 22/12 de Bruno Lima já foi recusado.',
+      },
+      ERRO_422,
+    );
+    await atualizar();
+
+    // A fila recarrega: o lançamento recusado em outra aba sai, os outros continuam pendentes.
+    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    await atualizar();
+    expect(linhas().length).toBe(2);
+    const alerta = campo('.aprovacao__erro[role="alert"]');
+    expect(texto(alerta)).toContain('O lançamento de 22/12 de Bruno Lima já foi recusado.');
+    expect(texto(campo('.aprovacao__status'))).toBe('');
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (0)');
+
+    // A mensagem fica até a próxima ação.
+    botao('Aprovar', linhas()[0]).click();
+    await atualizar();
+    expect(el.querySelector('.aprovacao__erro')).toBeNull();
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[2]]);
+    await atualizar();
+  });
+
+  it('422 na recusa mostra a mensagem e recarrega a fila', async () => {
+    await montar();
+    botao('Recusar', linhas()[1]).click();
+    await atualizar();
+    digitarMotivo('Não é desta OS');
+    botao('Confirmar recusa').click();
+    await atualizar();
+    pedidoDeRecusar('a2').flush(
+      { codigo: 'AP_NAO_PENDENTE', mensagem: 'O lançamento já foi aprovado.' },
+      ERRO_422,
+    );
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    await atualizar();
+    expect(texto(campo('.aprovacao__erro'))).toContain('O lançamento já foi aprovado.');
+    // A linha saiu da fila: o campo de motivo dela fecha.
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+  });
+
+  it('com uma ação no ar, os botões ficam desabilitados e não enviam de novo', async () => {
+    await montar();
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    botao('Aprovar', linhas()[1]).click();
+    await atualizar();
+    const req = pedidoDeAprovar();
+
+    expect(botao('Aprovar', linhas()[0]).disabled).toBe(true);
+    expect(botao('Recusar', linhas()[0]).disabled).toBe(true);
+    expect(botao('Aprovar selecionados').disabled).toBe(true);
+    botao('Aprovar', linhas()[0]).dispatchEvent(new Event('click'));
+    botao('Aprovar selecionados').dispatchEvent(new Event('click'));
+    botao('Recusar', linhas()[0]).dispatchEvent(new Event('click'));
+    await atualizar();
+    http.expectNone((r) => r.url === '/api/aprovacao/aprovar');
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+
+    req.flush({ aprovados: 1 });
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    await atualizar();
+    expect(botao('Aprovar', linhas()[0]).disabled).toBe(false);
+  });
+
+  it('no 422, o foco vai para o alerta depois da recarga', async () => {
+    await montar();
+    const aprovar = botao('Aprovar', linhas()[1]);
+    aprovar.focus();
+    aprovar.click();
+    await atualizar();
+    pedidoDeAprovar().flush(
+      { codigo: 'AP_NAO_PENDENTE', mensagem: 'O lançamento já foi recusado.' },
+      ERRO_422,
+    );
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    await atualizar();
+    const alerta = campo<HTMLElement>('.aprovacao__erro');
+    expect(alerta.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(alerta);
+  });
+
+  it('Recusar na linha já aberta fecha a recusa', async () => {
+    await montar();
+    const recusar = botao('Recusar', linhas()[0]);
+    recusar.click();
+    await atualizar();
+    expect(recusar.getAttribute('aria-expanded')).toBe('true');
+    digitarMotivo('Falta detalhar');
+
+    recusar.click();
+    await atualizar();
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+    expect(recusar.getAttribute('aria-expanded')).toBe('false');
+
+    // Reabrir começa com o campo vazio.
+    recusar.click();
+    await atualizar();
+    expect(campo<HTMLTextAreaElement>('#campo-motivo').value).toBe('');
+    http.expectNone((r) => r.url.includes('/recusar'));
+  });
+
+  it('o aria-busy de Aprovar selecionados só liga na aprovação em lote', async () => {
+    await montar();
+    botao('Aprovar', linhas()[0]).click();
+    await atualizar();
+    expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBeNull();
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    pedidoDosPendentes().flush([PENDENTES[1], PENDENTES[2]]);
+    await atualizar();
+
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    botao('Aprovar selecionados').click();
+    await atualizar();
+    expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBe('true');
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBeNull();
+    pedidoDosPendentes().flush([PENDENTES[2]]);
+    await atualizar();
+  });
+
+  it('o nome dos botões e das caixas diz pessoa, horas, dia e OS', async () => {
+    await montar();
+    const [primeira] = linhas();
+    const descricao = 'o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026';
+    expect(texto(botao('Aprovar', primeira))).toBe(`Aprovar ${descricao}`);
+    expect(texto(botao('Recusar', primeira))).toBe(`Recusar ${descricao}`);
+    expect(caixaDa(primeira).getAttribute('aria-label')).toBe(`Selecionar ${descricao}`);
+  });
+
+  it('vazio mostra o aviso', async () => {
+    await montar([]);
+    expect(texto(el)).toContain('Nenhum lançamento pendente nas OS das suas unidades.');
+    expect(el.querySelector('table')).toBeNull();
+    expect(() => botao('Aprovar selecionados')).toThrow();
+  });
+
+  it('erro ao carregar a fila mostra a mensagem e tenta de novo', async () => {
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    expect(el.querySelector('.esqueleto')).not.toBeNull();
+    pedidoDosPendentes().flush(null, { status: 0, statusText: 'Unknown Error' });
+    await atualizar();
+    expect(texto(el)).toContain('Não foi possível falar com o servidor.');
+    botao('Tentar de novo').click();
+    await atualizar();
+    pedidoDosPendentes().flush(PENDENTES);
+    await atualizar();
+    expect(linhas().length).toBe(3);
+  });
+
+  it('trocar de conta recarrega', async () => {
+    await montar();
+    botao('Recusar', linhas()[0]).click();
+    marcar(caixaDa(linhas()[1]));
+    await atualizar();
+    // Um pedido da conta anterior ainda no ar fica para trás.
+    botao('Aprovar', linhas()[2]).click();
+    await atualizar();
+    const antigo = pedidoDeAprovar();
+
+    TestBed.inject(Sessao).definir(DIEGO);
+    await atualizar();
+    const novo = pedidoDosPendentes();
+    expect(texto(el)).toContain(
+      'Pendentes das OS da unidade Diretoria Administrativa e das abaixo dela',
+    );
+
+    // A resposta atrasada da conta anterior não mexe na tela nem pede outra recarga.
+    antigo.flush({ aprovados: 1 });
+    await atualizar();
+    novo.flush([]);
+    await atualizar();
+    expect(texto(el)).toContain('Nenhum lançamento pendente nas OS das suas unidades.');
+    expect(texto(campo('.aprovacao__status'))).toBe('');
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+  });
+
+  it('trocar para uma conta ATE não faz requisição de aprovação', async () => {
+    await montar();
+    TestBed.inject(Sessao).definir(ATE);
+    await atualizar();
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('o subtítulo mostra a unidade da conta', async () => {
+    await montar();
+    expect(texto(campo('.aprovacao__sub'))).toBe(
+      'Pendentes das OS da unidade Diretoria de Tecnologia e das abaixo dela',
+    );
+  });
+
+  it('sem conta (sessão encerrada), a fila some e nada é pedido', async () => {
+    await montar();
+    TestBed.inject(Sessao).encerrarPorExpiracao();
+    await atualizar();
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('.aprovacao__sub')).toBeNull();
+    expect(texto(el)).not.toContain('Sua conta não está ligada');
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('conta sem pessoa mostra erro curto no lugar do esqueleto', async () => {
+    TestBed.inject(Sessao).definir(GESTOR_SEM_PESSOA);
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    expect(el.querySelector('.esqueleto')).toBeNull();
+    expect(el.querySelector('.aprovacao__sub')).toBeNull();
+    expect(texto(el)).toContain('Sua conta não está ligada a uma pessoa dos dados de exemplo.');
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('conta com pessoa mas sem a permissão de aprovar mostra aviso curto no lugar do esqueleto', async () => {
+    TestBed.inject(Sessao).definir(ATE);
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    expect(el.querySelector('.esqueleto')).toBeNull();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Sua conta não tem acesso a esta tela.',
+    );
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('encerrar a sessão cancela o pedido de pendentes no ar', async () => {
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    const antigo = pedidoDosPendentes();
+
+    TestBed.inject(Sessao).encerrarPorExpiracao();
+    await atualizar();
+
+    expect(antigo.cancelled).toBe(true);
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+});

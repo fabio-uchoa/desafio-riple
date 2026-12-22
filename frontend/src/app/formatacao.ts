@@ -72,3 +72,28 @@ export function formatarData(data: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(data);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : data;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Minutos de lançamento: a API guarda o lançamento em minutos inteiros; a tela fala em H:MM.
+// ---------------------------------------------------------------------------------------------
+
+/** Minutos inteiros como "H:MM" (450 vira "7:30"; 6720 vira "112:00"). */
+export function formatarMinutos(minutos: number): string {
+  // O sinal sai do valor já truncado: -0,5 minuto vira "0:00", não "-0:00".
+  const truncado = Math.trunc(minutos);
+  const sinal = truncado < 0 ? '-' : '';
+  const total = Math.abs(truncado);
+  return `${sinal}${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Lê as horas digitadas em minutos: "7:30" e "07:30" (minutos de 00 a 59) e horas inteiras
+ * ("8" dá 480). Qualquer outra coisa ("8:60", "7h30", "7,5", vazio) dá null. A faixa permitida
+ * fica com quem valida: "25:00" dá 1500.
+ */
+export function lerMinutos(texto: string): number | null {
+  const limpo = texto.trim();
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(limpo);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  return /^\d{1,2}$/.test(limpo) ? Number(limpo) * 60 : null;
+}

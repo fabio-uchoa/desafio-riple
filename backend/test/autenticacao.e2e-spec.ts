@@ -50,13 +50,37 @@ describe('Autenticação (e2e)', () => {
       nome: 'Ana Souza',
       email: 'gestor@exemplo.test',
       perfis: ['gestor'],
-      permissoes: ['os:consultar_todas', 'os:gerenciar'],
+      permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar'],
+      unidade: { id: expect.any(String), nome: 'Diretoria de Tecnologia' },
     };
     expect(res.body).toEqual(conta);
     expect(res.get('Set-Cookie')![0]).toMatch(/HttpOnly/);
     expect(res.get('Set-Cookie')![0]).toMatch(/SameSite=Lax/i);
     const r = await eu(cookieDe(res)).expect(200);
     expect(r.body).toEqual(conta);
+  });
+
+  it('a conta da Carla é ATE, lança horas e traz a unidade da pessoa', async () => {
+    const res = await entrar('carla@exemplo.test', 'Carla@2026').expect(200);
+    const [{ id }] = await ds.query(
+      `SELECT id FROM unidades WHERE nome = 'Coordenadoria de Apoio'`,
+    );
+    const conta = {
+      id: expect.any(String),
+      nome: 'Carla Dias',
+      email: 'carla@exemplo.test',
+      perfis: ['ate'],
+      permissoes: ['apontamento:lancar', 'os:consultar_alocadas'],
+      unidade: { id, nome: 'Coordenadoria de Apoio' },
+    };
+    expect(res.body).toEqual(conta);
+    expect((await eu(cookieDe(res)).expect(200)).body).toEqual(conta);
+  });
+
+  it('conta sem pessoa ligada (administrador) traz unidade nula', async () => {
+    const res = await entrar('admin@exemplo.test', 'Admin@2026').expect(200);
+    expect(res.body.unidade).toBeNull();
+    expect((await eu(cookieDe(res)).expect(200)).body.unidade).toBeNull();
   });
 
   it('o e-mail vale com maiúsculas e espaços em volta', async () => {

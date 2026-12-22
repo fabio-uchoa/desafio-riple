@@ -8,6 +8,16 @@ export const ADMIN: Conta = {
   email: 'admin@exemplo.test',
   perfis: ['administrador'],
   permissoes: ['os:consultar_todas', 'os:gerenciar'],
+  unidade: null,
+};
+
+export const GESTOR: Conta = {
+  id: 'u-gestor',
+  nome: 'Ana Souza',
+  email: 'gestor@exemplo.test',
+  perfis: ['gestor'],
+  permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar'],
+  unidade: { id: 'un-ti', nome: 'Diretoria de Tecnologia' },
 };
 
 export const ATE: Conta = {
@@ -15,7 +25,8 @@ export const ATE: Conta = {
   nome: 'Bruno Lima',
   email: 'ate@exemplo.test',
   perfis: ['ate'],
-  permissoes: ['os:consultar_alocadas'],
+  permissoes: ['apontamento:lancar', 'os:consultar_alocadas'],
+  unidade: { id: 'un-sistemas', nome: 'Gerência de Sistemas' },
 };
 
 export const FORNECEDOR: Conta = {
@@ -24,6 +35,7 @@ export const FORNECEDOR: Conta = {
   email: 'fornecedor@exemplo.test',
   perfis: ['gestor_fornecedor'],
   permissoes: [],
+  unidade: null,
 };
 
 /** Monta o teste com esta conta já autenticada. */

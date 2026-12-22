@@ -42,6 +42,14 @@ export const CONTAS: readonly ContaDeTeste[] = [
     perfil: 'ate',
     pessoa: 'bruno.lima@exemplo.test',
   },
+  // Decisão do Fabio (22/12/2026): a Carla ganha uma conta ATE para lançar horas na demonstração.
+  {
+    nome: 'Carla Dias',
+    email: 'carla@exemplo.test',
+    senha: 'Carla@2026',
+    perfil: 'ate',
+    pessoa: 'carla.dias@exemplo.test',
+  },
   {
     nome: 'Diego Alves',
     email: 'inativo@exemplo.test',

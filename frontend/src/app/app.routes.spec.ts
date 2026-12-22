@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router } from '@angular/router';
 import { appConfig } from './app.config';
 import { Conta, Sessao } from './acesso/sessao';
-import { ADMIN, ATE, FORNECEDOR } from './acesso/sessao-de-teste';
+import { ADMIN, ATE, FORNECEDOR, GESTOR } from './acesso/sessao-de-teste';
 
 /** As rotas e a configuração de verdade: tirar uma guarda ou o interceptor tem de falhar aqui. */
 describe('Rotas e configuração do app', () => {
@@ -37,7 +37,19 @@ describe('Rotas e configuração do app', () => {
         '/ordens-servico/nova': '/ordens-servico/nova',
         '/ordens-servico/a/editar': '/ordens-servico/a/editar',
         '/ordens-servico/a': '/ordens-servico/a',
+        '/apontamentos': AVISO,
+        '/aprovacao': AVISO,
         '/nada': LISTA,
+      },
+    ],
+    [
+      'gestor',
+      GESTOR,
+      {
+        [LISTA]: LISTA,
+        '/ordens-servico/nova': '/ordens-servico/nova',
+        '/apontamentos': AVISO,
+        '/aprovacao': '/aprovacao',
       },
     ],
     [
@@ -50,6 +62,8 @@ describe('Rotas e configuração do app', () => {
         '/ordens-servico/nova': AVISO,
         '/ordens-servico/a/editar': AVISO,
         '/ordens-servico/a': '/ordens-servico/a',
+        '/apontamentos': '/apontamentos',
+        '/aprovacao': AVISO,
       },
     ],
     [
@@ -62,6 +76,8 @@ describe('Rotas e configuração do app', () => {
         '/ordens-servico/nova': AVISO,
         '/ordens-servico/a/editar': AVISO,
         '/ordens-servico/a': AVISO,
+        '/apontamentos': AVISO,
+        '/aprovacao': AVISO,
         '/nada': AVISO,
       },
     ],
@@ -77,7 +93,17 @@ describe('Rotas e configuração do app', () => {
 
   it('sem sessão, toda rota leva à entrada', async () => {
     await iniciar(null);
-    const rotas = ['/', AVISO, LISTA, `${LISTA}/nova`, `${LISTA}/a`, `${LISTA}/a/editar`, '/nada'];
+    const rotas = [
+      '/',
+      AVISO,
+      LISTA,
+      `${LISTA}/nova`,
+      `${LISTA}/a`,
+      `${LISTA}/a/editar`,
+      '/apontamentos',
+      '/aprovacao',
+      '/nada',
+    ];
     for (const pedida of rotas) {
       await router.navigateByUrl(pedida);
       expect(`${pedida} -> ${router.url.split('?')[0]}`).toBe(`${pedida} -> /entrar`);

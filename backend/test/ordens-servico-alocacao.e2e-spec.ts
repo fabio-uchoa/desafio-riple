@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
 import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
+import { inserirApontamento } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -144,6 +145,25 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     expect(await total()).toBe(0);
   });
 
+  it('gestor da unidade da OS não é elegível nem pode ser alocado', async () => {
+    await ds.query(`UPDATE pessoas SET papel = 'gestor' WHERE id = $1`, [
+      ids['Bruno Lima'],
+    ]);
+    const lista = await http()
+      .get(`/api/ordens-servico/${osId}/pessoas-elegiveis`)
+      .expect(200);
+    expect(lista.body.map((p: { nome: string }) => p.nome)).toEqual([
+      'Carla Dias',
+    ]);
+    const res = await alocar(itemA, ids['Bruno Lima']).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_PESSOA_NAO_ALOCAVEL',
+      mensagem:
+        'Só pessoas alocadas recebem horas: gestores não são alocados em itens de OS.',
+    });
+    expect(await total()).toBe(0);
+  });
+
   it('recusa repetida no mesmo item; no outro item da OS é aceita', async () => {
     await alocar(itemA, ids['Bruno Lima']).expect(201);
     const res = await alocar(itemA, ids['Bruno Lima']).expect(422);
@@ -248,6 +268,38 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 422]);
     const falha = a.status === 422 ? a : b;
     expect(falha.body.codigo).toBe('OS_PESSOA_JA_ALOCADA');
+    expect(await total()).toBe(1);
+  });
+
+  it('desalocar com lançamento responde OS_PESSOA_COM_APONTAMENTOS', async () => {
+    await alocar(itemA, ids['Carla Dias']).expect(201);
+    await inserirApontamento(ds, {
+      pessoaId: ids['Carla Dias'],
+      itemOsId: itemA,
+      data: '2026-03-02',
+      minutos: 60,
+      situacao: 'recusado',
+      decididoPor: ids['Ana Souza'],
+    });
+    const res = await remover(itemA, ids['Carla Dias']).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_PESSOA_COM_APONTAMENTOS',
+      mensagem: expect.any(String),
+    });
+    expect(await total()).toBe(1);
+  });
+
+  it('desalocar sem lançamento continua 204', async () => {
+    await alocar(itemA, ids['Carla Dias']).expect(201);
+    await alocar(itemA, ids['Bruno Lima']).expect(201);
+    // lançamento de outra pessoa no mesmo item não trava esta
+    await inserirApontamento(ds, {
+      pessoaId: ids['Carla Dias'],
+      itemOsId: itemA,
+      data: '2026-03-02',
+      minutos: 60,
+    });
+    await remover(itemA, ids['Bruno Lima']).expect(204);
     expect(await total()).toBe(1);
   });
 });

@@ -18,6 +18,20 @@
           }
         </a>
       }
+      @if (lancaHoras()) {
+        <a
+          class="casco__link"
+          routerLink="/apontamentos"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          >Apontamentos</a
+        >
+      }
+      @if (aprovaHoras()) {
+        <a class="casco__link" routerLink="/aprovacao" routerLinkActive ariaCurrentWhenActive="page"
+          >Aprovação</a
+        >
+      }
       <a
         class="casco__link"
         routerLink="/"

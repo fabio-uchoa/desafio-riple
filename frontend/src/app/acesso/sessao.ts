@@ -3,15 +3,22 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, map, Observable, of, tap } from 'rxjs';
 
 export type Perfil = 'administrador' | 'gestor' | 'gestor_fornecedor' | 'ate';
-export type Permissao = 'os:consultar_todas' | 'os:consultar_alocadas' | 'os:gerenciar';
+export type Permissao =
+  | 'os:consultar_todas'
+  | 'os:consultar_alocadas'
+  | 'os:gerenciar'
+  | 'apontamento:lancar'
+  | 'apontamento:aprovar';
 
-/** A conta autenticada, como a API devolve em `/api/auth/eu`. */
+/** A conta autenticada, como a API devolve em `/api/auth/eu` e ao entrar. */
 export interface Conta {
   id: string;
   nome: string;
   email: string;
   perfis: Perfil[];
   permissoes: Permissao[];
+  /** Unidade da pessoa ligada à conta; `null` sem pessoa (administrador, fornecedor). */
+  unidade: { id: string; nome: string } | null;
 }
 
 export const ROTULOS_PERFIL: Record<Perfil, string> = {

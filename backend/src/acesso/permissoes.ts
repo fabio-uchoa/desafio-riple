@@ -8,13 +8,18 @@ export const PERFIS = [
 export type Perfil = (typeof PERFIS)[number];
 
 export type Permissao =
-  'os:consultar_todas' | 'os:consultar_alocadas' | 'os:gerenciar';
+  | 'os:consultar_todas'
+  | 'os:consultar_alocadas'
+  | 'os:gerenciar'
+  | 'apontamento:lancar'
+  | 'apontamento:aprovar';
 
+// Lançar e aprovar horas pedem uma pessoa e uma unidade: o administrador não tem nenhuma das duas.
 const POR_PERFIL: Record<Perfil, readonly Permissao[]> = {
   administrador: ['os:consultar_todas', 'os:gerenciar'],
-  gestor: ['os:consultar_todas', 'os:gerenciar'],
+  gestor: ['os:consultar_todas', 'os:gerenciar', 'apontamento:aprovar'],
   gestor_fornecedor: [],
-  ate: ['os:consultar_alocadas'],
+  ate: ['os:consultar_alocadas', 'apontamento:lancar'],
 };
 
 /** Permissões somadas dos perfis, sem repetir e em ordem alfabética. */

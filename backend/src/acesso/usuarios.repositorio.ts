@@ -12,6 +12,11 @@ export interface Usuario {
   perfis: Perfil[];
 }
 
+export interface UnidadeDaConta {
+  id: string;
+  nome: string;
+}
+
 /**
  * O e-mail na busca e na contagem de tentativas. Os dois têm de usar esta mesma conversão: o banco
  * reduz algumas letras de outro jeito, e cada grafia ganharia uma contagem nova.
@@ -34,6 +39,17 @@ export class UsuariosRepositorio {
   async ativoPorId(id: string): Promise<Usuario | null> {
     const linha = await this.buscar('u.id = $1 AND u.ativo', id);
     return linha?.usuario ?? null;
+  }
+
+  /** Unidade da pessoa ligada à conta; `null` para conta sem pessoa (administrador, fornecedor). */
+  async unidadeDe(usuario: Usuario): Promise<UnidadeDaConta | null> {
+    if (usuario.pessoaId === null) return null;
+    const linhas: UnidadeDaConta[] = await this.ds.query(
+      `SELECT u.id, u.nome FROM pessoas p JOIN unidades u ON u.id = p.unidade_id
+        WHERE p.id = $1`,
+      [usuario.pessoaId],
+    );
+    return linhas[0] ?? null;
   }
 
   /** Única consulta que entrega o hash: só o login usa. */

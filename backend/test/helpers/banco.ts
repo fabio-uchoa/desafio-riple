@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { abrirSessaoDoAdmin } from './acesso.js';
 
 const TABELAS = [
+  'apontamentos',
   'sessoes',
   'usuarios_perfis',
   'usuarios',

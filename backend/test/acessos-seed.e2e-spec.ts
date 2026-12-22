@@ -34,7 +34,7 @@ describe('Logins de teste (e2e)', () => {
        WHERE u.email LIKE '%@exemplo.test'
        ORDER BY u.email`);
 
-  it('cria as cinco contas ligadas aos dados de exemplo', async () => {
+  it('cria as seis contas ligadas aos dados de exemplo', async () => {
     await semearAcessos(ds, hasher);
     const linhas = await contas();
     expect(linhas.map((l: object) => ({ ...l, hash: undefined }))).toEqual([
@@ -52,6 +52,14 @@ describe('Logins de teste (e2e)', () => {
         ativo: true,
         perfil: 'ate',
         pessoa: 'Bruno Lima',
+        fornecedor: null,
+      },
+      {
+        hash: undefined,
+        email: 'carla@exemplo.test',
+        ativo: true,
+        perfil: 'ate',
+        pessoa: 'Carla Dias',
         fornecedor: null,
       },
       {

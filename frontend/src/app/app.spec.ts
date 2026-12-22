@@ -8,7 +8,7 @@ import { App } from './app';
 import { formatarData } from './formatacao';
 import { dataLocalIso, fixarHoje, RELOGIO, Relogio } from './ordens-servico/situacao-os';
 import { Sessao } from './acesso/sessao';
-import { ADMIN, ATE, comSessao, FORNECEDOR } from './acesso/sessao-de-teste';
+import { ADMIN, ATE, comSessao, FORNECEDOR, GESTOR } from './acesso/sessao-de-teste';
 
 @Component({ template: '' })
 class Vazia {}
@@ -27,6 +27,8 @@ describe('App', () => {
           { path: 'entrar', component: Vazia },
           { path: 'ordens-servico', component: Vazia },
           { path: 'ordens-servico/:id', component: Vazia },
+          { path: 'apontamentos', component: Vazia },
+          { path: 'aprovacao', component: Vazia },
         ]),
         ...extras,
       ],
@@ -59,6 +61,53 @@ describe('App', () => {
       'Situação dos serviços',
     ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/ordens-servico', '/']);
+  });
+
+  const textos = (el: HTMLElement) =>
+    [...el.querySelectorAll('.casco__nav a.casco__link')].map((a) =>
+      a.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+  it('ATE vê Ordens de serviço, Apontamentos e Situação dos serviços', async () => {
+    await configurar([comSessao(ATE)]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(textos(el)).toEqual(['Ordens de serviço', 'Apontamentos', 'Situação dos serviços']);
+    expect([...el.querySelectorAll('.casco__nav a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/ordens-servico',
+      '/apontamentos',
+      '/',
+    ]);
+  });
+
+  it('gestor vê Ordens de serviço, Aprovação e Situação dos serviços', async () => {
+    await configurar([comSessao(GESTOR)]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(textos(el)).toEqual(['Ordens de serviço', 'Aprovação', 'Situação dos serviços']);
+    expect([...el.querySelectorAll('.casco__nav a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/ordens-servico',
+      '/aprovacao',
+      '/',
+    ]);
+  });
+
+  it('o menu segue a conta: outra conta troca Aprovação por Apontamentos', async () => {
+    await configurar([comSessao(GESTOR)]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(textos(el)).toContain('Aprovação');
+
+    TestBed.inject(Sessao).definir(ATE);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textos(el)).toContain('Apontamentos');
+    expect(textos(el)).not.toContain('Aprovação');
   });
 
   it('marca só o link da página atual com aria-current', async () => {

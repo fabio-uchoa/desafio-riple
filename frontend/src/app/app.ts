@@ -19,6 +19,8 @@ export class App {
   private readonly router = inject(Router);
   protected readonly sessao = inject(Sessao);
   protected readonly consultaOs = computed(() => this.sessao.pode(...CONSULTAR_OS));
+  protected readonly lancaHoras = computed(() => this.sessao.pode('apontamento:lancar'));
+  protected readonly aprovaHoras = computed(() => this.sessao.pode('apontamento:aprovar'));
   /** Data de hoje (`YYYY-MM-DD`), mostrada no pé do casco como referência do prazo. Vira à meia-noite. */
   protected readonly hoje = computed(() => this.relogio.hoje());
   protected readonly hojeExibido = computed(() => formatarData(this.hoje()));

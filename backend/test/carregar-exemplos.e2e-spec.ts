@@ -53,6 +53,22 @@ describe('Carga dos exemplos (e2e)', () => {
     expect(await hasher.verify('segredo', hash)).toBe(true);
   });
 
+  it('banco carregado com as contas de antes ganha só a da Carla', async () => {
+    await carregar(true);
+    await ds.query(`DELETE FROM usuarios WHERE email = 'carla@exemplo.test'`);
+    await ds.query(`UPDATE usuarios SET nome = 'Outro nome'`);
+    const apontamentos = await contar('apontamentos');
+    expect(await carregar(true)).toMatch(/só as contas de teste que faltavam/);
+    expect(await contas()).toBe(CONTAS.length);
+    expect(await contar('usuarios', "nome <> 'Outro nome'")).toBe(1);
+    expect(await contar('apontamentos')).toBe(apontamentos);
+    const [{ pessoa }] = await ds.query(
+      `SELECT p.nome AS pessoa FROM usuarios u JOIN pessoas p ON p.id = u.pessoa_id
+        WHERE u.email = 'carla@exemplo.test'`,
+    );
+    expect(pessoa).toBe('Carla Dias');
+  });
+
   it('em produção, sem SENHA_EXEMPLOS, para antes de mexer no banco', async () => {
     await bancoSemContas();
     await expect(carregar(true, PRODUCAO)).rejects.toThrow(/SENHA_EXEMPLOS/);

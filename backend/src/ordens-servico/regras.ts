@@ -33,7 +33,11 @@ export function vigenciaDentroDoContrato(
   os: { inicio: string; fim: string },
   contrato: { inicio: string; fim: string },
 ): boolean {
-  return os.inicio <= os.fim && os.inicio >= contrato.inicio && os.fim <= contrato.fim;
+  return (
+    os.inicio <= os.fim &&
+    os.inicio >= contrato.inicio &&
+    os.fim <= contrato.fim
+  );
 }
 
 /** DN-01 */
@@ -44,10 +48,4 @@ export function transicaoPermitida(de: SituacaoOs, para: SituacaoOs): boolean {
 /** DN-01 */
 export function osEditavel(situacao: SituacaoOs): boolean {
   return situacao === 'ativa' || situacao === 'suspensa';
-}
-
-/** RN-20: soma em minutos inteiros para evitar erro de ponto flutuante. */
-export function horasConsumidas(horasPorApontamento: number[]): number {
-  const minutos = horasPorApontamento.reduce((soma, h) => soma + Math.round(h * 60), 0);
-  return minutos / 60;
 }

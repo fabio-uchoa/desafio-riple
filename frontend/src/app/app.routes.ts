@@ -8,6 +8,8 @@ import { SituacaoServicos } from './situacao/situacao-servicos';
 import { ListaOs } from './ordens-servico/lista/lista-os';
 import { FormularioOs } from './ordens-servico/formulario/formulario-os';
 import { DetalheDaOs } from './ordens-servico/detalhe/detalhe-os';
+import { Lancamentos } from './apontamentos/lancamentos/lancamentos';
+import { Aprovacao } from './apontamentos/aprovacao/aprovacao';
 
 const consultaOs = [exigePermissao(...CONSULTAR_OS)];
 const gerenciaOs = [exigePermissao('os:gerenciar')];
@@ -20,6 +22,16 @@ export const routes: Routes = [
   { path: 'ordens-servico/nova', component: FormularioOs, canActivate: gerenciaOs },
   { path: 'ordens-servico/:id/editar', component: FormularioOs, canActivate: gerenciaOs },
   { path: 'ordens-servico/:id', component: DetalheDaOs, canActivate: consultaOs },
+  {
+    path: 'apontamentos',
+    component: Lancamentos,
+    canActivate: [exigePermissao('apontamento:lancar')],
+  },
+  {
+    path: 'aprovacao',
+    component: Aprovacao,
+    canActivate: [exigePermissao('apontamento:aprovar')],
+  },
   // Endereço que não existe: a tela inicial do perfil, ou a entrada.
   {
     path: '**',

@@ -1,0 +1,106 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
+
+export type SituacaoLancamento = 'pendente' | 'aprovado' | 'recusado';
+
+/** Item de OS ativa em que a pessoa está alocada. Horas em texto decimal; o saldo também em minutos. */
+export interface ItemDisponivel {
+  itemOsId: string;
+  os: { id: string; numero: string };
+  perfil: string;
+  /** Datas no formato `YYYY-MM-DD`. */
+  vigenciaInicio: string;
+  vigenciaFim: string;
+  horas: string;
+  horasConsumidas: string;
+  saldoHoras: string;
+  saldoMinutos: number;
+}
+
+export interface Lancamento {
+  id: string;
+  /** `YYYY-MM-DD`. */
+  data: string;
+  minutos: number;
+  atividade: string;
+  situacao: SituacaoLancamento;
+  motivoRecusa: string | null;
+  itemOsId: string;
+  os: { id: string; numero: string; situacao: SituacaoOs };
+  perfil: string;
+}
+
+export interface LancamentosDoMes {
+  /** `YYYY-MM`. */
+  mes: string;
+  /** Minutos do mês: `minutos` soma pendentes e aprovados; os demais são por situação. */
+  totais: { minutos: number; aprovados: number; pendentes: number; recusados: number };
+  lancamentos: Lancamento[];
+}
+
+/** Corpo de lançar e editar. */
+export interface EntradaLancamento {
+  itemOsId: string;
+  data: string;
+  minutos: number;
+  atividade: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ApontamentosApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/apontamentos';
+
+  itensDisponiveis(): Observable<ItemDisponivel[]> {
+    return this.http.get<ItemDisponivel[]>(`${this.base}/itens`);
+  }
+
+  doMes(mes: string): Observable<LancamentosDoMes> {
+    return this.http.get<LancamentosDoMes>(this.base, { params: { mes } });
+  }
+
+  lancar(e: EntradaLancamento): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(this.base, e);
+  }
+
+  editar(id: string, e: EntradaLancamento): Observable<{ id: string }> {
+    return this.http.put<{ id: string }>(`${this.base}/${id}`, e);
+  }
+
+  excluir(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}`);
+  }
+}
+
+/** Lançamento pendente na fila do gestor: das OS da unidade dele e das unidades abaixo. */
+export interface Pendente {
+  id: string;
+  /** `YYYY-MM-DD`. */
+  data: string;
+  minutos: number;
+  atividade: string;
+  pessoa: { id: string; nome: string };
+  os: { id: string; numero: string };
+  perfil: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AprovacaoApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/aprovacao';
+
+  pendentes(): Observable<Pendente[]> {
+    return this.http.get<Pendente[]>(`${this.base}/pendentes`);
+  }
+
+  /** Tudo ou nada: se um dos ids não pode ser aprovado, nenhum é (422). */
+  aprovar(ids: string[]): Observable<{ aprovados: number }> {
+    return this.http.post<{ aprovados: number }>(`${this.base}/aprovar`, { ids });
+  }
+
+  recusar(id: string, motivo: string): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo });
+  }
+}
