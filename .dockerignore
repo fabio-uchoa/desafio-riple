@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+docs

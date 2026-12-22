@@ -24,8 +24,16 @@ const ds = new DataSource({
 try {
   await ds.initialize();
   await ds.runMigrations();
-  await semearComOrdens(ds);
-  console.log('Dados de exemplo carregados.');
+  // Na publicação roda a cada início: com `--se-vazio` só carrega em banco novo.
+  const [{ existe }]: { existe: boolean }[] = await ds.query(
+    'SELECT EXISTS (SELECT 1 FROM unidades) AS existe',
+  );
+  if (existe && process.argv.includes('--se-vazio')) {
+    console.log('O banco já tem dados; nada foi alterado.');
+  } else {
+    await semearComOrdens(ds);
+    console.log('Dados de exemplo carregados.');
+  }
 } finally {
   if (ds.isInitialized) await ds.destroy();
 }
