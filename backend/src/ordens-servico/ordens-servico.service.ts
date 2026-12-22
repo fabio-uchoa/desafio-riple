@@ -228,6 +228,7 @@ export class OrdensServicoService {
               json_build_object(
                 'id', e.id,
                 'numero', e.numero,
+                'cliente', cl.nome,
                 'saldoDisponivel', (e.valor_total - e.valor_comprometido)::text,
                 'valorTotal', e.valor_total::numeric(14,2)::text,
                 'valorDestaOs', v.desta::numeric(14,2)::text,
@@ -286,6 +287,7 @@ export class OrdensServicoService {
          JOIN contratos c ON c.id = o.contrato_id
          JOIN fornecedores f ON f.id = c.fornecedor_id
          JOIN esps e ON e.id = o.esp_id
+         JOIN clientes cl ON cl.id = e.cliente_id
          JOIN unidades u ON u.id = o.unidade_id
          CROSS JOIN LATERAL (
            SELECT COALESCE(sum(i2.horas), 0) AS horas,

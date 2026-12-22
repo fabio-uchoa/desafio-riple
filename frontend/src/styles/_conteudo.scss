@@ -42,41 +42,6 @@
   }
 }
 
-// Trilha com mais de um nível (formulário de edição: Ordens de serviço > OS 2/2026 > Editar).
-// Onde só há um nível acima, use .voltar.
-// <nav class="trilha" aria-label="Trilha"><a routerLink="...">Ordens de serviço</a>
-//   <svg appIcone="seta"></svg><span aria-current="page">OS 2/2026</span></nav>
-.trilha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-2);
-  margin-bottom: 0.875rem;
-  font-size: var(--fonte-md);
-  color: var(--cor-texto-2);
-
-  a {
-    color: var(--cor-texto-2);
-    text-decoration: none;
-
-    &:hover {
-      color: var(--cor-texto);
-      text-decoration: underline;
-    }
-  }
-
-  .icone {
-    width: 0.875rem;
-    height: 0.875rem;
-    color: var(--cor-texto-3);
-  }
-
-  [aria-current] {
-    font-weight: 560;
-    color: var(--cor-texto);
-  }
-}
-
 @media (max-width: 48rem) {
   .conteudo {
     padding: var(--esp-5) var(--esp-4) var(--esp-8);

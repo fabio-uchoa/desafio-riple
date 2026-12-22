@@ -10,9 +10,8 @@
   letter-spacing: -0.005em;
 }
 
-// Número grande com unidade e rótulo (linha de resumo, par prazo x saldo).
-// A SAIR: a .conta (abaixo) substitui o .numero-grande na lista e no detalhe. Fica aqui só até
-// os templates migrarem; depois, apagar este bloco e os tokens --numero-md e --numero-lg.
+// Número com unidade fora da conta: hoje só o total da OS no formulário, em .numero-grande--pequeno.
+// A lista e o detalhe escrevem os números grandes com a .conta (abaixo).
 // <p class="numero-grande">
 //   <span class="numero-grande__valor">747,25</span><span class="numero-grande__unidade">h</span>
 //   <span class="numero-grande__rotulo">alocadas</span>
@@ -49,20 +48,6 @@
   color: var(--cor-texto-2);
 }
 
-.numero-grande--medio {
-  .numero-grande__valor {
-    font-size: var(--numero-md);
-  }
-
-  .numero-grande__unidade {
-    font-size: 1.5rem;
-  }
-
-  .numero-grande__rotulo {
-    font-size: var(--fonte-md);
-  }
-}
-
 .numero-grande--pequeno {
   gap: var(--esp-1);
 
@@ -81,35 +66,13 @@
   }
 }
 
-// O que foi consumido vai em cobalto; saldo crítico ou em atenção, na cor do estado.
-.numero-grande--consumo {
-  .numero-grande__valor,
-  .numero-grande__unidade {
-    color: var(--cor-acao);
-  }
-}
-
-.numero-grande--critico {
-  .numero-grande__valor,
-  .numero-grande__unidade {
-    color: var(--cor-critico-texto);
-  }
-}
-
-.numero-grande--atencao {
-  .numero-grande__valor,
-  .numero-grande__unidade {
-    color: var(--cor-atencao-texto);
-  }
-}
-
 // A conta (C2 .conta): o resumo das horas escrito em tipografia, com os operadores entre os
 // termos. Cada termo é valor (numeral estreito e pesado) mais unidade, e o rótulo embaixo, com
 // uma amostra opcional. O divisor (fio vertical) separa contas diferentes na mesma linha.
 // <div class="conta" role="group" aria-label="Resumo das OS ativas e suspensas">
 //   <div class="conta__termo">
 //     <span class="conta__valor">747,25<span class="conta__unidade">h</span></span>
-//     <span class="conta__rotulo">reservadas</span>
+//     <span class="conta__rotulo">alocadas</span>
 //   </div>
 //   <span class="conta__operador" aria-hidden="true">−</span>
 //   <div class="conta__termo conta__termo--consumo">

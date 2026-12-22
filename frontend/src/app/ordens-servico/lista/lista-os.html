@@ -234,7 +234,7 @@
 
     @if (linhasVisiveis().length > 0) {
       <div class="tabela-rolagem" role="region" aria-labelledby="titulo-lista" tabindex="0">
-        <table class="tabela tabela--empilhada" role="table">
+        <table class="tabela tabela--empilhada tabela--cartao" role="table">
           <caption class="visualmente-oculto">
             Ordens de serviço com situação, vigência, consumo e saldo de horas
           </caption>
@@ -254,6 +254,8 @@
             </tr>
           </thead>
           <tbody role="rowgroup">
+            <!-- No celular, a linha vira um cartão compacto (lista-os.scss): a classe de cada
+                 célula diz onde ela entra; os rótulos de data-rotulo ficam só no leitor de tela. -->
             @for (l of linhasVisiveis(); track l.os.id) {
               <tr role="row">
                 <td role="cell" class="lista-os__os">
@@ -263,12 +265,12 @@
                     >{{ l.os.numero }}</a
                   >
                 </td>
-                <td role="cell" data-rotulo="Situação">
+                <td role="cell" data-rotulo="Situação" class="lista-os__situacao">
                   <span [class]="'situacao situacao--' + l.os.situacao">{{
                     l.rotuloSituacao
                   }}</span>
                 </td>
-                <td role="cell" data-rotulo="Projeto e fornecedor">
+                <td role="cell" data-rotulo="Projeto e fornecedor" class="lista-os__projeto">
                   <span
                     >{{ l.os.projeto.codigo }}
                     <small>{{ l.os.fornecedor.razaoSocial }}</small></span
@@ -281,7 +283,12 @@
                     >&ngsp;<small>a {{ l.fim }}</small></span
                   >
                 </td>
-                <td role="cell" data-rotulo="Consumo" class="lista-os__consumo">
+                <td
+                  role="cell"
+                  data-rotulo="Consumo"
+                  class="lista-os__consumo"
+                  [class.lista-os__consumo--vazio]="!l.consumo"
+                >
                   @if (l.consumo; as c) {
                     <span class="uso">
                       <span class="barra barra--fina uso__barra" aria-hidden="true">
@@ -306,13 +313,13 @@
                     <span class="apagado">—</span>
                   }
                 </td>
-                <td role="cell" class="numero" data-rotulo="Horas totais">
+                <td role="cell" class="numero lista-os__total" data-rotulo="Horas totais">
                   <span>{{ l.horasTotais }}</span>
                 </td>
-                <td role="cell" class="numero" data-rotulo="Consumidas">
+                <td role="cell" class="numero lista-os__consumidas" data-rotulo="Consumidas">
                   <span>{{ l.consumidas }}</span>
                 </td>
-                <td role="cell" class="numero" data-rotulo="Saldo">
+                <td role="cell" class="numero lista-os__saldo" data-rotulo="Saldo">
                   <!-- Cancelada: sem saldo; as horas voltaram ao contrato. -->
                   <span
                     class="saldo"
@@ -326,7 +333,7 @@
                     }
                   </span>
                 </td>
-                <td role="cell" class="numero" data-rotulo="Valor">
+                <td role="cell" class="numero lista-os__valor" data-rotulo="Valor">
                   <span>{{ l.valor }}</span>
                 </td>
               </tr>

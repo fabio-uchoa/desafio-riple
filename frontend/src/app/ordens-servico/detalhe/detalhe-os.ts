@@ -27,7 +27,6 @@ import {
   diasParaOFim,
   emAndamento,
   exibicaoDoSaldo,
-  largura,
   larguraDaParte,
   percentualInteiro,
   prazoDecorrido,
@@ -70,7 +69,8 @@ function inteiro(n: number): string {
 
 /**
  * Uma linha de "Parte desta OS": a ESP (em reais) ou um item do contrato (em horas). O total
- * não tem coluna própria: vai escrito embaixo do nome ("R$ 200.000,00 na ESP").
+ * não tem coluna própria: vai escrito embaixo do nome ("Secretaria Exemplo · R$ 200.000,00" na
+ * ESP, "1.000,00 h no contrato" no item).
  */
 interface LinhaParte {
   chave: string;
@@ -246,7 +246,8 @@ export class DetalheDaOs {
   });
 
   /**
-   * Horas por item: o trilho é proporcional ao maior item; o preenchido, ao consumo do item.
+   * Horas por item: o trilho é a parte do item nas horas da OS (o mesmo "% da OS" da legenda);
+   * o preenchido, o consumo do item.
    * A legenda diz o peso do item na OS, o consumo e o valor ("94% da OS · 0,00 h consumidas ·
    * R$ 12.000,00"). Na OS cancelada não há saldo: as horas voltaram ao contrato, e o trilho
    * (hachura neutra) e a legenda dizem isso.
@@ -255,12 +256,11 @@ export class DetalheDaOs {
     const os = this.os();
     if (!os) return [];
     const cancelada = os.situacao === 'cancelada';
-    const maior = Math.max(0, ...os.itens.map((i) => Number(i.horas)));
     return os.itens.map((item) => ({
       id: item.id,
       perfil: item.perfil,
       horas: formatarHorasSemUnidade(item.horas),
-      trilho: largura(maior > 0 ? (Number(item.horas) / maior) * 100 : 0),
+      trilho: larguraDaParte(item.horas, os.horasTotais),
       consumo: cancelada ? null : larguraDaParte(item.horasConsumidas, item.horas),
       legenda: [
         `${pctDescrito(item.horas, os.horasTotais)} da OS`,
@@ -277,7 +277,7 @@ export class DetalheDaOs {
     const esp = linhaParte(
       'esp',
       os.esp.numero,
-      `${formatarReais(os.esp.valorTotal)} na ESP`,
+      `${os.esp.cliente} · ${formatarReais(os.esp.valorTotal)}`,
       {
         total: os.esp.valorTotal,
         esta: os.esp.valorDestaOs,

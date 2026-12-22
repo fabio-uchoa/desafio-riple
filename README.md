@@ -67,9 +67,9 @@ Ainda não existe apontamento, então as horas consumidas valem 0 em toda OS e a
 
 | Endereço | O que a pessoa faz |
 | --- | --- |
-| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas reservadas, consumidas e saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
+| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
-| `/ordens-servico/:id` | Compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
+| `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).

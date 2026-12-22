@@ -86,6 +86,19 @@
   }
 }
 
+// Quantas OS existem, à direita do link: cobalto na aba ativa, tom do casco fora dela.
+.casco__contagem {
+  margin-left: auto;
+  font-size: var(--fonte-md);
+  font-stretch: var(--largura-estreita);
+  font-weight: 700;
+  color: var(--cor-casco-texto-2);
+
+  [aria-current='page'] > & {
+    color: var(--cor-acao);
+  }
+}
+
 // Pé do casco: a data de hoje, referência do prazo das OS, em numeral estreito.
 .casco__hoje {
   display: flex;
@@ -171,5 +184,10 @@
     &[aria-current='page']:focus-visible {
       outline-color: var(--cor-casco-texto);
     }
+  }
+
+  // Na pílula o texto fica centrado: o número vem logo depois do nome.
+  .casco__contagem {
+    margin-left: 0;
   }
 }

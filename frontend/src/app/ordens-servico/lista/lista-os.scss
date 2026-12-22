@@ -472,24 +472,108 @@
     }
   }
 
-  // Empilhada, a vigência cabe numa linha só: "01/09/2026 a 31/08/2027".
-  .lista-os__vigencia small {
-    display: inline;
-    font-size: inherit;
-    color: inherit;
+  // ---- Cartão da OS (.tabela--cartao): a linha do computador em cinco linhas ----
+  // 1. número e situação; 2. projeto · fornecedor; 3. vigência; 4. saldo e consumo;
+  // 5. totais · consumidas · valor. As palavras que tomam o lugar dos rótulos ("de saldo",
+  // "totais") têm texto alternativo vazio: o leitor de tela já lê o rótulo oculto da célula.
+  // Quebra a linha entre o consumo e o rodapé.
+  .tabela tbody tr::after {
+    content: '';
+    flex-basis: 100%;
+    order: 3;
   }
 
-  .uso__percentual {
+  .lista-os__os {
+    flex: 1 1 auto;
     min-width: 0;
-    text-align: left;
   }
 
-  // Na célula empilhada, "Crítico" ou "Atenção" fica colado à barra, não a uma linha de distância.
-  .lista-os__folha .tabela td.lista-os__consumo {
+  .lista-os__projeto,
+  .lista-os__vigencia {
+    flex-basis: 100%;
+    font-size: var(--fonte-sm);
+    color: var(--cor-texto-2);
+
+    small {
+      display: inline;
+      font-size: inherit;
+      color: inherit;
+    }
+  }
+
+  .lista-os__projeto {
+    margin-top: var(--esp-1);
+
+    small::before {
+      content: '·' / '';
+      margin-right: 0.3em;
+    }
+  }
+
+  .lista-os__saldo {
+    flex: 1 1 auto;
+    order: 1;
+    margin-top: var(--esp-2);
+  }
+
+  .tabela .lista-os__consumo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
     row-gap: 2px;
+    order: 2;
+    margin-top: var(--esp-2);
   }
 
+  // Sem consumo (OS cancelada): o cartão já diz "horas devolvidas" no saldo; o traço da coluna
+  // ficaria solto, sem cabeçalho que o explique.
+  .tabela .lista-os__consumo--vazio {
+    display: none;
+  }
+
+  .uso__barra {
+    width: 4.5rem;
+  }
+
+  .tabela :is(.lista-os__total, .lista-os__consumidas, .lista-os__valor) {
+    order: 4;
+    margin-top: 2px;
+    font-size: var(--fonte-xs);
+    color: var(--cor-texto-2);
+    white-space: nowrap;
+  }
+
+  :is(.lista-os__consumidas, .lista-os__valor) > span::before {
+    content: '·' / '';
+    margin-right: var(--esp-2);
+  }
+
+  .lista-os__total::after {
+    content: 'totais' / '';
+    margin-left: 0.3em;
+  }
+
+  .lista-os__consumidas::after {
+    content: 'consumidas' / '';
+    margin-left: 0.3em;
+  }
+
+  // O saldo em destaque, com a unidade dita em palavra; na cancelada, "— horas devolvidas".
   .saldo {
-    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.3em;
+  }
+
+  .saldo__valor {
+    font-size: var(--fonte-lg);
+  }
+
+  .saldo:not(.saldo--cancelada)::after {
+    content: 'de saldo' / '';
+    font-size: var(--fonte-xs);
+    font-weight: 460;
+    color: var(--cor-texto-2);
   }
 }

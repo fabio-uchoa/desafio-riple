@@ -82,8 +82,7 @@
   --fonte-3xl: 2.5rem; // 40px: h1
 
   --numero-sm: 1.625rem; // 26px: horas por item
-  --numero-md: 3.5rem; // 56px: par prazo x saldo no detalhe (sai com .numero-grande)
-  --numero-lg: 4.25rem; // 68px: linha de resumo da lista (sai com .numero-grande)
+  --numero-lg: 4.25rem; // 68px: base do .numero-grande (o formulário usa a versão pequena)
   --numero-xl: 5rem; // 80px: valor da conta (.conta__valor)
   --numero-2xl: 5.75rem; // 92px: número da OS no título do detalhe
 

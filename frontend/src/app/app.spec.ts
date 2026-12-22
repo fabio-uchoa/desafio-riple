@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, Provider, signal } from '@angular/core';
 import { App } from './app';
 import { formatarData } from './formatacao';
@@ -49,7 +49,7 @@ describe('App', () => {
 
     expect(el.querySelector('.casco__marca')?.textContent?.trim()).toBe('Desafio Riple');
     const links = [...el.querySelectorAll('.casco__nav a.casco__link')];
-    expect(links.map((a) => a.textContent?.trim())).toEqual([
+    expect(links.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Ordens de serviço',
       'Situação dos serviços',
     ]);
@@ -65,7 +65,9 @@ describe('App', () => {
     fixture.detectChanges();
 
     const atuais = [...fixture.nativeElement.querySelectorAll('[aria-current="page"]')] as HTMLElement[];
-    expect(atuais.map((a) => a.textContent?.trim())).toEqual(['Ordens de serviço']);
+    expect(atuais.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Ordens de serviço',
+    ]);
   });
 
   it('mantém "Ordens de serviço" ativo no detalhe de uma OS', async () => {
@@ -77,7 +79,9 @@ describe('App', () => {
     fixture.detectChanges();
 
     const atuais = [...fixture.nativeElement.querySelectorAll('[aria-current="page"]')] as HTMLElement[];
-    expect(atuais.map((a) => a.textContent?.trim())).toEqual(['Ordens de serviço']);
+    expect(atuais.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Ordens de serviço',
+    ]);
   });
 
   it('mostra "Hoje" com a data fixada pelo relógio, em dd/mm/aaaa, no pé do casco', async () => {
@@ -115,5 +119,52 @@ describe('App', () => {
     await fixture.whenStable();
     expect(data?.textContent?.trim()).toBe('22/12/2026');
     expect(data?.getAttribute('datetime')).toBe('2026-12-22');
+  });
+  it('mostra quantas OS existem ao lado de "Ordens de serviço", com texto para leitor de tela', async () => {
+    await configurar();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/ordens-servico').flush([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('.casco__link') as HTMLElement;
+    const contagem = link.querySelector('.casco__contagem') as HTMLElement;
+    expect(contagem.textContent?.replace(/\s+/g, ' ').trim()).toBe('(3 OS)');
+    const visivel = [...contagem.childNodes]
+      .filter((n) => !(n instanceof HTMLElement && n.classList.contains('visualmente-oculto')))
+      .map((n) => n.textContent)
+      .join('')
+      .trim();
+    expect(visivel).toBe('3');
+    http.verify();
+  });
+
+  it('reconta as OS a cada navegação (uma OS nova aparece no menu)', async () => {
+    await configurar();
+    const harness = await RouterTestingHarness.create();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/ordens-servico').flush([{ id: 'a' }]);
+    await harness.navigateByUrl('/ordens-servico/abc');
+    http.expectOne('/api/ordens-servico').flush([{ id: 'a' }, { id: 'b' }]);
+    fixture.detectChanges();
+
+    const contagem = (fixture.nativeElement as HTMLElement).querySelector('.casco__contagem');
+    expect(contagem?.textContent).toContain('2');
+    http.verify();
+  });
+
+  it('sem resposta da API, o número some do menu', async () => {
+    await configurar();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/ordens-servico')
+      .flush('erro', { status: 500, statusText: 'Erro' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.casco__contagem')).toBeNull();
   });
 });

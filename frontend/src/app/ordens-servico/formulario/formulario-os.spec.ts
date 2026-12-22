@@ -125,6 +125,7 @@ const detalhe: DetalheOs = {
   esp: {
     id: 'e1',
     numero: 'ESP-001',
+    cliente: 'Secretaria Exemplo',
     saldoDisponivel: '36000.00',
     valorTotal: '50000.00',
     valorDestaOs: '14000.00',

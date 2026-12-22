@@ -24,6 +24,7 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Telas de OS refeitas na organização C2 (conta com sinais de menos e igual, menu em aba com a contagem de OS, barras arredondadas, situação com ponto), mantendo a tipografia Archivo e a paleta grafite e cobalto | Pedido do Fabio depois de ver a versão C1 construída. A troca custou um ciclo de telas, mas só no front: a API ganhou apenas o cliente da ESP no detalhe |
 | 22/12/2026 | Alerta de consumo da OS só na tela (atenção a partir de 70%, crítico a partir de 85%, RN-22), sem notificação nem e-mail | Os números vêm do Riple e cabem nas telas novas sem custo; notificação e e-mail seguem fora |
 | 21/12/2026 | Identidade visual nova: Archivo com números estreitos, casco grafite e cobalto, conta de horas e gráficos no lugar de cartões de métrica. Substitui o visual sóbrio da primeira versão | O Fabio achou a primeira versão "sem graça". Das direções propostas, escolheu a prática (C) com tipografia mais ousada, e depois a paleta grafite e cobalto no lugar do rosa |
 | 21/12/2026 | Visual próprio e sóbrio, com o saldo de horas e a situação da OS em destaque | Escolha do Fabio. As telas são da reconstrução, não cópia das do Riple |

@@ -51,6 +51,7 @@ export interface DetalheOs extends Omit<ResumoOs, 'projeto'> {
   esp: {
     id: string;
     numero: string;
+    cliente: string;
     saldoDisponivel: string;
     valorTotal: string;
     valorDestaOs: string;

@@ -126,7 +126,9 @@ describe('Lista e detalhe de OS (e2e)', () => {
       .send({ pessoaId: ids.bruno })
       .expect(201);
     const [esp] = await ds.query(
-      `SELECT (valor_total - valor_comprometido)::text AS saldo FROM esps WHERE id = $1`,
+      `SELECT (e.valor_total - e.valor_comprometido)::text AS saldo, cl.nome AS cliente
+         FROM esps e JOIN clientes cl ON cl.id = e.cliente_id
+        WHERE e.id = $1`,
       [ids.esp1],
     );
 
@@ -145,7 +147,12 @@ describe('Lista e detalhe de OS (e2e)', () => {
         vigenciaInicio: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         vigenciaFim: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       },
-      esp: { id: ids.esp1, numero: 'ESP-001', saldoDisponivel: esp.saldo },
+      esp: {
+        id: ids.esp1,
+        numero: 'ESP-001',
+        cliente: esp.cliente,
+        saldoDisponivel: esp.saldo,
+      },
       unidade: { id: ids.un, nome: 'Gerência de Sistemas' },
       vigenciaInicio: '2026-02-01',
       vigenciaFim: '2026-12-31',

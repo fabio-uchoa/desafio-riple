@@ -27,18 +27,20 @@
 // Abas de filtro com contagem (C2 .abas): 26px entre os textos, a ativa em peso 600 com um fio
 // cobalto de 2px embaixo, sobre o fio da folha. A contagem é um numeral estreito.
 // A aba ativa leva aria-current (botão ou link), aria-pressed ou aria-selected.
+// Sem espaço para todas numa linha (celular, área estreita), as abas quebram em mais linhas em
+// vez de rolar:
+// nenhuma fica escondida, e o fio da ativa continua sob o texto dela.
 // <div class="abas" role="group" aria-label="Filtrar por situação">
 //   <button type="button" class="abas__aba" aria-current="true">Todas <span class="abas__contagem">6</span></button>
 // </div>
 .abas {
   display: flex;
+  flex-wrap: wrap;
   align-self: stretch;
-  gap: 1.125rem;
+  column-gap: 1.125rem;
   min-width: 0;
   // Desce 1px para o fio da aba ativa cobrir o fio de baixo da barra de ferramentas.
   margin-bottom: -1px;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 // 4px de respiro dos lados (o foco fica dentro da aba): com o vão de 18px, são os 26px do C2.
@@ -87,6 +89,11 @@
       height: 2px;
       background: var(--cor-acao);
     }
+  }
+
+  // No celular as abas podem ocupar duas linhas: cada uma fica com 44px (alvo de toque).
+  @media (max-width: 48rem) {
+    min-height: 2.75rem;
   }
 }
 
@@ -276,6 +283,32 @@
 
     tbody td.numero {
       text-align: left;
+    }
+  }
+
+  // Variante cartão (.tabela--empilhada.tabela--cartao): em vez de pares rótulo/valor, a linha
+  // vira um cartão que a tela compõe (flex com quebra; a tela dá order e flex-basis às células).
+  // Os rótulos de data-rotulo saem da vista, mas continuam no leitor de tela.
+  .tabela.tabela--cartao {
+    tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--esp-2);
+    }
+
+    tbody td {
+      display: block;
+      padding: 0;
+    }
+
+    tbody td[data-rotulo]::before {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 }

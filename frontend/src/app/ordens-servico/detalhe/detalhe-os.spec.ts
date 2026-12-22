@@ -32,6 +32,7 @@ function detalhe(extra: Partial<DetalheOs> = {}): DetalheOs {
     esp: {
       id: 'e-1',
       numero: 'ESP-10',
+      cliente: 'Secretaria Exemplo',
       saldoDisponivel: '86000.00',
       valorTotal: '200000.00',
       valorDestaOs: '14000.00',
@@ -261,7 +262,7 @@ describe('DetalheOs', () => {
       '01/01/2025',
       '31/12/2027',
       'ESP-10',
-      'R$ 86.000,00',
+      'Secretaria Exemplo',
       'Diretoria de Tecnologia',
       '01/02/2026',
       '31/12/2026',
@@ -997,7 +998,7 @@ describe('DetalheOs', () => {
   });
 
   describe('horas por item', () => {
-    it('cada item tem perfil, horas, trilho de saldo relativo ao maior item, consumo e legenda', async () => {
+    it('cada item tem perfil, horas, trilho com a parte do item na OS, consumo e legenda', async () => {
       const os = detalhe();
       os.itens[1].horasConsumidas = '5.000000';
       await abrir(os);
@@ -1010,7 +1011,7 @@ describe('DetalheOs', () => {
       ]);
       const trilhos = itens.map((i) => i.querySelector('.barra') as HTMLElement);
       expect(trilhos.every((t) => t.classList.contains('barra--saldo'))).toBe(true);
-      expect(trilhos.map((t) => t.style.width)).toEqual(['100%', '50%']);
+      expect(trilhos.map((t) => t.style.width)).toEqual(['66.67%', '33.33%']);
       expect(
         trilhos.map((t) => (t.querySelector('.barra__parte') as HTMLElement).style.width),
       ).toEqual(['20%', '10%']);
@@ -1041,7 +1042,7 @@ describe('DetalheOs', () => {
       const trilhos = itens.map((i) => i.querySelector('.barra') as HTMLElement);
       expect(trilhos.every((t) => t.classList.contains('barra--devolvida'))).toBe(true);
       expect(trilhos.some((t) => t.classList.contains('barra--saldo'))).toBe(false);
-      expect(trilhos.map((t) => t.style.width)).toEqual(['100%', '50%']);
+      expect(trilhos.map((t) => t.style.width)).toEqual(['66.67%', '33.33%']);
       expect(trilhos.some((t) => t.querySelector('.barra__parte'))).toBe(false);
       expect(el.querySelector('.por-item')?.textContent).not.toContain('Saldo');
       expect(el.querySelector('.por-item')?.textContent).not.toContain('consumidas');
@@ -1068,13 +1069,18 @@ describe('DetalheOs', () => {
       expect(el.querySelectorAll('.por-item .barra--saldo').length).toBe(2);
     });
 
-    it('item com horas fracionadas fica proporcional ao maior (7,25 de 120 h)', async () => {
-      const os = detalhe();
+    it('o trilho bate com o "% da OS" da legenda (120 e 7,25 de 127,25 h)', async () => {
+      const os = detalhe({ horasTotais: '127.250000' });
       os.itens[0].horas = '120.000000';
       os.itens[1].horas = '7.250000';
       await abrir(os);
       const trilhos = Array.from(el.querySelectorAll<HTMLElement>('.por-item__item .barra'));
-      expect(trilhos.map((t) => t.style.width)).toEqual(['100%', '6.04%']);
+      expect(trilhos.map((t) => t.style.width)).toEqual(['94.3%', '5.7%']);
+      const itens = Array.from(el.querySelectorAll<HTMLElement>('.por-item__item'));
+      expect(itens.map((i) => texto('.por-item__legenda', i).split(' · ')[0])).toEqual([
+        '94% da OS',
+        '5% da OS',
+      ]);
     });
   });
 
@@ -1108,7 +1114,7 @@ describe('DetalheOs', () => {
       await abrir();
       expect(texto('#titulo-parte')).toBe('Parte desta OS na ESP e no contrato');
       expect(linhasParte()).toEqual([
-        ['ESP-10 R$ 200.000,00 na ESP', '', 'R$ 14.000,00', 'R$ 100.000,00', 'R$ 86.000,00'],
+        ['ESP-10 Secretaria Exemplo · R$ 200.000,00', '', 'R$ 14.000,00', 'R$ 100.000,00', 'R$ 86.000,00'],
         [
           'Contrato CT-01/2025 · Analista de Sistemas 1.000,00 h no contrato',
           '',
@@ -1127,7 +1133,7 @@ describe('DetalheOs', () => {
       // O nome em negrito e o total embaixo, em small.
       const nomes = Array.from(el.querySelectorAll('.parte__tabela tbody th.parte__nome'));
       expect(nomes.map((n) => [texto('b', n), texto('small', n)])).toEqual([
-        ['ESP-10', 'R$ 200.000,00 na ESP'],
+        ['ESP-10', 'Secretaria Exemplo · R$ 200.000,00'],
         ['Contrato CT-01/2025 · Analista de Sistemas', '1.000,00 h no contrato'],
         ['Contrato CT-01/2025 · Desenvolvedor', '2.000,00 h no contrato'],
       ]);
@@ -1247,7 +1253,7 @@ describe('DetalheOs', () => {
       );
       expect(linhasParte().map((l) => l[2])).toEqual(['R$ 0,00', '0,00 h', '0,00 h']);
       expect(linhasParte()[0]).toEqual([
-        'ESP-10 R$ 200.000,00 na ESP',
+        'ESP-10 Secretaria Exemplo · R$ 200.000,00',
         '',
         'R$ 0,00',
         'R$ 100.000,00',
@@ -1270,7 +1276,7 @@ describe('DetalheOs', () => {
         ['Projeto', 'PRJ-01 Portal'],
         ['Fornecedor', 'Alfa Sistemas Ltda'],
         ['Contrato', 'CT-01/2025 Vigência 01/01/2025 a 31/12/2027'],
-        ['ESP', 'ESP-10 Saldo disponível R$ 86.000,00'],
+        ['ESP', 'ESP-10 Secretaria Exemplo'],
         ['Unidade', 'Diretoria de Tecnologia'],
         ['Processo SEI', '359.00000001/2026-01'],
         ['Vigência da OS', '01/02/2026 a 31/12/2026'],

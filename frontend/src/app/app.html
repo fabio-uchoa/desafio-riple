@@ -7,8 +7,15 @@
       routerLink="/ordens-servico"
       routerLinkActive
       ariaCurrentWhenActive="page"
-      >Ordens de serviço</a
-    >
+      >Ordens de serviço
+      @if (totalOs() !== null) {
+        <span class="casco__contagem"
+          ><span class="visualmente-oculto">(</span>{{ totalOs() }}<span class="visualmente-oculto">
+            OS)</span
+          ></span
+        >
+      }
+    </a>
     <a
       class="casco__link"
       routerLink="/"

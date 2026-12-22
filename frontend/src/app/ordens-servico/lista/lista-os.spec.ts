@@ -836,6 +836,9 @@ describe('ListaOs', () => {
 
       expect(texto(cancelada[4])).toBe('—');
       expect(cancelada[4].querySelector('.barra')).toBeNull();
+      // No cartão do celular esse traço some (a classe o esconde); as OS com consumo não a levam.
+      expect(cancelada[4].classList).toContain('lista-os__consumo--vazio');
+      expect(linhas[0].querySelectorAll('td')[4].classList).not.toContain('lista-os__consumo--vazio');
       expect(texto(cancelada[7].querySelector('.saldo__valor'))).toBe('—');
       expect(texto(cancelada[7].querySelector('small'))).toBe('horas devolvidas');
       expect(texto(cancelada[7])).toBe('— horas devolvidas');
@@ -904,6 +907,41 @@ describe('ListaOs', () => {
           cabecalhos.slice(1),
         );
       }
+    });
+
+    it('no celular vira cartão: cada célula leva a classe da coluna e o texto não muda', async () => {
+      const el = await abrir();
+      await responder(seis());
+      const tabela = el.querySelector('table') as HTMLTableElement;
+      // A variante cartão da empilhada: o CSS compõe o cartão pelas classes das células.
+      expect(tabela.classList).toContain('tabela--empilhada');
+      expect(tabela.classList).toContain('tabela--cartao');
+      for (const linha of linhasDaTabela(el)) {
+        expect(
+          [...linha.querySelectorAll('td')].map((td) =>
+            [...td.classList].find((c) => c.startsWith('lista-os__')),
+          ),
+        ).toEqual([
+          'lista-os__os',
+          'lista-os__situacao',
+          'lista-os__projeto',
+          'lista-os__vigencia',
+          'lista-os__consumo',
+          'lista-os__total',
+          'lista-os__consumidas',
+          'lista-os__saldo',
+          'lista-os__valor',
+        ]);
+      }
+      // "de saldo", "totais", "consumidas" e os "·" do cartão são só CSS (texto alternativo
+      // vazio): o leitor de tela ouve o rótulo de data-rotulo e o valor, como no computador.
+      const celulas = [...linhasDaTabela(el)[4].querySelectorAll('td')];
+      expect(celulas.slice(5).map((td) => [td.getAttribute('data-rotulo'), texto(td)])).toEqual([
+        ['Horas totais', '127,25 h'],
+        ['Consumidas', '0,00 h'],
+        ['Saldo', '127,25 h'],
+        ['Valor', 'R$ 14.000,00'],
+      ]);
     });
 
     it('põe roles explícitos na tabela empilhada', async () => {
