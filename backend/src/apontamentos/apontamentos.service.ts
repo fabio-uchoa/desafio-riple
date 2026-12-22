@@ -209,7 +209,8 @@ export class ApontamentosService {
     const motivo = justificativa.trim();
     return this.ds.transaction(async (m) => {
       const { osId, pessoaId } = await this.doGestor(m, g, id);
-      if (motivo.length < JUSTIFICATIVA_MINIMA) {
+      // Por caractere, como o banco conta: um emoji vale 1, não 2.
+      if ([...motivo].length < JUSTIFICATIVA_MINIMA) {
         throw new ErroRegra(
           'AP_JUSTIFICATIVA_CURTA',
           `A justificativa precisa ter pelo menos ${JUSTIFICATIVA_MINIMA} caracteres.`,
@@ -226,6 +227,13 @@ export class ApontamentosService {
       ]);
       // Pode ter sido decidido, editado ou excluído enquanto esperava as travas.
       const atual = await this.doGestor(m, g, id);
+      // Outro gestor levou para uma terceira OS: ela não está travada, então não dá para seguir.
+      if (atual.osId !== osId) {
+        throw new ErroRegra(
+          'AP_ALTERADO_AGORA',
+          'Outra pessoa acabou de alterar este lançamento. Confira e tente de novo.',
+        );
+      }
 
       // RN-29: o recusado não muda, e isso vem antes da situação da OS.
       if (atual.situacao === 'recusado') {

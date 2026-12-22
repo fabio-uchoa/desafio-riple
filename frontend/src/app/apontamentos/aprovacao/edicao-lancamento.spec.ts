@@ -211,6 +211,8 @@ describe('EdicaoLancamento', () => {
     );
     await atualizar();
     expect(texto(campo('form [role="alert"]'))).toBe('O item não tem saldo.');
+    // O botão ficou desabilitado durante o envio: o foco vai para o erro, não para o nada.
+    expect(document.activeElement).toBe(campo('form [role="alert"]'));
     expect(campo('#edicao-saida').value).toBe('20:00');
     expect(botao('Salvar alteração').disabled).toBe(false);
     expect(salvos).toBe(0);
@@ -234,6 +236,28 @@ describe('EdicaoLancamento', () => {
     expect(opcoes()).toEqual(['2/2026 · Analista de Sistemas', '3/2026 · Desenvolvedor']);
     expect(campo('#edicao-item').value).toBe('i1');
     expect(texto(el)).not.toContain('Os outros itens não carregaram.');
+  });
+
+  it('com outra ação da tela no ar, Salvar espera', async () => {
+    await montar();
+    preencher('#edicao-justificativa', MOTIVO);
+    fixture.componentRef.setInput('ocupado', true);
+    await atualizar();
+    expect(botao('Salvar alteração').disabled).toBe(true);
+    campo<HTMLFormElement>('form').dispatchEvent(new Event('submit'));
+    http.expectNone((r) => r.method === 'PUT');
+    fixture.componentRef.setInput('ocupado', false);
+    await atualizar();
+    expect(botao('Salvar alteração').disabled).toBe(false);
+  });
+
+  it('emoji conta como um caractere na justificativa', async () => {
+    await montar();
+    preencher('#edicao-justificativa', `${'x'.repeat(18)}\u{1F600}`);
+    await salvar();
+    expect(texto(campo('#ajuda-edicao-justificativa'))).toContain('19 de 20');
+    expect(texto(campo('#erro-edicao-justificativa'))).toContain('pelo menos 20');
+    http.expectNone((r) => r.method === 'PUT');
   });
 
   it('Cancelar avisa a tela, sem requisição', async () => {

@@ -40,11 +40,15 @@ const JUSTIFICATIVA_MAX = 500;
 
 type NomeCampo = CampoLancamento | 'justificativa';
 
+/** Por caractere, como o servidor conta: um emoji vale 1, não 2. */
+const caracteres = (texto: string): number => [...texto].length;
+
 function justificativaValida(c: AbstractControl<string>): ValidationErrors | null {
-  const tamanho = c.value.trim().length;
+  const texto = c.value.trim();
+  const tamanho = caracteres(texto);
   if (tamanho === 0) return { required: true };
   if (tamanho < JUSTIFICATIVA_MIN) return { curta: true };
-  return tamanho > JUSTIFICATIVA_MAX ? { longa: true } : null;
+  return texto.length > JUSTIFICATIVA_MAX ? { longa: true } : null;
 }
 
 function mensagemDaJustificativa(c: AbstractControl): string {
@@ -69,6 +73,8 @@ export class EdicaoLancamento implements OnInit {
   readonly lancamento = input.required<LancamentoDaFila>();
   /** A gravação está no ar; a tela segura as outras ações enquanto isso. */
   readonly salvando = model(false);
+  /** Outra ação ou uma recarga da tela está no ar: Salvar espera. */
+  readonly ocupado = input(false);
   readonly salvo = output();
   readonly cancelado = output();
 
@@ -124,7 +130,9 @@ export class EdicaoLancamento implements OnInit {
     return formatarMinutos(Math.max(item.saldoMinutos + devolvidos, 0));
   });
 
-  protected readonly digitados = computed(() => (this.valores().justificativa ?? '').trim().length);
+  protected readonly digitados = computed(() =>
+    caracteres((this.valores().justificativa ?? '').trim()),
+  );
   protected readonly minimo = JUSTIFICATIVA_MIN;
 
   constructor() {
@@ -176,7 +184,7 @@ export class EdicaoLancamento implements OnInit {
   }
 
   protected salvar(): void {
-    if (this.salvando()) return;
+    if (this.salvando() || this.ocupado()) return;
     this.tentou.set(true);
     if (this.form.invalid) {
       this.cdr.detectChanges();
@@ -201,6 +209,9 @@ export class EdicaoLancamento implements OnInit {
         error: (e: unknown) => {
           this.salvando.set(false);
           this.erroServidor.set(mensagemDeErro(e));
+          // O botão estava desabilitado durante o envio: sem isto, o foco cairia no body.
+          this.cdr.detectChanges();
+          this.focar('.edicao__erro');
         },
       });
   }

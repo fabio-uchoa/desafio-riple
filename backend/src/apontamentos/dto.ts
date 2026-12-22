@@ -5,11 +5,14 @@ const horaSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM');
 
+/** Data AAAA-MM-DD; o ano 0000 passa no zod, mas não existe no PostgreSQL. */
+const dataSchema = z.iso.date().regex(/^(?!0000)/, 'Data inválida');
+
 // O zod confere só forma e tipos (400). Saldo, limite do dia, horário, datas e alocação
 // são regras de negócio (422) e ficam no serviço.
 export const entradaApontamentoSchema = z.object({
   itemOsId: z.uuid(),
-  data: z.iso.date(),
+  data: dataSchema,
   entrada: horaSchema,
   saida: horaSchema,
   atividade: z.string().trim().min(1).max(1000),
@@ -34,8 +37,8 @@ export const filtrosFilaSchema = z.object({
   situacao: z.enum(['pendente', 'aprovado']),
   /** Número da OS, N/AAAA. */
   os: z.string().max(20).optional(),
-  inicio: z.iso.date().optional(),
-  fim: z.iso.date().optional(),
+  inicio: dataSchema.optional(),
+  fim: dataSchema.optional(),
 });
 
 export type FiltrosFila = z.infer<typeof filtrosFilaSchema>;

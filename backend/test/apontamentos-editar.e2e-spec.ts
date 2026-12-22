@@ -231,7 +231,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     );
     expect(res.status).toBe(422);
     expect(res.body.codigo).toBe('AP_SEM_SALDO');
-    // O limite do dia também não conta o próprio lançamento: 1200 no dia cabe.
+    // O tamanho exato do saldo cabe.
     await editar(
       id,
       entrada({ itemOsId: itemD, entrada: '08:00', saida: '16:15' }),
@@ -625,6 +625,92 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     }
     return todos;
   }
+
+  /** Segura as linhas dadas, dispara o pedido, espera ele parar na trava, muda e solta. */
+  async function mudarEnquantoEspera<T>(
+    travar: string,
+    mudar: string,
+    params: unknown[],
+    pedido: () => Promise<T>,
+  ): Promise<T> {
+    const outro = ds.createQueryRunner();
+    await outro.connect();
+    await outro.startTransaction();
+    await outro.query(travar);
+    const resposta = pedido();
+    try {
+      for (let i = 0; ; i++) {
+        const [{ n }] = await ds.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        if (n > 0) break;
+        if (i > 100) throw new Error('Tempo esgotado esperando o pedido.');
+        await new Promise((ok) => setTimeout(ok, 20));
+      }
+      await outro.query(mudar, params);
+    } finally {
+      await outro.commitTransaction();
+      await outro.release();
+    }
+    return resposta;
+  }
+
+  it('aprovar e recusar esperam a troca de item em curso e valem para o lançamento novo', async () => {
+    const decisoes = [
+      { sufixo: '', corpo: { motivo: 'Falta detalhar' }, situacao: 'recusado' },
+      { sufixo: 'aprovar', corpo: {}, situacao: 'aprovado' },
+    ];
+    for (const [i, d] of decisoes.entries()) {
+      const id = await lancado({ data: `2026-12-0${i + 1}`, saida: '09:00' });
+      const res = await mudarEnquantoEspera(
+        'SELECT 1 FROM apontamentos FOR UPDATE',
+        'UPDATE apontamentos SET item_os_id = $2 WHERE id = $1',
+        [id, itemD],
+        () =>
+          (d.sufixo === 'aprovar'
+            ? comoPessoa(ana)
+                .post('/api/aprovacao/aprovar')
+                .send({ ids: [id] })
+            : comoPessoa(ana).post(`/api/aprovacao/${id}/recusar`).send(d.corpo)
+          ).then((r) => r),
+      );
+      expect(res.body).not.toHaveProperty('codigo');
+      expect(res.status).toBe(200);
+      expect((await linha(id)).situacao).toBe(d.situacao);
+    }
+  });
+
+  it('se outro gestor leva o lançamento para outra OS durante a espera, a edição pede para refazer', async () => {
+    const outraOs = await criarOs({ ...base(), numero: '2/2026' });
+    const itemOutra = await itemOs(outraOs, ids['Analista de Sistemas']);
+    await alocar(outraOs, itemOutra, carla);
+    const id = await lancado({ saida: '09:00' });
+    const res = await mudarEnquantoEspera(
+      'SELECT 1 FROM ordens_servico FOR UPDATE',
+      'UPDATE apontamentos SET item_os_id = $2 WHERE id = $1',
+      [id, itemOutra],
+      () => editar(id, entrada({ saida: '10:00' })).then((r) => r),
+    );
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({
+      codigo: 'AP_ALTERADO_AGORA',
+      mensagem:
+        'Outra pessoa acabou de alterar este lançamento. Confira e tente de novo.',
+    });
+    expect(await alteracoes(id)).toHaveLength(0);
+  });
+
+  it('emoji conta como um caractere na justificativa', async () => {
+    const id = await lancado({ saida: '09:00' });
+    const com = (justificativa: string) =>
+      comoPessoa(ana)
+        .put(`/api/aprovacao/${id}`)
+        .send({ ...entrada({ saida: '10:00' }), justificativa });
+    const res = await com(`${'x'.repeat(18)}\u{1F600}`).expect(422);
+    expect(res.body.codigo).toBe('AP_JUSTIFICATIVA_CURTA');
+    await com(`${'x'.repeat(19)}\u{1F600}`).expect(200);
+  });
 
   it('duas edições ao mesmo tempo não passam juntas do saldo do item', async () => {
     const um = await lancado({ data: '2026-12-01', saida: '09:00' });

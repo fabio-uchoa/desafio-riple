@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { ARVORE, foraDaUnidade, proprioLancamento } from './alcance.js';
 import type { FiltrosFila } from './dto.js';
@@ -112,17 +112,7 @@ export class AprovacaoService {
   ): Promise<{ aprovados: number }> {
     const unicos = [...new Set(ids)];
     return this.ds.transaction(async (m) => {
-      const linhas: LinhaTravada[] = await m.query(
-        `${ARVORE}
-         SELECT a.id, a.pessoa_id AS "pessoaId", a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
-           FROM apontamentos a
-           JOIN itens_os io ON io.id = a.item_os_id
-           JOIN ordens_servico o ON o.id = io.os_id
-          WHERE a.id = ANY($2::uuid[])
-          ORDER BY a.id
-            FOR UPDATE OF a`,
-        [g.unidadeId, unicos],
-      );
+      const linhas = await this.travar(m, g, unicos);
       if (linhas.length !== unicos.length) {
         throw new ErroRegra(
           'AP_LANCAMENTO_INEXISTENTE',
@@ -163,16 +153,7 @@ export class AprovacaoService {
           'Informe o motivo da recusa.',
         );
       }
-      const linhas: LinhaTravada[] = await m.query(
-        `${ARVORE}
-         SELECT a.id, a.pessoa_id AS "pessoaId", a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
-           FROM apontamentos a
-           JOIN itens_os io ON io.id = a.item_os_id
-           JOIN ordens_servico o ON o.id = io.os_id
-          WHERE a.id = $2
-            FOR UPDATE OF a`,
-        [g.unidadeId, id],
-      );
+      const linhas = await this.travar(m, g, [id]);
       // Excluído entre a checagem e a trava: some como não encontrado.
       if (linhas.length === 0) {
         throw new NotFoundException('Lançamento não encontrado.');
@@ -189,6 +170,30 @@ export class AprovacaoService {
       );
       return { id };
     });
+  }
+
+  /**
+   * Trava os lançamentos e só depois lê a OS de cada um: numa consulta só, quem espera uma edição
+   * que troca o item leria o item antigo, e o lançamento sumiria do resultado.
+   */
+  private async travar(
+    m: EntityManager,
+    g: PessoaAgindo,
+    ids: string[],
+  ): Promise<LinhaTravada[]> {
+    await m.query(
+      'SELECT 1 FROM apontamentos WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      [ids],
+    );
+    return m.query(
+      `${ARVORE}
+       SELECT a.id, a.pessoa_id AS "pessoaId", a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
+         FROM apontamentos a
+         JOIN itens_os io ON io.id = a.item_os_id
+         JOIN ordens_servico o ON o.id = io.os_id
+        WHERE a.id = ANY($2::uuid[])`,
+      [g.unidadeId, ids],
+    );
   }
 }
 

@@ -654,6 +654,29 @@ describe('Aprovacao', () => {
     );
   });
 
+  it('sair do campo com a data pela metade volta a mostrar o filtro que está valendo', async () => {
+    await montarEm('/?inicio=2026-12-01');
+    const inicio = campo<HTMLInputElement>('#filtro-inicio');
+    mudar('#filtro-inicio', '0202-12-01');
+    inicio.dispatchEvent(new Event('blur'));
+    await atualizar();
+    expect(inicio.value).toBe('2026-12-01');
+    http.expectNone((r) => r.url === '/api/aprovacao');
+  });
+
+  it('aprovar com uma edição aberta segura o Salvar dela', async () => {
+    await montarEm('/');
+    await abrirEdicao(0);
+    pedidoDosItens('a1').flush([]);
+    botao('Aprovar', linhas()[1]).click();
+    await atualizar();
+    expect(botao('Salvar alteração').disabled).toBe(true);
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    await responder(filaDe([PENDENTES[0], PENDENTES[2]]));
+    expect(botao('Salvar alteração').disabled).toBe(false);
+  });
+
   it('Limpar filtros tira OS e datas, mantém a aba e leva o foco para ela', async () => {
     await montarEm('/?situacao=aprovado&os=2/2026&fim=2026-12-31');
     botao('Limpar filtros').click();

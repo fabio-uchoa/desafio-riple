@@ -159,13 +159,10 @@
   line-clamp: 2;
 }
 
-.aprovacao__acoes {
-  text-align: right;
-  white-space: nowrap;
-
-  .botao + .botao {
-    margin-left: var(--esp-2);
-  }
+.aprovacao__botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--esp-2);
 }
 
 // A linha em recusa ou em edição e a de baixo dela dividem o mesmo fundo; o Recusar aberto (aria-expanded)
@@ -224,11 +221,21 @@
   gap: var(--esp-2);
 }
 
-// ---- área estreita: ações à esquerda no cartão ----
+// ---- janela média: três botões numa linha fariam a tabela rolar para o lado ----
 
-@container (max-width: 44rem) {
-  .aprovacao__acoes {
-    text-align: left;
+@container (max-width: 54rem) {
+  .aprovacao__botoes {
+    flex-wrap: wrap;
+    width: 10.5rem;
+    margin-left: auto;
+    padding: var(--esp-2) 0;
+  }
+}
+
+@container (max-width: 45rem) {
+  .tabela tr:not(.linha-recusa, .linha-edicao) > :is(th, td) {
+    padding-right: var(--esp-2);
+    padding-left: var(--esp-2);
   }
 }
 
@@ -267,19 +274,32 @@
     width: auto;
   }
 
-  .tabela td.aprovacao__acoes {
-    display: flex;
-    gap: var(--esp-2);
-    padding-top: var(--esp-2);
+  .tabela tr:not(.linha-recusa, .linha-edicao) > td {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  // O formulário não é o título do cartão: sem o tamanho e o peso da primeira célula.
+  .tabela.tabela--empilhada :is(.linha-recusa, .linha-edicao) td:first-child {
+    font-size: var(--fonte-md);
+    font-weight: 400;
+  }
+
+  .aprovacao__botoes {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: auto;
+    margin-left: 0;
+    padding: var(--esp-2) 0 0;
 
     .botao {
       flex: 1 1 0;
       max-width: 12rem;
     }
+  }
 
-    .botao + .botao {
-      margin-left: 0;
-    }
+  .tabela td.aprovacao__acoes {
+    display: block;
   }
 }
 

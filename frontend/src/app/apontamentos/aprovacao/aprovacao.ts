@@ -335,6 +335,13 @@ export class Aprovacao {
     this.navegar({ [nome]: campo.value || null });
   }
 
+  /** Saiu do campo com a data incompleta: ele volta a mostrar o filtro que está valendo. */
+  protected voltarData(nome: 'inicio' | 'fim', evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const incompleta = campo.validity.badInput || (campo.value !== '' && !lerData(campo.value));
+    if (incompleta) campo.value = this.filtros()[nome];
+  }
+
   protected limparFiltros(): void {
     this.navegar({ os: null, inicio: null, fim: null });
     // O botão some com os filtros; o foco vai para a aba em que a pessoa está.

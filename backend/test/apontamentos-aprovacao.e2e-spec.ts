@@ -271,6 +271,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
       await fila(ana, { situacao: 'recusado' }).expect(400);
       await fila(ana, { inicio: '03/12/2026' }).expect(400);
       await fila(ana, { fim: '2026-02-30' }).expect(400);
+      await fila(ana, { inicio: '0000-01-01' }).expect(400);
       await comoPessoa(ana).get('/api/aprovacao').expect(400);
     });
   });

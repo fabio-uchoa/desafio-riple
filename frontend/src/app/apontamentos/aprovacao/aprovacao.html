@@ -74,6 +74,7 @@
             [value]="filtros().inicio"
             [disabled]="filtrosPresos()"
             (change)="filtrarData('inicio', $event)"
+            (blur)="voltarData('inicio', $event)"
           />
         </label>
         <label class="aprovacao__filtro">
@@ -86,6 +87,7 @@
             [value]="filtros().fim"
             [disabled]="filtrosPresos()"
             (change)="filtrarData('fim', $event)"
+            (blur)="voltarData('fim', $event)"
           />
         </label>
         @if (temFiltro()) {
@@ -220,40 +222,42 @@
                 </td>
                 <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
                 <td role="cell" class="aprovacao__acoes">
-                  @if (emPendentes()) {
-                    <button
-                      type="button"
-                      class="botao botao--compacto"
-                      [disabled]="ocupado()"
-                      (click)="aprovarLinha(linha.p)"
-                    >
-                      Aprovar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="botao botao--compacto botao--perigo"
-                      [id]="'recusar-' + linha.p.id"
-                      [disabled]="ocupado()"
-                      [attr.aria-expanded]="recusando() === linha.p.id"
-                      (click)="pedirRecusa(linha.p)"
-                    >
-                      Recusar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
-                    </button>
-                  }
-                  @if (linha.avisoOs; as aviso) {
-                    <small class="aprovacao__aviso-os">{{ aviso }}</small>
-                  } @else {
-                    <button
-                      type="button"
-                      class="botao botao--compacto"
-                      [id]="'editar-' + linha.p.id"
-                      [disabled]="ocupado()"
-                      [attr.aria-expanded]="editando() === linha.p.id"
-                      (click)="pedirEdicao(linha.p)"
-                    >
-                      Editar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
-                    </button>
-                  }
+                  <div class="aprovacao__botoes">
+                    @if (emPendentes()) {
+                      <button
+                        type="button"
+                        class="botao botao--compacto"
+                        [disabled]="ocupado()"
+                        (click)="aprovarLinha(linha.p)"
+                      >
+                        Aprovar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="botao botao--compacto botao--perigo"
+                        [id]="'recusar-' + linha.p.id"
+                        [disabled]="ocupado()"
+                        [attr.aria-expanded]="recusando() === linha.p.id"
+                        (click)="pedirRecusa(linha.p)"
+                      >
+                        Recusar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
+                      </button>
+                    }
+                    @if (linha.avisoOs; as aviso) {
+                      <small class="aprovacao__aviso-os">{{ aviso }}</small>
+                    } @else {
+                      <button
+                        type="button"
+                        class="botao botao--compacto"
+                        [id]="'editar-' + linha.p.id"
+                        [disabled]="ocupado()"
+                        [attr.aria-expanded]="editando() === linha.p.id"
+                        (click)="pedirEdicao(linha.p)"
+                      >
+                        Editar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
+                      </button>
+                    }
+                  </div>
                 </td>
               </tr>
               @if (recusando() === linha.p.id) {
@@ -305,6 +309,7 @@
                       [attr.aria-label]="'Editar ' + linha.descricao"
                       [lancamento]="linha.p"
                       [(salvando)]="gravandoEdicao"
+                      [ocupado]="ocupado()"
                       (salvo)="edicaoSalva()"
                       (cancelado)="cancelarEdicao()"
                     />
