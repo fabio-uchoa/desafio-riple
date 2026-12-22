@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 
 const TABELAS = [
+  'apontamentos',
   'esp_movimentacoes',
   'alocacoes',
   'itens_os',

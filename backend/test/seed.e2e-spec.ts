@@ -104,4 +104,17 @@ describe('Dados de exemplo (e2e)', () => {
     expect(await resumo()).toEqual(primeira);
     expect(primeira.fornecedores).toEqual([{ n: 3 }]);
   });
+
+  it('papéis das pessoas', async () => {
+    await semearComOrdens(ds);
+    const linhas: { nome: string; papel: string }[] = await ds.query(
+      `SELECT nome, papel FROM pessoas ORDER BY nome`,
+    );
+    expect(linhas).toEqual([
+      { nome: 'Ana Souza', papel: 'gestor' },
+      { nome: 'Bruno Lima', papel: 'alocada' },
+      { nome: 'Carla Dias', papel: 'alocada' },
+      { nome: 'Diego Alves', papel: 'gestor' },
+    ]);
+  });
 });

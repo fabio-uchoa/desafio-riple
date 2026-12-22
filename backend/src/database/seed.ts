@@ -3,6 +3,7 @@ import { OrdensServicoService } from '../ordens-servico/ordens-servico.service.j
 import type { EntradaOs } from '../ordens-servico/dto.js';
 
 const TABELAS = [
+  'apontamentos',
   'esp_movimentacoes',
   'alocacoes',
   'itens_os',
@@ -77,17 +78,17 @@ async function semearCadeia(ds: DataSource): Promise<IdsCadeia> {
       null,
     );
 
-    const pessoas: [string, string, string][] = [
-      ['Ana Souza', 'ana.souza@exemplo.test', diretoriaTi],
-      ['Bruno Lima', 'bruno.lima@exemplo.test', gerencia],
-      ['Carla Dias', 'carla.dias@exemplo.test', coordenadoria],
-      ['Diego Alves', 'diego.alves@exemplo.test', diretoriaAdm],
+    const pessoas: [string, string, string, string][] = [
+      ['Ana Souza', 'ana.souza@exemplo.test', diretoriaTi, 'gestor'],
+      ['Bruno Lima', 'bruno.lima@exemplo.test', gerencia, 'alocada'],
+      ['Carla Dias', 'carla.dias@exemplo.test', coordenadoria, 'alocada'],
+      ['Diego Alves', 'diego.alves@exemplo.test', diretoriaAdm, 'gestor'],
     ];
     const idsPessoas: Record<string, string> = {};
-    for (const [nome, email, unidade] of pessoas) {
+    for (const [nome, email, unidade, papel] of pessoas) {
       idsPessoas[nome] = await id(
-        'INSERT INTO pessoas (nome, email, unidade_id) VALUES ($1, $2, $3)',
-        [nome, email, unidade],
+        'INSERT INTO pessoas (nome, email, unidade_id, papel) VALUES ($1, $2, $3, $4)',
+        [nome, email, unidade, papel],
       );
     }
 
