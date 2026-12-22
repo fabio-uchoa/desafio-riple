@@ -2,7 +2,7 @@
   <h1>Apontamentos</h1>
 </div>
 
-<!-- Lançar horas: data, item, horas e atividade numa faixa só, como no esboço do design. -->
+<!-- Lançar horas: data, item, entrada, saída e atividade numa faixa só. -->
 <section class="lancar" aria-labelledby="titulo-lancar">
   <div class="secao-cabecalho">
     <h2 id="titulo-lancar">{{ editando() ? 'Editar lançamento' : 'Lançar horas' }}</h2>
@@ -76,24 +76,38 @@
             <p class="campo__erro" id="erro-itemOsId">{{ msg }}</p>
           }
         </div>
-        <div class="campo lancar__horas">
-          <label class="campo__rotulo" for="campo-horas">Horas</label>
+        <div class="campo lancar__hora">
+          <label class="campo__rotulo" for="campo-entrada">Entrada</label>
           <input
-            id="campo-horas"
+            id="campo-entrada"
             class="campo__controle campo__controle--numero"
-            type="text"
-            autocomplete="off"
-            placeholder="7:30"
-            formControlName="horas"
-            aria-required="true"
-            [attr.aria-invalid]="invalido('horas') ? 'true' : null"
-            [attr.aria-describedby]="descricao('horas', 'ajuda-horas')"
+            type="time"
+            formControlName="entrada"
+            required
+            [attr.aria-invalid]="invalido('entrada') ? 'true' : null"
+            [attr.aria-describedby]="descricao('entrada')"
           />
-          <p class="visualmente-oculto" id="ajuda-horas">Horas e minutos, como 7:30.</p>
-          @if (erroDe('horas'); as msg) {
-            <p class="campo__erro" id="erro-horas">{{ msg }}</p>
+          @if (erroDe('entrada'); as msg) {
+            <p class="campo__erro" id="erro-entrada">{{ msg }}</p>
           }
         </div>
+        <div class="campo lancar__hora">
+          <label class="campo__rotulo" for="campo-saida">Saída</label>
+          <input
+            id="campo-saida"
+            class="campo__controle campo__controle--numero"
+            type="time"
+            formControlName="saida"
+            required
+            [attr.aria-invalid]="invalido('saida') ? 'true' : null"
+            [attr.aria-describedby]="descricao('saida')"
+          />
+          @if (erroDe('saida'); as msg) {
+            <p class="campo__erro" id="erro-saida">{{ msg }}</p>
+          }
+        </div>
+        <!-- Sempre na página, para o leitor de tela anunciar quando a conta muda. -->
+        <p class="lancar__conta" id="conta-horas" role="status">{{ conta() }}</p>
         <div class="campo lancar__atividade">
           <label class="campo__rotulo" for="campo-atividade">Atividade</label>
           <textarea
@@ -204,12 +218,13 @@
             {{
               nomeMes()
             }}
-            com horas e situação
+            com horário, horas e situação
           </caption>
           <thead role="rowgroup">
             <tr role="row">
               <th role="columnheader" scope="col">Data</th>
               <th role="columnheader" scope="col">OS e perfil</th>
+              <th role="columnheader" scope="col">Horário</th>
               <th role="columnheader" scope="col" class="numero">Horas</th>
               <th role="columnheader" scope="col">Situação</th>
               <th role="columnheader" scope="col">
@@ -231,6 +246,7 @@
                     }}<small class="mes__atividade">{{ linha.l.atividade }}</small></span
                   >
                 </td>
+                <td role="cell" data-rotulo="Horário" class="mes__horario">{{ linha.horario }}</td>
                 <td role="cell" data-rotulo="Horas" class="numero">
                   <span class="numero-estreito mes__horas">{{ linha.horas }}</span>
                 </td>
@@ -274,7 +290,7 @@
               </tr>
               @if (confirmando() === linha.l.id) {
                 <tr class="linha-confirmacao" role="row">
-                  <td colspan="5" role="cell">
+                  <td colspan="6" role="cell">
                     <div
                       class="confirmacao confirmacao--perigo"
                       role="group"

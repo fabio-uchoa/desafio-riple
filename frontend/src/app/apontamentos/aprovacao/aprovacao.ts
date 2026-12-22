@@ -21,6 +21,7 @@ import {
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
+import { formatarHorario } from '../jornada';
 import { Icone } from '../../icone';
 import { Sessao } from '../../acesso/sessao';
 import { AprovacaoApi, Pendente } from '../apontamentos.api';
@@ -42,6 +43,7 @@ interface LinhaPendente {
   p: Pendente;
   dia: string;
   item: string;
+  horario: string;
   horas: string;
   /** Complemento do nome dos botões: "o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026". */
   descricao: string;
@@ -119,6 +121,7 @@ export class Aprovacao {
         p,
         dia,
         item: `${p.os.numero} · ${p.perfil}`,
+        horario: formatarHorario(p),
         horas,
         descricao: `o lançamento de ${p.pessoa.nome}, ${horas} h em ${dia}, ${p.os.numero}`,
       };

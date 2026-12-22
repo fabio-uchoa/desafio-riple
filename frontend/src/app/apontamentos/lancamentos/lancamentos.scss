@@ -43,16 +43,29 @@
   color: var(--cor-texto-2);
 }
 
-// O formulário tem a largura da linha de data, item e horas; atividade e botão alinham nela.
+// O formulário tem a largura da linha de data, item, entrada e saída; atividade e botão alinham nela.
 .lancar__form {
   max-width: 48rem;
 }
 
-// Data, item e horas lado a lado; a atividade na linha de baixo, com a largura toda.
+// Data, item, entrada e saída lado a lado; a conta das horas e a atividade embaixo, com a largura toda.
 .lancar__campos {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) 7.5rem;
+  grid-template-columns: 11rem minmax(0, 1fr) 7.5rem 7.5rem;
   gap: var(--esp-4) var(--esp-5);
+}
+
+// A conta fica sob os campos de hora; vazia, não abre espaço na grade.
+.lancar__conta {
+  grid-column: 1 / -1;
+  font-size: var(--fonte-md);
+  text-align: right;
+  color: var(--cor-texto-2);
+  font-variant-numeric: tabular-nums;
+
+  &:empty {
+    margin-top: calc(-1 * var(--esp-4));
+  }
 }
 
 .lancar__atividade {
@@ -123,7 +136,8 @@
   color: var(--cor-texto);
 }
 
-.mes__dia {
+.mes__dia,
+.mes__horario {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -192,6 +206,10 @@
 @container (max-width: 44rem) {
   .lancar__campos {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lancar__conta {
+    text-align: left;
   }
 
   .mes__acoes {

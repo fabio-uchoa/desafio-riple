@@ -80,7 +80,7 @@
     <div class="tabela-rolagem" role="region" aria-label="Lançamentos pendentes" tabindex="0">
       <table class="tabela tabela--empilhada" role="table">
         <caption class="visualmente-oculto">
-          Lançamentos pendentes com pessoa, OS, horas e atividade
+          Lançamentos pendentes com pessoa, OS, horário, horas e atividade
         </caption>
         <thead role="rowgroup">
           <tr role="row">
@@ -90,6 +90,7 @@
             <th role="columnheader" scope="col">Data</th>
             <th role="columnheader" scope="col">Pessoa</th>
             <th role="columnheader" scope="col">OS e perfil</th>
+            <th role="columnheader" scope="col">Horário</th>
             <th role="columnheader" scope="col" class="numero">Horas</th>
             <th role="columnheader" scope="col">Atividade</th>
             <th role="columnheader" scope="col">
@@ -121,6 +122,9 @@
               <td role="cell" data-rotulo="Data" class="aprovacao__dia">{{ linha.dia }}</td>
               <td role="cell" data-rotulo="Pessoa">{{ linha.p.pessoa.nome }}</td>
               <td role="cell" data-rotulo="OS e perfil">{{ linha.item }}</td>
+              <td role="cell" data-rotulo="Horário" class="aprovacao__horario">
+                {{ linha.horario }}
+              </td>
               <td role="cell" data-rotulo="Horas" class="numero">
                 <span class="numero-estreito aprovacao__horas">{{ linha.horas }}</span>
               </td>
@@ -151,7 +155,7 @@
             </tr>
             @if (recusando() === linha.p.id) {
               <tr class="linha-recusa" role="row">
-                <td colspan="7" role="cell">
+                <td colspan="8" role="cell">
                   <div class="recusa" role="group" [attr.aria-label]="'Recusar ' + linha.descricao">
                     <div class="campo recusa__campo">
                       <label class="campo__rotulo" for="campo-motivo">Motivo da recusa</label>

@@ -20,7 +20,8 @@ describe('ApontamentosApi', () => {
   const entrada: EntradaLancamento = {
     itemOsId: 'i1',
     data: '2026-12-22',
-    minutos: 450,
+    entrada: '08:00',
+    saida: '16:30',
     atividade: 'Ajuste no relatório',
   };
 
