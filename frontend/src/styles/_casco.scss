@@ -198,6 +198,12 @@
     }
   }
 
+  // Na entrada só há a primeira linha: sem as áreas vazias, a barra não ganha um vão embaixo.
+  .casco:not(:has(.casco__conta)) {
+    grid-template-areas: 'marca hoje';
+    padding-bottom: var(--esp-4);
+  }
+
   .casco__marca {
     grid-area: marca;
     margin: 0;

@@ -502,7 +502,7 @@ Quando duas partes ficam lado a lado, uma divisória vertical de 1px em altura i
 A densidade é de ferramenta: linha de tabela com 3rem, cabeçalho de tabela com 2.375rem, controle com 2.5rem e controle compacto com 2.125rem. As células têm 0.75rem de respiro lateral, e a primeira e a última têm 1.25rem. O formulário usa grupos de duas colunas de campos (vão de 1rem por 1.5rem). Com 60rem ou mais de contêiner, a legenda do grupo vai para uma coluna de 12rem à esquerda, com 2.5rem de vão.
 
 Pontos de quebra (janela):
-- **48rem:** o principal. Abaixo dele, o casco vira barra no topo (marca e data na primeira linha, navegação em pílulas na segunda), o conteúdo fica com 1rem de respiro lateral, as tabelas de dados empilham e os grupos ficam em uma coluna.
+- **48rem:** o principal. Abaixo dele, o casco vira barra no topo (marca e data na primeira linha, conta e "Sair" na segunda, navegação em pílulas na terceira), o conteúdo fica com 1rem de respiro lateral, as tabelas de dados empilham e os grupos ficam em uma coluna.
 - **72rem e 86rem:** a conta. Até 86rem ela encolhe e continua em linha com os sinais; até 72rem os sinais e o divisor somem, e os termos viram uma grade (duas colunas no celular).
 - **75rem:** as duas colunas do detalhe empilham e os vínculos passam de quatro para duas colunas.
 
@@ -559,13 +559,18 @@ Campos brancos com borda média e rótulo sempre visível em cima.
 - **Seletor solto** (`.seletor`): o filtro de projeto na barra da folha, com 2.25rem. O "Alocar pessoa" na linha usa `.seletor--compacto`, com 2.125rem e 0.84375rem.
 
 ### Navigation
-- **Casco** (`.casco`): coluna grafite com a marca no topo, os links ("Ordens de serviço", "Situação dos serviços") e, no pé, o rótulo "Hoje" com a data em número estreito. Não há bloco de usuário, porque não há login.
+- **Casco** (`.casco`): coluna grafite com a marca no topo, os links ("Ordens de serviço", "Situação dos serviços") e, no pé, o rótulo "Hoje" com a data em número estreito. Abaixo da data, separada por um Fio do Casco, vem a conta. Na entrada, sem sessão, ficam só a marca e a data.
+- **Conta** (`.casco__conta`): nome em 0.875rem/600 branco, perfil em 0.8125rem na Névoa do Casco e o botão "Sair" (`.casco__sair`), sem fundo, com contorno de 1px na névoa e 2.125rem de altura (2.75rem no celular).
 - **Link do casco** (`.casco__link`): 2.625rem de altura, 0.9375rem, peso 500 e Névoa do Casco; no hover, fundo #252b34 e texto branco. O ativo (`aria-current="page"`) é a aba de papel com texto grafite em peso 600.
 - **Contagem do casco** (`.casco__contagem`): o total de OS à direita do link, em número estreito de peso 700; cobalto na aba ativa, névoa fora dela.
 - **Foco no casco:** anel branco por dentro (-2px); na aba ativa, cobalto.
 - **Casco no celular:** abaixo de 48rem vira barra no topo, com links de 2.75rem que dividem a linha e o ativo em pílula de papel.
 - **Voltar** (`.voltar`): acima do título, a seta "voltar" do `Icone` mais o nome da página de cima ("Ordens de serviço"; na edição, a OS), em 0.875rem e tinta de apoio. A seta recua 3px para alinhar a ponta com o texto. No hover, tinta com sublinhado.
 - **Abas** (`.abas`): filtros de situação dentro da barra da folha, com 3.375rem de altura (2.75rem no celular), 26px entre os textos e contagem em número estreito de 1rem. A aba ativa (`aria-current`, `aria-pressed` ou `aria-selected`) fica em tinta e peso 600, com a contagem em cobalto e um traço de 2px em cobalto sob o texto, por cima do fio da barra. Sem espaço, as abas quebram em mais linhas em vez de rolar. O foco vai para dentro (-2px).
+
+### Entrada
+- **Entrada** (`.entrada`): o formulário direto no papel, sem caixa, numa coluna de 22rem no terço de cima da tela, ao lado do casco. Título "Entrar", e-mail, senha e o botão principal na largura dos campos. Aqui os controles têm 2.75rem e texto de 1rem, para o celular não dar zoom ao focar.
+- **Erro da entrada:** campo vazio leva mensagem embaixo dele; recusa da API vai na faixa `.alerta--erro`, acima dos campos, com o foco de volta na senha.
 
 ### Tables
 A folha é o único contêiner branco; a tabela é real, com `<caption>` e `th scope="col"`.

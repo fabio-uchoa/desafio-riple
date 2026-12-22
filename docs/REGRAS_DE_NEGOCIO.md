@@ -40,6 +40,9 @@ Fontes possíveis: código do repositório de referência, curso "Riple para bai
 | RN-20 | Ordem de serviço | O saldo de horas da OS é horas totais menos horas consumidas. O consumo arredonda cada apontamento ao minuto antes de somar e conta os apontamentos enviados, validados, nas duas exceções de lançamento manual e importados pendentes. | `docs/CALCULO_SALDO_OS.md` §1 e §2 | Parcial: a fórmula do saldo está pronta, mas o consumo vale sempre 0 porque ainda não há apontamento |
 | RN-21 | Ordem de serviço | A OS pode ser por horas, por pontos de função, mista ou provisória (cadastrada antes do número oficial, com aprovação do admin). | `docs/REGRAS_NEGOCIO_COMPLETO.md` §8 (OS provisória); `docs/CALCULO_SALDO_OS.md` §1 | Fora do escopo: só OS por horas |
 | RN-22 | Ordem de serviço | A OS ativa gera alerta de consumo a partir de um percentual das horas totais (parâmetro do sistema, 70% por padrão) e o alerta é crítico a partir de 85%. O Riple avisa também por notificação e, a partir de 80%, por e-mail. Não há alerta por prazo da vigência. | `supabase/functions/check-os-alerts` (só OS ativas; parâmetro `percentual_alerta_os`); `docs/user_stories/US-073_Edge_Check_OS_Alerts.md` | Parcial: a lista e o detalhe marcam a OS ativa em atenção a partir de 70% e em crítico a partir de 85%, com teste. O percentual é fixo, sem parâmetro, e não há notificação nem e-mail. Como o consumo ainda é 0 (RN-20), nenhum alerta aparece nos dados de exemplo |
+| RN-23 | Acesso e perfis | A pessoa entra com e-mail e senha, os dois obrigatórios. Conta inativa não entra e recebe a orientação de procurar o administrador. O Riple também aceita Gov.br. | `docs/user_stories/US-026_Login_Usuario.md` (RN-001, RN-002) | Implementada para e-mail e senha: API e tela, com teste. Gov.br fora do escopo |
+| RN-24 | Acesso e perfis | Os quatro perfis principais são administrador, gestor, gestor do fornecedor e ATE. Gestor e gestor do fornecedor são paralelos: nenhum está acima do outro. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §3 | Implementada: perfis e permissões na API, com teste de cada perfil em cada rota |
+| RN-25 | Acesso e perfis | O gestor alcança a própria unidade e as que ficam abaixo dela; o administrador alcança tudo. | `docs/REGRAS_NEGOCIO_COMPLETO.md` §3 | Parcial: o administrador, sim. O gestor vê e altera as OS de todas as unidades (DN-09) |
 
 ## Decisões nossas
 
@@ -55,6 +58,10 @@ Comportamentos que o Riple não documenta e que decidimos de forma provisória. 
 | DN-06 | A ESP da OS é obrigatória. No Riple ela é opcional, mas recomendada (`docs/REGRAS_NEGOCIO_COMPLETO.md` §8, RN-OS003). | A trava de saldo (RN-17) precisa de uma ESP onde comprometer o valor da OS | 21/12/2026 |
 | DN-07 | Com pessoas alocadas, a OS não troca de contrato, projeto nem ESP. A pessoa remove as alocações antes. A tela já mostra esses campos travados com o motivo. | Trocar o contrato tiraria os itens, e com eles as alocações. Para projeto e ESP usamos a mesma trava, por simplicidade. A documentação não trata o caso | 21/12/2026 |
 | DN-08 | Os perfis do contrato são uma lista simples, sem grupos. No Riple há grupos de perfil, e só os subperfis recebem alocação (`docs/user_stories/US-068_Gestao_Itens_OS.md`). | Simplificação para caber na semana: com lista simples, todo perfil pode receber alocação | 21/12/2026 |
+| DN-09 | O gestor vê e altera as OS de todas as unidades, sem o recorte da RN-25. | Simplificação aceita pelo Fabio para esta entrega | 22/12/2026 |
+| DN-10 | O ATE só consulta as OS em que está alocado. As outras respondem "não encontrada", como se não existissem. | Não revela a existência de uma OS a quem não participa dela | 22/12/2026 |
+| DN-11 | As permissões de cada perfil ficam no código (`backend/src/acesso/permissoes.ts`). Quem tem mais de um perfil soma as permissões. No Riple elas ficam no banco e são editáveis pela tela. | Não há tela de permissões nesta entrega | 22/12/2026 |
+| DN-12 | A sessão termina após 8 horas sem uso ou 7 dias no total. São aceitas 10 tentativas de entrada por e-mail e IP, e 60 por IP, a cada 15 minutos. | Valores nossos, não encontrados na documentação do Riple | 22/12/2026 |
 
 ## Dúvidas em aberto
 
@@ -68,3 +75,4 @@ Comportamentos que ainda não foram confirmados. Vão para Victor ou João Pedro
 - [ ] DN-06: tornar a ESP da OS obrigatória é aceitável? No Riple ela é opcional.
 - [ ] DN-08: dá para seguir sem grupos de perfil na demonstração, ou os grupos mudam alguma regra que o cliente vai querer ver?
 - [ ] Quem pode ser alocado: a regra de unidades fala em pessoas da unidade do contrato (RN-U005), e a regra da OS fala em pessoas da unidade da OS (RN-OS012). Qual vale? Hoje o projeto segue a unidade da OS.
+- [ ] O ATE pode ver, dentro da OS em que está alocado, os valores em reais e os saldos do contrato e da ESP? Hoje ele vê o detalhe completo.

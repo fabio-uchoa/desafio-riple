@@ -39,7 +39,7 @@ Pré-requisitos: Node.js 22 ou mais novo, npm e Docker com Docker Compose.
 
    A conexão usa os valores padrão do `docker-compose.yml`. Para mudar, copie `backend/.env.example` para `backend/.env` e ajuste.
 
-   Com o banco no ar, carregue os dados de exemplo (fictícios) em `backend/`. O comando limpa as tabelas e insere sempre o mesmo conjunto, então pode rodar de novo quando quiser:
+   Com o banco no ar, carregue os dados de exemplo (fictícios) e os [logins de teste](#logins-de-teste) em `backend/`. O comando limpa as tabelas e insere sempre o mesmo conjunto, então pode rodar de novo quando quiser (quem estiver com sessão aberta precisa entrar de novo):
 
    ```bash
    npm run seed
@@ -53,13 +53,34 @@ Pré-requisitos: Node.js 22 ou mais novo, npm e Docker com Docker Compose.
    npm start
    ```
 
-4. Abra http://localhost:4200. A tela inicial, "Situação dos serviços", mostra se a API e o banco estão funcionando. O menu "Ordens de serviço" leva ao módulo de OS.
+4. Abra http://localhost:4200 e entre com um dos logins de teste. O menu "Situação dos serviços" mostra se a API e o banco estão funcionando.
 
 O front encaminha toda chamada `/api` para a API (`frontend/proxy.conf.json`), então não há configuração de CORS. A API aplica as migrations sozinha ao subir.
 
+## Logins de teste
+
+Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem recuperação de senha.
+
+| Perfil | E-mail | Senha | O que faz |
+| --- | --- | --- | --- |
+| Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera |
+| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Vê todas as OS, cria e altera |
+| Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Entra, mas ainda não tem telas |
+| ATE | `ate@exemplo.test` | `Ate@2026` | Só consulta as OS em que está alocado (3/2026 e 6/2026) |
+| ATE, conta inativa | `inativo@exemplo.test` | `Inativo@2026` | Não entra: vê o aviso de conta inativa |
+
+Estas senhas são públicas e servem só para uso local. Com `NODE_ENV=production`, o seed exige a variável `SENHA_EXEMPLOS`, que vira a senha de todas as contas, e para com erro se ela faltar.
+
+### Como o login funciona
+
+- A sessão fica no PostgreSQL, e o navegador recebe só um cookie que o JavaScript não lê. Sair encerra a sessão na hora. Ela também termina após 8 horas sem uso ou 7 dias no total.
+- Toda rota da API exige login, exceto entrar, sair e `GET /api/health`. A API é quem decide o que cada perfil pode; a tela só esconde o que não vai funcionar.
+- São aceitas 10 tentativas por e-mail e IP a cada 15 minutos (e 60 por IP). Depois disso, a API responde 429.
+- O cookie exige HTTPS. O navegador abre exceção para `localhost`; por outro endereço sem HTTPS (como o IP da máquina na rede), o login não se mantém.
+
 ## O que já funciona: Ordem de Serviço
 
-Ainda não há login: toda tela age como administrador. Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
+Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
 
 Ainda não existe apontamento, então as horas consumidas valem 0 em toda OS e as barras de consumo aparecem vazias.
 
@@ -67,6 +88,7 @@ Ainda não existe apontamento, então as horas consumidas valem 0 em toda OS e a
 
 | Endereço | O que a pessoa faz |
 | --- | --- |
+| `/entrar` | Entra com e-mail e senha e volta à página que tinha pedido |
 | `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
@@ -75,6 +97,8 @@ Ainda não existe apontamento, então as horas consumidas valem 0 em toda OS e a
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
 ### Roteiro de demonstração (com os dados de exemplo)
+
+Entre como administrador. No fim, saia e entre como ATE para mostrar a mesma tela só com as OS dele e sem ações.
 
 1. Na lista, mostre a conta das OS em andamento, o gráfico de horas por OS e os filtros da tabela.
 2. Abra a OS `2/2026`: prazo quase no fim e nenhuma hora consumida, e a parte dela no contrato `0001` e na `ESP-001`.
@@ -90,6 +114,9 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | Método e rota | O que faz |
 | --- | --- |
 | `GET /api/health` | Diz se a API e o banco estão no ar |
+| `POST /api/auth/entrar` | Entra com `{ email, senha }`, abre a sessão e devolve a conta, com perfis e permissões |
+| `GET /api/auth/eu` | Devolve a conta da sessão |
+| `POST /api/auth/sair` | Encerra a sessão |
 | `GET /api/contratos` | Contratos com fornecedor, vigência e itens, com as horas ainda disponíveis em cada item |
 | `GET /api/projetos` | Projetos com as ESPs e o saldo disponível de cada uma |
 | `GET /api/unidades` | Unidades com a unidade-mãe |
@@ -103,7 +130,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `POST /api/ordens-servico/:id/itens/:itemOsId/alocacoes` | Aloca uma pessoa num item |
 | `DELETE /api/ordens-servico/:id/itens/:itemOsId/alocacoes/:pessoaId` | Remove a alocação |
 
-Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400 e registro inexistente responde 404.
+Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
 
 ### Testes
 
