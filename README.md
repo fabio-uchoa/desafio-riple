@@ -57,6 +57,19 @@ Pré-requisitos: Node.js 22 ou mais novo, npm e Docker com Docker Compose.
 
 O front encaminha toda chamada `/api` para a API (`frontend/proxy.conf.json`), então não há configuração de CORS. A API aplica as migrations sozinha ao subir.
 
+## Publicação no Railway
+
+O `Dockerfile` da raiz gera uma imagem só: a API entrega também o front compilado, na mesma origem, então não há CORS nem segundo serviço. O `railway.json` diz ao Railway para usar esse arquivo e conferir `/api/health` antes de trocar de versão.
+
+O projeto no Railway precisa de um PostgreSQL e de um serviço ligado a este repositório, com estas variáveis:
+
+| Variável | Valor |
+| --- | --- |
+| `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` | Os dados do PostgreSQL do projeto |
+| `CARREGAR_EXEMPLOS` | `true` para inserir os dados fictícios quando o banco estiver vazio. Banco com dados nunca é alterado |
+
+As migrations rodam sozinhas ao subir. Como ainda não há login, quem tiver o endereço pode ver e alterar os dados: use só dados fictícios.
+
 ## O que já funciona: Ordem de Serviço
 
 Ainda não há login: toda tela age como administrador. Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
