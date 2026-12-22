@@ -1,8 +1,9 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { Entrar } from './acesso/entrar';
 import { exigePermissao, exigeSessao, soVisitante } from './acesso/guardas';
 import { SemAcesso } from './acesso/sem-acesso';
-import { CONSULTAR_OS } from './acesso/sessao';
+import { CONSULTAR_OS, Sessao, telaInicial } from './acesso/sessao';
 import { SituacaoServicos } from './situacao/situacao-servicos';
 import { ListaOs } from './ordens-servico/lista/lista-os';
 import { FormularioOs } from './ordens-servico/formulario/formulario-os';
@@ -19,4 +20,12 @@ export const routes: Routes = [
   { path: 'ordens-servico/nova', component: FormularioOs, canActivate: gerenciaOs },
   { path: 'ordens-servico/:id/editar', component: FormularioOs, canActivate: gerenciaOs },
   { path: 'ordens-servico/:id', component: DetalheDaOs, canActivate: consultaOs },
+  // Endereço que não existe: a tela inicial do perfil, ou a entrada.
+  {
+    path: '**',
+    redirectTo: () => {
+      const conta = inject(Sessao).usuario();
+      return conta ? telaInicial(conta) : '/entrar';
+    },
+  },
 ];

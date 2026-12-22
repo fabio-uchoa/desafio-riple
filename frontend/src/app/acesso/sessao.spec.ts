@@ -140,6 +140,7 @@ describe('destinoAoEntrar', () => {
     'javascript:alert(1)',
     '/entrar',
     '/entrar?voltar=/x',
+    '/sem-acesso',
   ])('ignora %s e usa a tela inicial', (voltar) => {
     expect(destinoAoEntrar(ADMIN, voltar)).toBe('/ordens-servico');
   });

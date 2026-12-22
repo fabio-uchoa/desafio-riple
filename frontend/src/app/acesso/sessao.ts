@@ -89,6 +89,7 @@ export function telaInicial(conta: Conta): string {
  * "//site" e "/\site" começam com barra, mas o navegador os lê como outro site.
  */
 export function destinoAoEntrar(conta: Conta, voltar: string | null): string {
-  const interno = voltar !== null && /^\/(?![/\\])/.test(voltar) && !/^\/entrar\b/.test(voltar);
+  const interno =
+    voltar !== null && /^\/(?![/\\])/.test(voltar) && !/^\/(entrar|sem-acesso)\b/.test(voltar);
   return interno ? voltar : telaInicial(conta);
 }

@@ -21,7 +21,13 @@ import { permissoesDe, type Perfil, type Permissao } from './permissoes.js';
 import { UsuariosRepositorio, type Usuario } from './usuarios.repositorio.js';
 
 const entradaSchema = z.object({
-  email: z.string().trim().min(1).max(320),
+  // O PostgreSQL não aceita o caractere nulo em texto.
+  email: z
+    .string()
+    .trim()
+    .min(1)
+    .max(320)
+    .refine((email) => !email.includes('\0')),
   senha: z.string().min(1).max(1000),
 });
 type Entrada = z.infer<typeof entradaSchema>;

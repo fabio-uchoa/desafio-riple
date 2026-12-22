@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { catchError, filter, of, startWith, switchMap } from 'rxjs';
@@ -30,7 +30,11 @@ export class App {
   protected readonly totalOs = signal<number | null>(null);
 
   protected readonly saindo = signal(false);
-  protected readonly erroAoSair = signal(false);
+  /** Vale só para a conta que tentou sair: se a conta muda, o aviso some. */
+  protected readonly erroAoSair = linkedSignal({
+    source: this.sessao.usuario,
+    computation: () => false,
+  });
 
   constructor() {
     this.router.events

@@ -1,9 +1,10 @@
 import { minutes, normalizeIp, type ThrottlerOptions } from '@nestjs/throttler';
+import { normalizarEmail } from './usuarios.repositorio.js';
 
 /** E-mail do corpo, normalizado. O limite roda antes da validação, então pode vir qualquer coisa. */
 function emailDoCorpo(req: { body?: { email?: unknown } }): string {
   const email = req.body?.email;
-  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return typeof email === 'string' ? normalizarEmail(email) : '';
 }
 
 /**

@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { confiarNosProxies } from '../src/proxies.js';
 import { semearAcessos } from '../src/database/acessos.js';
 import { semear } from '../src/database/seed.js';
 import { COOKIE } from './helpers/acesso.js';
@@ -144,6 +146,46 @@ describe('Autenticação (e2e)', () => {
       mensagem: 'Requisições demais. Tente de novo mais tarde.',
     });
     await entrar('gestor@exemplo.test', 'Gestor@2026').expect(200);
+  });
+
+  it('um caractere parecido com "i" não abre outra contagem para a mesma conta', async () => {
+    // O banco reduz "İ" a "i"; se a busca seguisse o banco, cada grafia renderia 10 tentativas.
+    const res = await entrar('admİn@exemplo.test', 'Admin@2026').expect(401);
+    expect(res.body).toEqual(INVALIDAS);
+  });
+
+  it('caractere nulo no e-mail é entrada malformada, não erro do servidor', async () => {
+    await entrar('a\u0000b@exemplo.test', 'x').expect(400);
+  });
+
+  it('entrar de novo troca a sessão: o cookie antigo deixa de valer', async () => {
+    const antigo = cookieDe(await entrar('ate@exemplo.test', 'Ate@2026'));
+    const res = await entrar('admin@exemplo.test', 'Admin@2026')
+      .set('Cookie', antigo)
+      .expect(200);
+    await eu(antigo).expect(401);
+    await eu(cookieDe(res)).expect(200);
+  });
+
+  it('atrás de um proxy confiável, cada IP de origem tem a própria contagem', async () => {
+    confiarNosProxies(app as NestExpressApplication, '1');
+    const de = (ip: string) =>
+      entrar('admin@exemplo.test', 'errada').set('X-Forwarded-For', ip);
+    for (let i = 0; i < 10; i++) await de('203.0.113.1').expect(401);
+    await de('203.0.113.1').expect(429);
+    await de('203.0.113.2').expect(401);
+  });
+
+  it('sem proxy configurado, o cabeçalho de origem não engana o limite', async () => {
+    confiarNosProxies(app as NestExpressApplication, undefined);
+    for (let i = 0; i < 10; i++) {
+      await entrar('admin@exemplo.test', 'errada')
+        .set('X-Forwarded-For', `203.0.113.${i}`)
+        .expect(401);
+    }
+    await entrar('admin@exemplo.test', 'errada')
+      .set('X-Forwarded-For', '203.0.113.99')
+      .expect(429);
   });
 
   it('sem login, só a saúde e a entrada respondem', async () => {

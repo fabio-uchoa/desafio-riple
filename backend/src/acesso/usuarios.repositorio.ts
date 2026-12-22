@@ -12,6 +12,14 @@ export interface Usuario {
   perfis: Perfil[];
 }
 
+/**
+ * O e-mail na busca e na contagem de tentativas. Os dois têm de usar esta mesma conversão: o banco
+ * reduz algumas letras de outro jeito, e cada grafia ganharia uma contagem nova.
+ */
+export function normalizarEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 const SELECAO = `
   SELECT u.id, u.nome, u.email, u.ativo, u.pessoa_id AS "pessoaId",
          u.senha_hash AS "senhaHash",
@@ -32,7 +40,7 @@ export class UsuariosRepositorio {
   comSenhaPorEmail(
     email: string,
   ): Promise<{ usuario: Usuario; senhaHash: string } | null> {
-    return this.buscar('lower(u.email) = lower($1)', email);
+    return this.buscar('lower(u.email) = $1', normalizarEmail(email));
   }
 
   private async buscar(condicao: string, valor: string) {

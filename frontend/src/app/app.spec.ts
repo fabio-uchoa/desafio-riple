@@ -7,6 +7,7 @@ import { Component, EnvironmentProviders, Provider, signal } from '@angular/core
 import { App } from './app';
 import { formatarData } from './formatacao';
 import { dataLocalIso, fixarHoje, RELOGIO, Relogio } from './ordens-servico/situacao-os';
+import { Sessao } from './acesso/sessao';
 import { ADMIN, ATE, comSessao, FORNECEDOR } from './acesso/sessao-de-teste';
 
 @Component({ template: '' })
@@ -205,6 +206,24 @@ describe('App', () => {
       'Não foi possível sair. Tente de novo.',
     );
     expect(el.querySelector('.casco__conta-nome')).not.toBeNull();
+  });
+
+  it('o aviso de saída não passa para a conta seguinte', async () => {
+    await configurar();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.casco__sair')!.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/sair')
+      .flush('x', { status: 500, statusText: 'x' });
+    await fixture.whenStable();
+    expect(el.querySelector('.casco__conta [role=alert]')).not.toBeNull();
+
+    TestBed.inject(Sessao).definir(ATE);
+    await fixture.whenStable();
+    expect(el.querySelector('.casco__conta-nome')?.textContent?.trim()).toBe('Bruno Lima');
+    expect(el.querySelector('.casco__conta [role=alert]')).toBeNull();
   });
 
   it('sem sessão, o casco fica só com a marca e a data', async () => {

@@ -75,7 +75,7 @@ Estas senhas são públicas e servem só para uso local. Com `NODE_ENV=productio
 
 - A sessão fica no PostgreSQL, e o navegador recebe só um cookie que o JavaScript não lê. Sair encerra a sessão na hora. Ela também termina após 8 horas sem uso ou 7 dias no total.
 - Toda rota da API exige login, exceto entrar, sair e `GET /api/health`. A API é quem decide o que cada perfil pode; a tela só esconde o que não vai funcionar.
-- São aceitas 10 tentativas por e-mail e IP a cada 15 minutos (e 60 por IP). Depois disso, a API responde 429.
+- São aceitas 10 tentativas por e-mail e IP a cada 15 minutos (e 60 por IP). Depois disso, a API responde 429. Se a API ficar atrás de proxy, defina `PROXIES_CONFIAVEIS` com o número exato de proxies: sem isso, todos contam como o mesmo IP.
 - O cookie exige HTTPS. O navegador abre exceção para `localhost`; por outro endereço sem HTTPS (como o IP da máquina na rede), o login não se mantém.
 
 ## O que já funciona: Ordem de Serviço
