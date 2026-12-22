@@ -28,8 +28,6 @@ export const ROTULOS_PERFIL: Record<Perfil, string> = {
   ate: 'ATE',
 };
 
-export const CONSULTAR_OS: readonly Permissao[] = ['os:consultar_todas', 'os:consultar_alocadas'];
-
 const BASE = '/api/auth';
 
 /**
@@ -88,7 +86,9 @@ export class Sessao {
 
 /** A primeira tela de cada perfil. */
 export function telaInicial(conta: Conta): string {
-  return CONSULTAR_OS.some((p) => conta.permissoes.includes(p)) ? '/ordens-servico' : '/sem-acesso';
+  if (conta.permissoes.includes('os:consultar_todas')) return '/ordens-servico';
+  if (conta.permissoes.includes('apontamento:lancar')) return '/apontamentos';
+  return '/sem-acesso';
 }
 
 /**

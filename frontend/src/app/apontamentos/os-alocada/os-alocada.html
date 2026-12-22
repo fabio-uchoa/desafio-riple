@@ -1,0 +1,74 @@
+<a class="voltar" routerLink="/apontamentos"><svg appIcone="voltar"></svg>Apontamentos</a>
+
+@if (os(); as os) {
+  <h1 class="titulo-os">
+    <span><span class="titulo-os__prefixo">OS</span> {{ os.numero }}</span
+    >&ngsp;<span [class]="'situacao situacao--' + os.situacao">{{ os.rotuloSituacao }}</span>
+  </h1>
+  <dl class="ficha">
+    <div>
+      <dt>Projeto</dt>
+      <dd>{{ os.projeto }}</dd>
+    </div>
+    <div>
+      <dt>Vigência</dt>
+      <dd>
+        {{ os.vigencia }} <small>{{ os.prazo }}</small>
+      </dd>
+    </div>
+  </dl>
+
+  <section class="secao" aria-labelledby="titulo-itens">
+    <div class="secao-cabecalho">
+      <h2 id="titulo-itens">Itens em que você está alocado</h2>
+    </div>
+    <div class="folha">
+      <table class="tabela tabela--empilhada itens" role="table" aria-labelledby="titulo-itens">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Perfil</th>
+            <th role="columnheader" scope="col" class="numero">Horas do item</th>
+            <th role="columnheader" scope="col" class="numero">Consumidas</th>
+            <th role="columnheader" scope="col" class="numero">Saldo</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @for (i of os.itens; track i.id) {
+            <tr role="row">
+              <td role="cell">{{ i.perfil }}</td>
+              <td role="cell" class="numero" data-rotulo="Horas do item">
+                <span>{{ i.horas }}</span>
+              </td>
+              <td role="cell" class="numero" data-rotulo="Consumidas">
+                <span
+                  >{{ i.consumidas }} <small>{{ i.percentual }}</small></span
+                >
+              </td>
+              <td role="cell" class="numero" data-rotulo="Saldo">
+                <b>{{ i.saldo }}</b>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <div class="cabecalho-pagina"><h1>Ordem de serviço</h1></div>
+  @if (erro(); as e) {
+    <div class="alerta alerta--erro" role="alert">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ e.mensagem }}</p>
+      @if (!e.naoEncontrada) {
+        <button type="button" class="botao" (click)="tentarDeNovo()">Tentar de novo</button>
+      }
+      <a class="botao" routerLink="/apontamentos">Voltar aos apontamentos</a>
+    </div>
+  } @else {
+    <div class="esqueleto" aria-busy="true">
+      <span class="visualmente-oculto">Carregando...</span>
+      @for (n of [1, 2, 3]; track n) {
+        <div class="esqueleto__linha"></div>
+      }
+    </div>
+  }
+}

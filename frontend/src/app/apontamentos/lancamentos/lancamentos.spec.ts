@@ -5,6 +5,7 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { fixarHoje } from '../../ordens-servico/situacao-os';
 import { Conta, Sessao } from '../../acesso/sessao';
 import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
@@ -109,6 +110,7 @@ describe('Lancamentos', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         fixarHoje('2026-12-22'),
         comSessao(CARLA),
       ],
@@ -176,6 +178,17 @@ describe('Lancamentos', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it('o número da OS em cada lançamento, em qualquer situação, abre a OS da pessoa', async () => {
+    await montar();
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('.linha-lancamento .mes__item a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(
+      MES.lancamentos.map(() => '/apontamentos/os/os2'),
+    );
+    expect(links[0].textContent?.trim()).toBe('2/2026');
+    expect(links[0].getAttribute('aria-label')).toBe('Abrir a OS 2/2026');
+    expect(el.querySelector('.mes__item')?.textContent).toContain('2/2026 · Analista de Sistemas');
+  });
 
   it('mostra os três lançamentos com situação e o motivo do recusado', async () => {
     await montar();

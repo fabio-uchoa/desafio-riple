@@ -21,17 +21,14 @@
   </div>
 } @else if (linhas().length === 0) {
   <div class="vazio">
+    <p class="vazio__frase">Nenhuma ordem de serviço cadastrada.</p>
     @if (gerencia()) {
-      <p class="vazio__frase">Nenhuma ordem de serviço cadastrada.</p>
       <p class="vazio__ensina">
         Crie a primeira OS para acompanhar o saldo de horas e alocar pessoas nos itens.
       </p>
       <a class="botao botao--principal" routerLink="/ordens-servico/nova"
         ><svg appIcone="mais"></svg>Nova OS</a
       >
-    } @else {
-      <p class="vazio__frase">Você não está alocado em nenhuma ordem de serviço.</p>
-      <p class="vazio__ensina">Quando alguém alocar você em um item de OS, ela aparece aqui.</p>
     }
   </div>
 } @else {
@@ -77,140 +74,8 @@
     </div>
   </div>
 
-  <!-- A visão, depois de um fio: as horas de cada OS em andamento e a contagem por situação. -->
-  <div class="visao">
-    <section class="visao__horas" aria-labelledby="titulo-horas-os">
-      <div class="secao-cabecalho">
-        <h2 id="titulo-horas-os">Horas por OS</h2>
-        @if (grafico(); as g) {
-          <span class="secao-cabecalho__meta">{{ g.meta }}</span>
-        }
-      </div>
-
-      @if (grafico(); as g) {
-        <!-- Rótulos (links) e desenho dividem as mesmas linhas por subgrid; o desenho é um
-             role="img" só, com a descrição completa, e os links ficam fora dele. -->
-        <div
-          class="horas-os"
-          [style.--linhas]="g.barras.length"
-          [style.--linhas-celular]="g.barras.length * 2"
-        >
-          <ul class="horas-os__rotulos">
-            @for (b of g.barras; track b.os.id; let i = $index) {
-              <li
-                class="horas-os__rotulo"
-                [style.--linha]="i + 1"
-                [style.--linha-celular]="i * 2 + 1"
-              >
-                <a
-                  class="numero-estreito lista-os__link"
-                  [routerLink]="['/ordens-servico', b.os.id]"
-                  >{{ b.os.numero }}</a>&ngsp;<small>{{ b.os.fornecedor.razaoSocial }}</small>
-              </li>
-            }
-          </ul>
-          <div class="horas-os__grafico" role="img" [attr.aria-label]="g.descricao">
-            @for (b of g.barras; track b.os.id; let i = $index) {
-              <div
-                class="horas-os__plot"
-                [style.--linha]="i + 1"
-                [style.--linha-celular]="i * 2 + 2"
-                [style.--comprimento]="b.comprimento"
-              >
-                <!-- A grade mede a escala: a coluna menos a reserva da anotação. -->
-                <span class="horas-os__grade">
-                  @for (m of g.escala.marcas; track m.valor) {
-                    <i [style.left]="m.posicao"></i>
-                  }
-                </span>
-                <!-- A barra mede as horas totais na escala: o cobalto é o consumido e o azul claro
-                     do fundo, o saldo. Embaixo, um trilho fino do mesmo comprimento com o prazo
-                     decorrido em grafite e um traço no fim (100% do prazo). -->
-                <span class="horas-os__barra">
-                  <span class="barra barra--saldo barra--grossa horas-os__horas">
-                    <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
-                  </span>
-                  <span class="barra barra--tempo horas-os__prazo">
-                    <span class="barra__parte" [style.width]="b.prazo.largura"></span>
-                  </span>
-                </span>
-                <!-- A anotação à direita da barra: o consumo, o aviso da RN-22 ou a pausa da
-                     suspensa e, por último, o prazo em tom secundário. -->
-                <span class="horas-os__nota">
-                  <span
-                    class="horas-os__percentual"
-                    [class.horas-os__percentual--critico]="b.alerta === 'critico'"
-                    [class.horas-os__percentual--atencao]="b.alerta === 'atencao'"
-                    >{{ b.percentual }}</span>&ngsp;
-                  @if (b.aviso; as aviso) {
-                    <span
-                      class="aviso aviso--compacto"
-                      [class.aviso--critico]="b.alerta === 'critico'"
-                      [class.aviso--atencao]="b.alerta === 'atencao'"
-                      ><svg appIcone="alerta"></svg>{{ aviso }}</span
-                    >&ngsp;
-                  }
-                  @if (b.suspensa) {
-                    <span class="horas-os__suspensa"><svg appIcone="pausa"></svg>Suspensa</span
-                    >&ngsp;
-                  }
-                  <span class="horas-os__prazo-texto">prazo {{ b.prazo.percentual }}%</span>
-                </span>
-              </div>
-            }
-            <div
-              class="horas-os__eixo"
-              [style.--linha]="g.barras.length + 1"
-              [style.--linha-celular]="g.barras.length * 2 + 1"
-            >
-              @for (m of g.escala.marcas; track m.valor) {
-                <span [style.left]="m.posicao">{{ m.rotulo }}</span>
-              }
-            </div>
-          </div>
-        </div>
-        <ul class="chave horas-os__chave" aria-label="Legenda">
-          <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
-          <li class="chave__item"><i class="amostra amostra--saldo"></i>Saldo</li>
-          <li class="chave__item">
-            <i class="amostra amostra--tempo amostra--traco"></i>Prazo decorrido
-          </li>
-        </ul>
-      } @else {
-        <p class="visao__nada">Nenhuma OS ativa ou suspensa.</p>
-      }
-    </section>
-
-    <section class="visao__situacao" aria-labelledby="titulo-por-situacao">
-      <div class="secao-cabecalho">
-        <h2 id="titulo-por-situacao">Por situação</h2>
-        <span class="secao-cabecalho__meta">{{ linhas().length }} OS</span>
-      </div>
-      <!-- Um segmento por OS, na cor do ponto da situação, agrupados na ordem da lista. -->
-      <div class="unidades" role="img" [attr.aria-label]="descricaoSituacoes()">
-        @for (os of unidades(); track os.id) {
-          <i [class]="'amostra amostra--' + os.situacao"></i>
-        }
-      </div>
-      <!-- Ponto e rótulo, os números das OS e a contagem à direita. -->
-      <ul class="por-situacao">
-        @for (g of porSituacao(); track g.situacao) {
-          <li [class.por-situacao--zero]="g.quantidade === 0">
-            <span [class]="'situacao por-situacao__rotulo situacao--' + g.situacao">{{
-              g.nome
-            }}</span>&ngsp;
-            @if (g.numeros) {
-              <small class="por-situacao__numeros">{{ g.numeros }}</small>&ngsp;
-            }
-            <span class="numero-estreito por-situacao__contagem">{{ g.quantidade }}</span>
-          </li>
-        }
-      </ul>
-    </section>
-  </div>
-
   <section class="folha lista-os__folha" aria-labelledby="titulo-lista">
-    <h2 id="titulo-lista" class="visualmente-oculto">Lista de OS</h2>
+    <h2 #titulo id="titulo-lista" class="visualmente-oculto" tabindex="-1">Lista de OS</h2>
     <div class="folha__ferramentas lista-os__ferramentas">
       <div class="abas" role="group" aria-label="Filtrar por situação">
         @for (item of abas(); track item.valor) {
@@ -225,128 +90,152 @@
           </button>
         }
       </div>
-      <label class="visualmente-oculto" for="lista-os-projeto">Projeto</label>
-      <select id="lista-os-projeto" class="seletor" (change)="filtrarProjeto($event)">
-        <option value="" [selected]="filtroProjeto() === ''">Todos os projetos</option>
-        @for (p of projetos(); track p.codigo) {
-          <option [value]="p.codigo" [selected]="p.codigo === filtroProjeto()">
-            {{ p.codigo }} {{ p.nome }}
-          </option>
-        }
-      </select>
+      <div class="lista-os__filtros">
+        <label class="visualmente-oculto" for="lista-os-numero">Número da OS</label>
+        <input
+          id="lista-os-numero"
+          class="entrada-filtro lista-os__busca"
+          type="search"
+          placeholder="Número da OS"
+          autocomplete="off"
+          [value]="busca()"
+          (input)="buscarNumero($event)"
+        />
+        <label class="visualmente-oculto" for="lista-os-projeto">Projeto</label>
+        <select id="lista-os-projeto" class="seletor" (change)="filtrarProjeto($event)">
+          <option value="" [selected]="filtroProjeto() === ''">Todos os projetos</option>
+          @for (p of projetos(); track p.codigo) {
+            <option [value]="p.codigo" [selected]="p.codigo === filtroProjeto()">
+              {{ p.codigo }} {{ p.nome }}
+            </option>
+          }
+        </select>
+      </div>
     </div>
-    <p class="visualmente-oculto lista-os__status" role="status">
-      {{ linhasVisiveis().length }} OS na lista
-    </p>
+    <p class="visualmente-oculto lista-os__status" role="status">{{ contagem() }}</p>
 
     @if (linhasVisiveis().length > 0) {
-      <div class="tabela-rolagem" role="region" aria-labelledby="titulo-lista" tabindex="0">
-        <table class="tabela tabela--empilhada tabela--cartao" role="table">
-          <caption class="visualmente-oculto">
-            Ordens de serviço com situação, vigência, consumo e saldo de horas
-          </caption>
-          <thead role="rowgroup">
+      <!-- Larguras fixas em %: a tabela nunca rola para o lado. Na área estreita, cada linha vira
+           um cartão (lista-os.scss), com o nome da coluna (data-rotulo) ao lado do valor. -->
+      <table class="tabela lista-os__tabela" role="table">
+        <caption class="visualmente-oculto">
+          Ordens de serviço com situação, vigência, horas, saldo e valor
+        </caption>
+        <colgroup>
+          <col class="lista-os__col-os" />
+          <col class="lista-os__col-situacao" />
+          <col class="lista-os__col-projeto" />
+          <col class="lista-os__col-vigencia" />
+          <col class="lista-os__col-horas" />
+          <col class="lista-os__col-saldo" />
+          <col class="lista-os__col-valor" />
+        </colgroup>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">OS</th>
+            <th role="columnheader" scope="col">Situação</th>
+            <th role="columnheader" scope="col">Projeto e fornecedor</th>
+            <th role="columnheader" scope="col">Vigência</th>
+            <th role="columnheader" scope="col">Horas</th>
+            <th role="columnheader" scope="col" class="numero">Saldo</th>
+            <th role="columnheader" scope="col" class="numero">Valor</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @for (l of linhasVisiveis(); track l.os.id) {
             <tr role="row">
-              <th role="columnheader" scope="col">OS</th>
-              <th role="columnheader" scope="col">Situação</th>
-              <th role="columnheader" scope="col" class="lista-os__projeto">
-                Projeto e fornecedor
-              </th>
-              <th role="columnheader" scope="col">Vigência</th>
-              <th role="columnheader" scope="col">Consumo</th>
-              <th role="columnheader" scope="col" class="numero">Horas totais</th>
-              <th role="columnheader" scope="col" class="numero">Consumidas</th>
-              <th role="columnheader" scope="col" class="numero">Saldo</th>
-              <th role="columnheader" scope="col" class="numero">Valor</th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            <!-- No celular, a linha vira um cartão compacto (lista-os.scss): a classe de cada
-                 célula diz onde ela entra; os rótulos de data-rotulo ficam só no leitor de tela. -->
-            @for (l of linhasVisiveis(); track l.os.id) {
-              <tr role="row">
-                <td role="cell" class="lista-os__os">
-                  <a
-                    class="numero-estreito lista-os__link"
-                    [routerLink]="['/ordens-servico', l.os.id]"
-                    >{{ l.os.numero }}</a
-                  >
-                </td>
-                <td role="cell" data-rotulo="Situação" class="lista-os__situacao">
-                  <span [class]="'situacao situacao--' + l.os.situacao">{{
-                    l.rotuloSituacao
-                  }}</span>
-                </td>
-                <td role="cell" data-rotulo="Projeto e fornecedor" class="lista-os__projeto">
-                  <span
-                    >{{ l.os.projeto.codigo }}
-                    <small>{{ l.os.fornecedor.razaoSocial }}</small></span
-                  >
-                </td>
-                <!-- Vigência em duas linhas: o início e, embaixo, "a" mais o fim. -->
-                <td role="cell" data-rotulo="Vigência" class="lista-os__vigencia">
-                  <span
-                    ><span class="lista-os__inicio">{{ l.inicio }}</span
-                    >&ngsp;<small>a {{ l.fim }}</small></span
-                  >
-                </td>
-                <td
-                  role="cell"
-                  data-rotulo="Consumo"
-                  class="lista-os__consumo"
-                  [class.lista-os__consumo--vazio]="!l.consumo"
+              <td role="cell">
+                <a
+                  class="numero-estreito lista-os__link"
+                  [routerLink]="['/ordens-servico', l.os.id]"
+                  >{{ l.os.numero }}</a
                 >
-                  @if (l.consumo; as c) {
-                    <span class="uso">
-                      <span class="barra barra--fina uso__barra" aria-hidden="true">
-                        <span class="barra__parte" [style.width]="c.largura"></span>
-                      </span>
-                      <span
-                        class="uso__percentual"
-                        [class.uso__percentual--critico]="l.alerta === 'critico'"
-                        [class.uso__percentual--atencao]="l.alerta === 'atencao'"
-                        >{{ c.percentual }}</span
-                      >
+              </td>
+              <td role="cell">
+                <span [class]="'situacao situacao--' + l.os.situacao">{{ l.rotuloSituacao }}</span>
+              </td>
+              <td role="cell" data-rotulo="Projeto">
+                <div>
+                  {{ l.os.projeto.codigo }} <small>{{ l.os.fornecedor.razaoSocial }}</small>
+                </div>
+              </td>
+              <td role="cell" data-rotulo="Vigência">
+                <div>
+                  {{ l.vigencia }} <small class="lista-os__prazo">{{ l.prazo }}</small>
+                </div>
+              </td>
+              <td role="cell" data-rotulo="Horas">
+                <div>
+                  @if (l.uso; as uso) {
+                    <span class="barra barra--saldo lista-os__barra" aria-hidden="true">
+                      <span class="barra__parte" [style.width]="uso.largura"></span>
                     </span>
-                    @if (l.rotuloAlerta; as rotulo) {
-                      &ngsp;<span
-                        class="aviso aviso--compacto uso__aviso"
-                        [class.aviso--critico]="l.alerta === 'critico'"
-                        [class.aviso--atencao]="l.alerta === 'atencao'"
-                        ><svg appIcone="alerta"></svg>{{ rotulo }}</span
-                      >
-                    }
-                  } @else {
-                    <span class="apagado">—</span>
                   }
-                </td>
-                <td role="cell" class="numero lista-os__total" data-rotulo="Horas totais">
-                  <span>{{ l.horasTotais }}</span>
-                </td>
-                <td role="cell" class="numero lista-os__consumidas" data-rotulo="Consumidas">
-                  <span>{{ l.consumidas }}</span>
-                </td>
-                <td role="cell" class="numero lista-os__saldo" data-rotulo="Saldo">
-                  <!-- Cancelada: sem saldo; as horas voltaram ao contrato. -->
-                  <span
-                    class="saldo"
-                    [class.saldo--secundario]="l.exibicao.saldoSecundario"
-                    [class.saldo--cancelada]="l.cancelada"
-                    [class.saldo--critico]="l.alerta === 'critico'"
-                  >
-                    <span class="saldo__valor">{{ l.exibicao.saldo }}</span>
-                    @if (l.cancelada) {
-                      &ngsp;<small>horas devolvidas</small>
-                    }
-                  </span>
-                </td>
-                <td role="cell" class="numero lista-os__valor" data-rotulo="Valor">
-                  <span>{{ l.valor }}</span>
-                </td>
-              </tr>
+                  {{ l.horas }}
+                  @if (l.uso; as uso) {
+                    <small
+                      class="lista-os__uso"
+                      [class.lista-os__uso--critico]="l.alerta === 'critico'"
+                      [class.lista-os__uso--atencao]="l.alerta === 'atencao'"
+                      >{{ uso.texto }}</small
+                    >
+                  }
+                </div>
+              </td>
+              <td role="cell" class="numero" data-rotulo="Saldo">
+                <div
+                  class="saldo"
+                  [class.saldo--secundario]="l.exibicao.saldoSecundario"
+                  [class.saldo--critico]="l.alerta === 'critico'"
+                >
+                  {{ l.saldo }}
+                  @if (l.cancelada) {
+                    <!-- Sem saldo: as horas voltaram ao contrato. -->
+                    <small>horas devolvidas</small>
+                  }
+                </div>
+              </td>
+              <td role="cell" class="numero lista-os__valor" data-rotulo="Valor">
+                <div>{{ l.valor }}</div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="lista-os__pe">
+        <!-- O leitor de tela já ouve a contagem no role="status". -->
+        <span class="lista-os__contagem" aria-hidden="true">{{ contagem() }}</span>
+        @if (paginas().length > 1) {
+          <nav class="lista-os__paginas" aria-label="Páginas da lista de OS">
+            <button
+              type="button"
+              class="botao botao--compacto"
+              [disabled]="pagina() === 1"
+              (click)="irParaPagina(pagina() - 1)"
+            >
+              Anterior
+            </button>
+            @for (n of paginas(); track n) {
+              <button
+                type="button"
+                class="botao botao--compacto lista-os__pagina"
+                [attr.aria-label]="'Página ' + n"
+                [attr.aria-current]="n === pagina() ? 'page' : null"
+                (click)="irParaPagina(n)"
+              >
+                {{ n }}
+              </button>
             }
-          </tbody>
-        </table>
+            <button
+              type="button"
+              class="botao botao--compacto"
+              [disabled]="pagina() === paginas().length"
+              (click)="irParaPagina(pagina() + 1)"
+            >
+              Próxima
+            </button>
+          </nav>
+        }
       </div>
     } @else {
       <div class="lista-os__sem-resultado">

@@ -20,6 +20,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
@@ -105,7 +106,6 @@ function nomeDoMes(mes: string): string {
 interface LinhaLancamento {
   l: Lancamento;
   dia: string;
-  item: string;
   horario: string;
   horas: string;
   rotuloSituacao: string;
@@ -133,7 +133,7 @@ type NomeCampo = keyof Formulario['controls'];
  */
 @Component({
   selector: 'app-lancamentos',
-  imports: [ReactiveFormsModule, Icone],
+  imports: [ReactiveFormsModule, RouterLink, Icone],
   templateUrl: './lancamentos.html',
   styleUrl: './lancamentos.scss',
 })
@@ -256,7 +256,6 @@ export class Lancamentos {
       return {
         l,
         dia: formatarData(l.data).slice(0, 5),
-        item: `${l.os.numero} · ${l.perfil}`,
         horario: formatarHorario(l),
         horas: formatarMinutos(l.minutos),
         rotuloSituacao: ROTULOS_SITUACAO[l.situacao],

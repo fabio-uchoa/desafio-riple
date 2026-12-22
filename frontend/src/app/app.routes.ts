@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { Entrar } from './acesso/entrar';
 import { exigePermissao, exigeSessao, soVisitante } from './acesso/guardas';
 import { SemAcesso } from './acesso/sem-acesso';
-import { CONSULTAR_OS, Sessao, telaInicial } from './acesso/sessao';
+import { Sessao, telaInicial } from './acesso/sessao';
 import { SituacaoServicos } from './situacao/situacao-servicos';
 import { ListaOs } from './ordens-servico/lista/lista-os';
 import { FormularioOs } from './ordens-servico/formulario/formulario-os';
@@ -11,7 +11,7 @@ import { DetalheDaOs } from './ordens-servico/detalhe/detalhe-os';
 import { Lancamentos } from './apontamentos/lancamentos/lancamentos';
 import { Aprovacao } from './apontamentos/aprovacao/aprovacao';
 
-const consultaOs = [exigePermissao(...CONSULTAR_OS)];
+const consultaOs = [exigePermissao('os:consultar_todas')];
 const gerenciaOs = [exigePermissao('os:gerenciar')];
 
 export const routes: Routes = [
@@ -26,6 +26,11 @@ export const routes: Routes = [
     path: 'apontamentos',
     component: Lancamentos,
     canActivate: [exigePermissao('apontamento:lancar')],
+  },
+  {
+    path: 'apontamentos/os/:id',
+    loadComponent: () => import('./apontamentos/os-alocada/os-alocada').then((m) => m.OsAlocada),
+    canActivate: [exigePermissao('os:consultar_alocadas')],
   },
   {
     path: 'aprovacao',

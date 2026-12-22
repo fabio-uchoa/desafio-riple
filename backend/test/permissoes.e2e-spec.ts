@@ -26,6 +26,7 @@ const CONSULTAR: [string, string][] = [
   ['get', '/api/ordens-servico'],
   ['get', `/api/ordens-servico/${ID}`],
 ];
+const ALOCADA = `/api/ordens-servico/${ID}/alocada`;
 
 describe('Permissões por perfil (e2e)', () => {
   let app: INestApplication;
@@ -59,7 +60,7 @@ describe('Permissões por perfil (e2e)', () => {
     return (await r.send(metodo === 'get' ? undefined : {})).status;
   };
 
-  it.each([...GERENCIAR, ...CONSULTAR])(
+  it.each([...GERENCIAR, ...CONSULTAR, ['get', ALOCADA]])(
     'sem login, %s %s responde 401',
     async (metodo, rota) => {
       expect(await chamar(metodo, rota)).toBe(401);
@@ -78,11 +79,27 @@ describe('Permissões por perfil (e2e)', () => {
   );
 
   it.each(CONSULTAR)(
-    '%s %s: gestor do fornecedor não consulta OS',
+    '%s %s: só quem vê todas as OS; ATE e fornecedor recebem 403',
     async (metodo, rota) => {
+      expect(await chamar(metodo, rota, cookies.ate)).toBe(403);
       expect(await chamar(metodo, rota, cookies.gestor_fornecedor)).toBe(403);
+      for (const c of [cookies.administrador, cookies.gestor, cookies.somado]) {
+        expect([200, 404]).toContain(await chamar(metodo, rota, c));
+      }
     },
   );
+
+  it('a OS vista por quem está alocado é só do ATE', async () => {
+    expect(await chamar('get', ALOCADA, cookies.ate)).toBe(404);
+    expect(await chamar('get', ALOCADA, cookies.somado)).toBe(404);
+    for (const c of [
+      cookies.administrador,
+      cookies.gestor,
+      cookies.gestor_fornecedor,
+    ]) {
+      expect(await chamar('get', ALOCADA, c)).toBe(403);
+    }
+  });
 
   const numeros = async (cookie: string) => {
     const res = await request(app.getHttpServer())
@@ -98,23 +115,13 @@ describe('Permissões por perfil (e2e)', () => {
     }
   });
 
-  it('ATE vê só as OS em que está alocado; sem pessoa ligada, nenhuma', async () => {
-    expect(await numeros(cookies.ate)).toEqual(['3/2026', '6/2026']);
-    expect(await numeros(cookies.semPessoa)).toEqual([]);
-  });
-
-  it('ATE abre a OS alocada; a de outros responde 404', async () => {
-    const id = async (numero: string) =>
-      (
-        await ds.query('SELECT id FROM ordens_servico WHERE numero = $1', [
-          numero,
-        ])
-      )[0].id;
-    const abrir = async (numero: string, cookie: string) =>
-      chamar('get', `/api/ordens-servico/${await id(numero)}`, cookie);
-    expect(await abrir('3/2026', cookies.ate)).toBe(200);
-    expect(await abrir('2/2026', cookies.ate)).toBe(404);
-    expect(await abrir('3/2026', cookies.semPessoa)).toBe(404);
-    expect(await abrir('2/2026', cookies.gestor)).toBe(200);
+  it('nem na OS em que está alocado o ATE abre o detalhe completo', async () => {
+    const [{ id }] = await ds.query(
+      `SELECT id FROM ordens_servico WHERE numero = '3/2026'`,
+    );
+    const rota = `/api/ordens-servico/${id}`;
+    expect(await chamar('get', rota, cookies.ate)).toBe(403);
+    expect(await chamar('get', rota, cookies.gestor)).toBe(200);
+    expect(await chamar('get', `${rota}/alocada`, cookies.ate)).toBe(200);
   });
 });

@@ -68,18 +68,18 @@ describe('App', () => {
       a.textContent?.replace(/\s+/g, ' ').trim(),
     );
 
-  it('ATE vê Ordens de serviço, Apontamentos e Situação dos serviços', async () => {
+  it('ATE vê Apontamentos e Situação dos serviços, sem Ordens de serviço nem a contagem', async () => {
     await configurar([comSessao(ATE)]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
-    expect(textos(el)).toEqual(['Ordens de serviço', 'Apontamentos', 'Situação dos serviços']);
+    expect(textos(el)).toEqual(['Apontamentos', 'Situação dos serviços']);
     expect([...el.querySelectorAll('.casco__nav a')].map((a) => a.getAttribute('href'))).toEqual([
-      '/ordens-servico',
       '/apontamentos',
       '/',
     ]);
+    TestBed.inject(HttpTestingController).verify();
   });
 
   it('gestor vê Ordens de serviço, Aprovação e Situação dos serviços', async () => {
@@ -118,7 +118,9 @@ describe('App', () => {
     await harness.navigateByUrl('/ordens-servico');
     fixture.detectChanges();
 
-    const atuais = [...fixture.nativeElement.querySelectorAll('[aria-current="page"]')] as HTMLElement[];
+    const atuais = [
+      ...fixture.nativeElement.querySelectorAll('[aria-current="page"]'),
+    ] as HTMLElement[];
     expect(atuais.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Ordens de serviço',
     ]);
@@ -132,7 +134,9 @@ describe('App', () => {
     await harness.navigateByUrl('/ordens-servico/abc');
     fixture.detectChanges();
 
-    const atuais = [...fixture.nativeElement.querySelectorAll('[aria-current="page"]')] as HTMLElement[];
+    const atuais = [
+      ...fixture.nativeElement.querySelectorAll('[aria-current="page"]'),
+    ] as HTMLElement[];
     expect(atuais.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Ordens de serviço',
     ]);
@@ -182,7 +186,9 @@ describe('App', () => {
     http.expectOne('/api/ordens-servico').flush([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
     fixture.detectChanges();
 
-    const link = (fixture.nativeElement as HTMLElement).querySelector('.casco__link') as HTMLElement;
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '.casco__link',
+    ) as HTMLElement;
     const contagem = link.querySelector('.casco__contagem') as HTMLElement;
     expect(contagem.textContent?.replace(/\s+/g, ' ').trim()).toBe('(3 OS)');
     const visivel = [...contagem.childNodes]
@@ -228,7 +234,6 @@ describe('App', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/ordens-servico').flush([]);
 
     expect(el.querySelector('.casco__conta-nome')?.textContent?.trim()).toBe('Bruno Lima');
     expect(el.querySelector('.casco__conta-perfil')?.textContent?.trim()).toBe('ATE');

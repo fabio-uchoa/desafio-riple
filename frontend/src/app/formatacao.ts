@@ -63,6 +63,14 @@ export function formatarHoras(horas: string): string {
   return `${formatarHorasSemUnidade(horas)} h`;
 }
 
+/**
+ * Horas sem a unidade e sem as casas quando são inteiras ("300.000000" vira "300" e "40.500000",
+ * "40,50"), para a lista, onde o espaço é curto.
+ */
+export function formatarHorasCurtas(horas: string): string {
+  return formatarHorasSemUnidade(horas).replace(/,00$/, '');
+}
+
 export function formatarReais(valor: string): string {
   const texto = comMilhar(arredondar2(valor));
   return texto.startsWith('-') ? `-R$ ${texto.slice(1)}` : `R$ ${texto}`;

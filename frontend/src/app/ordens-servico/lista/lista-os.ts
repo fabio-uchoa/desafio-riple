@@ -1,87 +1,31 @@
-import { Component, ElementRef, computed, inject, signal, viewChildren } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Sessao } from '../../acesso/sessao';
 import { mensagemDeErro } from '../../erro-api';
-import {
-  deMicro,
-  formatarData,
-  formatarHoras,
-  formatarHorasSemUnidade,
-  formatarReais,
-  paraMicro,
-  somarHoras,
-} from '../../formatacao';
+import { formatarData, formatarHorasCurtas, formatarReais, somarHoras } from '../../formatacao';
 import { Icone } from '../../icone';
 import { OrdensServicoApi, ResumoOs, SituacaoOs } from '../ordens-servico.api';
 import {
   AlertaConsumo,
   ExibicaoSaldo,
-  PrazoDecorrido,
   RELOGIO,
   ROTULOS_SITUACAO,
   alertaDeConsumo,
   emAndamento,
   exibicaoDoSaldo,
-  largura,
   larguraDaParte,
   percentualInteiro,
   prazoDecorrido,
 } from '../situacao-os';
-
-// ---------------------------------------------------------------------------------------------
-// Escala do gráfico "Horas por OS": marcas redondas (1, 2 ou 5 vezes uma potência de 10).
-// ---------------------------------------------------------------------------------------------
-
-export interface MarcaEscala {
-  valor: number;
-  /** Posição da marca na escala, em %. */
-  posicao: string;
-  rotulo: string;
-}
-
-export interface EscalaHoras {
-  fim: number;
-  marcas: MarcaEscala[];
-}
-
-const NUMERO_EIXO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-
-/**
- * Escala de 0 até a marca redonda logo acima de `maximo`, com 2 a 5 intervalos. Entre os passos
- * possíveis, fica o que fecha a escala mais perto do maior total (a barra maior quase cheia).
- */
-export function escalaDeHoras(maximo: number): EscalaHoras {
-  let passo = 25;
-  let intervalos = 4;
-  if (maximo > 0) {
-    let melhorFim = Number.POSITIVE_INFINITY;
-    for (let expoente = -2; expoente <= 9; expoente++) {
-      for (const base of [1, 2, 5]) {
-        const candidato = base * 10 ** expoente;
-        const n = Math.ceil(maximo / candidato - 1e-9);
-        if (n >= 2 && n <= 5 && n * candidato < melhorFim) {
-          melhorFim = n * candidato;
-          passo = candidato;
-          intervalos = n;
-        }
-      }
-    }
-  }
-  const marcas = Array.from({ length: intervalos + 1 }, (_, i) => {
-    const valor = Number((i * passo).toFixed(6));
-    return {
-      valor,
-      posicao: largura((i / intervalos) * 100),
-      rotulo: `${NUMERO_EIXO.format(valor)} h`,
-    };
-  });
-  return { fim: Number((intervalos * passo).toFixed(6)), marcas };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Componente
-// ---------------------------------------------------------------------------------------------
 
 type FiltroSituacao = SituacaoOs | 'todas';
 
@@ -100,59 +44,37 @@ const ROTULO_ALERTA: Record<AlertaConsumo, string> = {
   critico: 'Crítico',
 };
 
-const TEXTO_ALERTA: Record<AlertaConsumo, string> = {
-  atencao: 'consumo em atenção',
-  critico: 'consumo crítico',
-};
-
-/** "restam 4,00 h" (ou "excedeu 2,00 h", se o consumo passou das horas totais). */
-function textoDoSaldo(saldoHoras: string): string {
-  const saldo = paraMicro(saldoHoras);
-  return saldo < 0n
-    ? `excedeu ${formatarHoras(deMicro(-saldo))}`
-    : `restam ${formatarHoras(saldoHoras)}`;
-}
+/** OS por página. A API devolve a lista inteira; a divisão é só da tela (DN-29). */
+const POR_PAGINA = 20;
 
 interface LinhaOs {
   os: ResumoOs;
   rotuloSituacao: string;
   exibicao: ExibicaoSaldo;
   cancelada: boolean;
-  /** Vigência em duas linhas: o início e, embaixo, "a" mais o fim. */
-  inicio: string;
-  fim: string;
-  horasTotais: string;
-  consumidas: string;
+  /** "01/02 a 31/12/2026", ou com os dois anos se forem diferentes. */
+  vigencia: string;
+  /** "97% do prazo". Só informa: o Riple não alerta por prazo. */
+  prazo: string;
+  /** "300 de 400 h". */
+  horas: string;
+  saldo: string;
   valor: string;
-  /** Percentual e largura da barra fina; null na cancelada (a coluna mostra "—"). */
-  consumo: { percentual: string; largura: string } | null;
+  /** Largura da barra e "75% · Atenção"; null na cancelada, que não mede consumo. */
+  uso: { largura: string; texto: string } | null;
   alerta: AlertaConsumo | null;
-  /** "Crítico" ou "Atenção", escrito ao lado do consumo. */
-  rotuloAlerta: string | null;
 }
 
-interface BarraOs {
-  os: ResumoOs;
-  /**
-   * Comprimento da barra (horas totais) na escala comum, como fração de 0 a 1. A escala é a
-   * coluna do gráfico menos a reserva da anotação à direita; o CSS faz a conta.
-   */
-  comprimento: string;
-  /** Parte consumida, em % da própria barra. */
-  larguraConsumo: string;
-  percentual: string;
-  /** Prazo decorrido da vigência: o traço grafite mede em % da própria barra. Não alerta. */
-  prazo: PrazoDecorrido;
-  suspensa: boolean;
-  alerta: AlertaConsumo | null;
-  /** "Crítico: restam 20,00 h" ou "Atenção: restam 85,00 h". */
-  aviso: string | null;
+/** O ano do início só aparece se for diferente do ano do fim. */
+function vigenciaCurta(inicio: string, fim: string): string {
+  const de = formatarData(inicio);
+  const ate = formatarData(fim);
+  return `${de.slice(6) === ate.slice(6) ? de.slice(0, 5) : de} a ${ate}`;
 }
 
-/** Fração de 0 a 1, com até quatro casas, para o comprimento das barras. Só desenha. */
-function fracao(parte: number, total: number): string {
-  const f = total > 0 && Number.isFinite(parte) ? Math.min(Math.max(parte / total, 0), 1) : 0;
-  return String(Number(f.toFixed(4)));
+/** Sem barra, a busca olha só o número antes do ano: "2" não acha toda OS de 2026. */
+function numeroContem(numero: string, busca: string): boolean {
+  return (busca.includes('/') ? numero : numero.split('/')[0]).includes(busca);
 }
 
 @Component({
@@ -168,7 +90,7 @@ export class ListaOs {
   /** Data de hoje, lida a cada uso: o prazo decorrido vira junto com o dia. */
   private readonly relogio = inject(RELOGIO);
 
-  /** Criar OS é só para quem gerencia; o ATE apenas consulta. */
+  /** Criar OS é só para quem gerencia. */
   private readonly sessao = inject(Sessao);
   protected readonly gerencia = computed(() => this.sessao.pode('os:gerenciar'));
 
@@ -179,34 +101,39 @@ export class ListaOs {
   /** Botões das abas; o primeiro é "Todas". */
   private readonly botoesAbas = viewChildren<ElementRef<HTMLButtonElement>>('aba');
 
-  /** Os filtros moram na query string (?situacao=ativa&projeto=PRJ-001). */
+  /** Título (oculto) da lista: recebe o foco ao trocar de página. */
+  private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
+
+  /** Filtros e página moram na query string (?situacao=ativa&projeto=PRJ-001&numero=2&pagina=2). */
   private readonly parametros = toSignal(this.rota.queryParamMap, { requireSync: true });
 
-  protected readonly linhas = computed<LinhaOs[]>(() =>
-    this.ordens().map((os) => {
+  protected readonly linhas = computed<LinhaOs[]>(() => {
+    const hoje = this.relogio.hoje();
+    return this.ordens().map((os) => {
       const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
       const cancelada = os.situacao === 'cancelada';
+      const percentual = `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`;
+      const prazo = prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, hoje);
       return {
         os,
         rotuloSituacao: ROTULOS_SITUACAO[os.situacao],
         exibicao: exibicaoDoSaldo(os.situacao, os.saldoHoras, os.horasTotais),
         cancelada,
-        inicio: formatarData(os.vigenciaInicio),
-        fim: formatarData(os.vigenciaFim),
-        horasTotais: formatarHoras(os.horasTotais),
-        consumidas: formatarHoras(os.horasConsumidas),
+        vigencia: vigenciaCurta(os.vigenciaInicio, os.vigenciaFim),
+        prazo: `${prazo.percentual}% do prazo`,
+        horas: `${formatarHorasCurtas(os.horasConsumidas)} de ${formatarHorasCurtas(os.horasTotais)}\u00a0h`,
+        saldo: cancelada ? '—' : `${formatarHorasCurtas(os.saldoHoras)}\u00a0h`,
         valor: formatarReais(os.valorTotal),
-        consumo: cancelada
+        uso: cancelada
           ? null
           : {
-              percentual: `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`,
               largura: larguraDaParte(os.horasConsumidas, os.horasTotais),
+              texto: alerta ? `${percentual} · ${ROTULO_ALERTA[alerta]}` : percentual,
             },
         alerta,
-        rotuloAlerta: alerta ? ROTULO_ALERTA[alerta] : null,
       };
-    }),
-  );
+    });
+  });
 
   // ---- A conta: só as OS em andamento (ativas e suspensas) ----
   // O servidor considera que toda OS não cancelada reserva horas, inclusive a concluída. O
@@ -221,79 +148,10 @@ export class ListaOs {
     const ordens = this.andamento();
     return {
       quantidade: ordens.length,
-      alocadas: formatarHorasSemUnidade(somarHoras(ordens.map((os) => os.horasTotais))),
-      consumidas: formatarHorasSemUnidade(somarHoras(ordens.map((os) => os.horasConsumidas))),
-      saldo: formatarHorasSemUnidade(somarHoras(ordens.map((os) => os.saldoHoras))),
+      alocadas: formatarHorasCurtas(somarHoras(ordens.map((os) => os.horasTotais))),
+      consumidas: formatarHorasCurtas(somarHoras(ordens.map((os) => os.horasConsumidas))),
+      saldo: formatarHorasCurtas(somarHoras(ordens.map((os) => os.saldoHoras))),
     };
-  });
-
-  // ---- Horas por OS ----
-
-  protected readonly grafico = computed(() => {
-    const ordens = this.andamento();
-    if (ordens.length === 0) return null;
-    const hoje = this.relogio.hoje();
-    const escala = escalaDeHoras(Math.max(...ordens.map((os) => Number(os.horasTotais))));
-    const barras: BarraOs[] = ordens.map((os) => {
-      const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
-      return {
-        os,
-        comprimento: fracao(Number(os.horasTotais), escala.fim),
-        larguraConsumo: larguraDaParte(os.horasConsumidas, os.horasTotais),
-        percentual: `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`,
-        prazo: prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, hoje),
-        suspensa: os.situacao === 'suspensa',
-        alerta,
-        aviso: alerta ? `${ROTULO_ALERTA[alerta]}: ${textoDoSaldo(os.saldoHoras)}` : null,
-      };
-    });
-    const fim = escala.marcas[escala.marcas.length - 1].rotulo;
-    const frases = barras.map((b) => {
-      const quem = b.suspensa ? `${b.os.numero}, suspensa` : b.os.numero;
-      const conta = `${formatarHoras(b.os.horasConsumidas)} de ${formatarHoras(b.os.horasTotais)} consumidas, ${b.percentual}`;
-      const alerta = b.alerta
-        ? `, ${TEXTO_ALERTA[b.alerta]}, ${textoDoSaldo(b.os.saldoHoras)}`
-        : '';
-      return `${quem}: ${conta}${alerta}; prazo decorrido ${b.prazo.percentual}%.`;
-    });
-    return {
-      escala,
-      barras,
-      /** Meta do cabeçalho: "Ativas e suspensas, de 0 a 400 h". */
-      meta: `Ativas e suspensas, de 0 a ${fim}`,
-      descricao: [
-        `Horas por OS ativas e suspensas, escala de 0 a ${fim}, com o prazo decorrido de cada uma.`,
-        ...frases,
-      ].join(' '),
-    };
-  });
-
-  // ---- Por situação ----
-
-  protected readonly porSituacao = computed(() =>
-    SITUACOES.map((situacao) => {
-      const numeros = this.ordens()
-        .filter((os) => os.situacao === situacao)
-        .map((os) => os.numero);
-      return {
-        situacao,
-        quantidade: numeros.length,
-        nome: numeros.length === 1 ? ROTULOS_SITUACAO[situacao] : PLURAL_SITUACAO[situacao],
-        numeros: numeros.join(', '),
-      };
-    }),
-  );
-
-  /** Um quadradinho por OS, agrupado na ordem das situações. */
-  protected readonly unidades = computed(() =>
-    SITUACOES.flatMap((situacao) => this.ordens().filter((os) => os.situacao === situacao)),
-  );
-
-  protected readonly descricaoSituacoes = computed(() => {
-    const partes = this.porSituacao()
-      .filter((g) => g.quantidade > 0)
-      .map((g) => `${g.quantidade} ${g.nome.toLowerCase()}`);
-    return `${this.ordens().length} OS: ${partes.join(', ')}`;
   });
 
   // ---- Filtros da tabela ----
@@ -314,42 +172,72 @@ export class ListaOs {
     return this.projetos().some((p) => p.codigo === valor) ? valor : '';
   });
 
-  private readonly doProjeto = computed(() => {
+  protected readonly busca = computed(() => (this.parametros().get('numero') ?? '').trim());
+
+  /** Linhas do projeto e do número buscado, antes da situação: é o que as abas contam. */
+  private readonly linhasDaBusca = computed(() => {
     const projeto = this.filtroProjeto();
-    return projeto ? this.ordens().filter((os) => os.projeto.codigo === projeto) : this.ordens();
+    const busca = this.busca();
+    return this.linhas().filter(
+      ({ os }) =>
+        (!projeto || os.projeto.codigo === projeto) && (!busca || numeroContem(os.numero, busca)),
+    );
   });
 
-  /** Abas com a contagem dentro do projeto escolhido. */
   protected readonly abas = computed(() => {
-    const ordens = this.doProjeto();
+    const linhas = this.linhasDaBusca();
     return [
-      { valor: 'todas' as FiltroSituacao, rotulo: 'Todas', contagem: ordens.length },
+      { valor: 'todas' as FiltroSituacao, rotulo: 'Todas', contagem: linhas.length },
       ...SITUACOES.map((situacao) => ({
         valor: situacao as FiltroSituacao,
         rotulo: PLURAL_SITUACAO[situacao],
-        contagem: ordens.filter((os) => os.situacao === situacao).length,
+        contagem: linhas.filter((l) => l.os.situacao === situacao).length,
       })),
     ];
   });
 
-  protected readonly linhasVisiveis = computed(() => {
+  private readonly linhasFiltradas = computed(() => {
     const situacao = this.filtroSituacao();
-    const projeto = this.filtroProjeto();
-    return this.linhas().filter(
-      (l) =>
-        (situacao === 'todas' || l.os.situacao === situacao) &&
-        (!projeto || l.os.projeto.codigo === projeto),
-    );
+    return this.linhasDaBusca().filter((l) => situacao === 'todas' || l.os.situacao === situacao);
+  });
+
+  protected readonly paginas = computed(() => {
+    const total = Math.max(Math.ceil(this.linhasFiltradas().length / POR_PAGINA), 1);
+    return Array.from({ length: total }, (_, i) => i + 1);
+  });
+
+  /** Página do endereço, trazida para a faixa que existe; valor inválido vale 1. */
+  protected readonly pagina = computed(() => {
+    const valor = this.parametros().get('pagina') ?? '';
+    const pedida = /^\d+$/.test(valor) ? Number(valor) : 1;
+    return Math.min(Math.max(pedida, 1), this.paginas().length);
+  });
+
+  protected readonly linhasVisiveis = computed(() => {
+    const inicio = (this.pagina() - 1) * POR_PAGINA;
+    return this.linhasFiltradas().slice(inicio, inicio + POR_PAGINA);
+  });
+
+  /** "21 a 40 de 45 OS". */
+  protected readonly contagem = computed(() => {
+    const total = this.linhasFiltradas().length;
+    if (total === 0) return 'Nenhuma OS na lista';
+    const inicio = (this.pagina() - 1) * POR_PAGINA;
+    return `${inicio + 1} a ${inicio + this.linhasVisiveis().length} de ${total} OS`;
   });
 
   protected readonly fraseSemResultado = computed(() => {
     const situacao = this.filtroSituacao();
     const projeto = this.filtroProjeto();
-    const quais =
+    const busca = this.busca();
+    return [
       situacao === 'todas'
         ? 'Nenhuma OS'
-        : `Nenhuma OS ${ROTULOS_SITUACAO[situacao].toLowerCase()}`;
-    return projeto ? `${quais} no projeto ${projeto}.` : `${quais}.`;
+        : `Nenhuma OS ${ROTULOS_SITUACAO[situacao].toLowerCase()}`,
+      busca && ` com o número "${busca}"`,
+      projeto && ` no projeto ${projeto}`,
+      '.',
+    ].join('');
   });
 
   constructor() {
@@ -372,18 +260,32 @@ export class ListaOs {
   }
 
   protected filtrarSituacao(situacao: FiltroSituacao): void {
-    this.navegar({ situacao: situacao === 'todas' ? null : situacao });
+    this.filtrar({ situacao: situacao === 'todas' ? null : situacao });
   }
 
   protected filtrarProjeto(evento: Event): void {
-    const valor = (evento.target as HTMLSelectElement).value;
-    this.navegar({ projeto: valor || null });
+    this.filtrar({ projeto: (evento.target as HTMLSelectElement).value || null });
+  }
+
+  protected buscarNumero(evento: Event): void {
+    this.filtrar({ numero: (evento.target as HTMLInputElement).value.trim() || null });
   }
 
   protected limparFiltros(): void {
-    this.navegar({ situacao: null, projeto: null });
+    this.filtrar({ situacao: null, projeto: null, numero: null });
     // O botão "Limpar filtros" some com a tabela de volta; o foco vai para a aba "Todas".
     this.botoesAbas()[0]?.nativeElement.focus();
+  }
+
+  protected irParaPagina(pagina: number): void {
+    this.navegar({ pagina: pagina === 1 ? null : String(pagina) });
+    // Volta ao começo da lista; o botão usado pode ficar desabilitado e perderia o foco.
+    this.titulo()?.nativeElement.focus();
+  }
+
+  /** Mudar um filtro volta para a primeira página. */
+  private filtrar(parametros: Record<string, string | null>): void {
+    this.navegar({ ...parametros, pagina: null });
   }
 
   private navegar(parametros: Record<string, string | null>): void {
