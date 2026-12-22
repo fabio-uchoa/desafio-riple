@@ -3,10 +3,6 @@
 // Só a tabela de itens fica na folha branca. Celular: abaixo de 48rem.
 
 :host {
-  // Fundo das iniciais da pessoa alocada (C2 --av): cinza-azulado claro. Não há token global
-  // com este tom; fica aqui até a base ganhar um.
-  --cor-iniciais: #e2e7ef;
-
   // A área de trabalho é o contêiner: o cabeçalho se ajusta à largura dela, não à da janela.
   container: detalhe / inline-size;
   display: block;

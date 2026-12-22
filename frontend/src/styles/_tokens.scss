@@ -16,6 +16,7 @@
   --cor-papel: #f4f5f7;
   --cor-folha: #ffffff;
   --cor-th: #f9fafb;
+  --cor-iniciais: #e2e7ef; // fundo do círculo com as iniciais da pessoa alocada
 
   // Texto e fios.
   --cor-texto: #14181f;
@@ -72,7 +73,7 @@
   // títulos um pouco largos, interface em largura normal.
   --fonte-familia: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --fonte-2xs: 0.6875rem; // 11px: rótulo em caixa alta (formulário, detalhe)
+  --fonte-2xs: 0.6875rem; // 11px: iniciais da pessoa alocada (detalhe)
   --fonte-xs: 0.78125rem; // 12,5px: cabeçalho de tabela, segunda linha da célula, legenda
   --fonte-sm: 0.8125rem; // 13px: meta, botão compacto
   --fonte-md: 0.875rem; // 14px: corpo, botões, células
