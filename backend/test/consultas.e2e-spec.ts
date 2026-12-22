@@ -114,7 +114,7 @@ describe('Consultas de apoio (e2e)', () => {
       .expect(200);
     expect(res.body).toHaveLength(4);
     expect(Object.keys(res.body[0]).sort()).toEqual(
-      ['email', 'id', 'nome', 'unidadeId'].sort(),
+      ['email', 'id', 'nome', 'papel', 'unidade', 'unidadeId'].sort(),
     );
   });
 });

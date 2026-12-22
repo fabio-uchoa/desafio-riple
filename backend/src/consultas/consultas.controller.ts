@@ -19,9 +19,4 @@ export class ConsultasController {
   unidades() {
     return this.consultas.unidades();
   }
-
-  @Get('pessoas')
-  pessoas() {
-    return this.consultas.pessoas();
-  }
 }

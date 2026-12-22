@@ -74,11 +74,4 @@ export class ConsultasService {
         FROM unidades
        ORDER BY nome, id`);
   }
-
-  pessoas(): Promise<unknown[]> {
-    return this.ds.query(`
-      SELECT id, nome, email, unidade_id AS "unidadeId"
-        FROM pessoas
-       ORDER BY nome, id`);
-  }
 }

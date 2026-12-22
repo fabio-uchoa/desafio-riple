@@ -1,10 +1,14 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Type } from '@nestjs/common';
 import { AppModule } from '../../src/app.module.js';
 
-export async function criarApp(): Promise<INestApplication> {
+// `controllers` permite acrescentar controllers só de teste ao AppModule.
+export async function criarApp(
+  controllers: Type<unknown>[] = [],
+): Promise<INestApplication> {
   const moduleFixture = await Test.createTestingModule({
     imports: [AppModule],
+    controllers,
   }).compile();
   const app = moduleFixture.createNestApplication();
   app.setGlobalPrefix('api');
