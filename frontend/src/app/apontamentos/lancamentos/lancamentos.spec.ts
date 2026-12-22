@@ -1,0 +1,442 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { fixarHoje } from '../../ordens-servico/situacao-os';
+import { cabecalhoPessoa } from '../../perfis/cabecalho-pessoa.interceptor';
+import { PerfilAtual } from '../../perfis/perfil-atual';
+import { PESSOAS } from '../../perfis/pessoas.fixture';
+import { ItemDisponivel, LancamentosDoMes } from '../apontamentos.api';
+import { Lancamentos } from './lancamentos';
+
+const ITENS: ItemDisponivel[] = [
+  {
+    itemOsId: 'i1',
+    os: { id: 'os2', numero: '2/2026' },
+    perfil: 'Analista de Sistemas',
+    vigenciaInicio: '2026-01-01',
+    vigenciaFim: '2026-12-31',
+    horas: '160.000000',
+    horasConsumidas: '48.000000',
+    saldoHoras: '112.000000',
+    saldoMinutos: 6720,
+  },
+  {
+    itemOsId: 'i2',
+    os: { id: 'os3', numero: '3/2026' },
+    perfil: 'Desenvolvedor',
+    vigenciaInicio: '2026-01-01',
+    vigenciaFim: '2026-12-31',
+    horas: '40.000000',
+    horasConsumidas: '20.000000',
+    saldoHoras: '20.000000',
+    saldoMinutos: 1200,
+  },
+];
+
+const MES: LancamentosDoMes = {
+  mes: '2026-12',
+  totais: { minutos: 930, aprovados: 480, pendentes: 450, recusados: 480 },
+  lancamentos: [
+    {
+      id: 'l1',
+      data: '2026-12-22',
+      minutos: 450,
+      atividade: 'Ajuste no relatório de horas',
+      situacao: 'pendente',
+      motivoRecusa: null,
+      itemOsId: 'i1',
+      os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
+      perfil: 'Analista de Sistemas',
+    },
+    {
+      id: 'l2',
+      data: '2026-12-21',
+      minutos: 480,
+      atividade: 'Revisão do cadastro',
+      situacao: 'aprovado',
+      motivoRecusa: null,
+      itemOsId: 'i1',
+      os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
+      perfil: 'Analista de Sistemas',
+    },
+    {
+      id: 'l3',
+      data: '2026-12-18',
+      minutos: 480,
+      atividade: 'Reunião',
+      situacao: 'recusado',
+      motivoRecusa: 'falta detalhar a atividade',
+      itemOsId: 'i1',
+      os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
+      perfil: 'Analista de Sistemas',
+    },
+  ],
+};
+
+const MES_VAZIO = (mes: string): LancamentosDoMes => ({
+  mes,
+  totais: { minutos: 0, aprovados: 0, pendentes: 0, recusados: 0 },
+  lancamentos: [],
+});
+
+describe('Lancamentos', () => {
+  let fixture: ComponentFixture<Lancamentos>;
+  let http: HttpTestingController;
+  let el: HTMLElement;
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('riple.agindoComo', 'p3');
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([cabecalhoPessoa])),
+        provideHttpClientTesting(),
+        fixarHoje('2026-12-22'),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  function pedidoDoMes(mes: string): TestRequest {
+    return http.expectOne(
+      (r) => r.url === '/api/apontamentos' && r.method === 'GET' && r.params.get('mes') === mes,
+    );
+  }
+
+  function pedidoDosItens(): TestRequest {
+    return http.expectOne((r) => r.url === '/api/apontamentos/itens' && r.method === 'GET');
+  }
+
+  async function montar(itens = ITENS, mes = MES): Promise<void> {
+    const perfil = TestBed.inject(PerfilAtual);
+    const pronto = perfil.garantirCarregado();
+    http.expectOne('/api/pessoas').flush(PESSOAS);
+    await pronto;
+    fixture = TestBed.createComponent(Lancamentos);
+    el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    pedidoDosItens().flush(itens);
+    pedidoDoMes('2026-12').flush(mes);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  function campo<T extends HTMLElement>(seletor: string): T {
+    const achado = el.querySelector<T>(seletor);
+    if (!achado) throw new Error(`não achei ${seletor}`);
+    return achado;
+  }
+
+  function digitar(seletor: string, valor: string): void {
+    const c = campo<HTMLInputElement | HTMLTextAreaElement>(seletor);
+    c.value = valor;
+    c.dispatchEvent(new Event('input'));
+  }
+
+  function escolher(seletor: string, valor: string): void {
+    const c = campo<HTMLSelectElement>(seletor);
+    c.value = valor;
+    c.dispatchEvent(new Event('change'));
+  }
+
+  function botao(texto: string, dentro: ParentNode = el): HTMLButtonElement {
+    const achado = Array.from(dentro.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.replace(/\s+/g, ' ').trim().startsWith(texto),
+    );
+    if (!achado) throw new Error(`não achei o botão ${texto}`);
+    return achado;
+  }
+
+  function linhas(): HTMLTableRowElement[] {
+    return Array.from(el.querySelectorAll<HTMLTableRowElement>('tbody tr.linha-lancamento'));
+  }
+
+  async function atualizar(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('mostra os três lançamentos com situação e o motivo do recusado', async () => {
+    await montar();
+    expect(el.querySelector('h1')?.textContent).toContain('Apontamentos');
+    expect(el.textContent).toContain('Dezembro de 2026');
+
+    const resumo = campo('.lancamentos__resumo').textContent?.replace(/\s+/g, ' ');
+    expect(resumo).toContain('15:30 h lançadas · 8:00 aprovadas · 7:30 pendentes');
+
+    const [pendente, aprovado, recusado] = linhas();
+    expect(linhas().length).toBe(3);
+    expect(pendente.textContent).toContain('22/12');
+    expect(pendente.textContent).toContain('2/2026 · Analista de Sistemas');
+    expect(pendente.textContent).toContain('7:30');
+    expect(pendente.querySelector('.situacao.situacao--pendente')?.textContent).toContain(
+      'Pendente',
+    );
+    expect(aprovado.querySelector('.situacao.situacao--aprovado')?.textContent).toContain(
+      'Aprovado',
+    );
+    expect(recusado.querySelector('.situacao.situacao--recusado')?.textContent).toContain(
+      'Recusado',
+    );
+    expect(recusado.textContent).toContain('falta detalhar a atividade');
+
+    // Editar e Excluir no pendente; só Excluir no recusado; nada no aprovado.
+    const acoes = (l: HTMLElement) =>
+      Array.from(l.querySelectorAll('button')).map((b) => b.textContent?.trim().split(/\s/)[0]);
+    expect(acoes(pendente)).toEqual(['Editar', 'Excluir']);
+    expect(acoes(aprovado)).toEqual([]);
+    expect(acoes(recusado)).toEqual(['Excluir']);
+  });
+
+  it('lançar envia { itemOsId, data, minutos: 450, atividade } e recarrega o mês', async () => {
+    await montar();
+    expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
+    escolher('#campo-item', 'i1');
+    digitar('#campo-horas', '7:30');
+    digitar('#campo-atividade', '  Ajuste no relatório  ');
+    await atualizar();
+    expect(el.textContent).toContain('Cabem 112:00 h neste item');
+
+    botao('Lançar').click();
+    await atualizar();
+    const req = http.expectOne((r) => r.url === '/api/apontamentos' && r.method === 'POST');
+    expect(req.request.body).toEqual({
+      itemOsId: 'i1',
+      data: '2026-12-22',
+      minutos: 450,
+      atividade: 'Ajuste no relatório',
+    });
+    expect(req.request.headers.get('X-Pessoa-Id')).toBe('p3');
+    req.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
+    await atualizar();
+
+    pedidoDoMes('2026-12').flush(MES);
+    pedidoDosItens().flush(ITENS);
+    await atualizar();
+    // O formulário fica pronto para o próximo lançamento: horas e atividade limpas.
+    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('');
+    expect(campo<HTMLTextAreaElement>('#campo-atividade').value).toBe('');
+  });
+
+  it('horas "8:60" mostram o erro e nenhuma requisição sai', async () => {
+    await montar();
+    escolher('#campo-item', 'i1');
+    digitar('#campo-atividade', 'Ajuste');
+
+    digitar('#campo-horas', '8:60');
+    botao('Lançar').click();
+    await atualizar();
+    expect(campo('#erro-horas').textContent).toContain('Use horas e minutos, como 7:30.');
+    expect(campo('#campo-horas').getAttribute('aria-invalid')).toBe('true');
+
+    digitar('#campo-horas', '7h30');
+    botao('Lançar').click();
+    await atualizar();
+    expect(campo('#erro-horas').textContent).toContain('Use horas e minutos, como 7:30.');
+
+    digitar('#campo-horas', '25:00');
+    botao('Lançar').click();
+    await atualizar();
+    expect(campo('#erro-horas').textContent).toContain('O lançamento vai de 0:01 a 20:00 h.');
+
+    digitar('#campo-horas', '0:00');
+    botao('Lançar').click();
+    await atualizar();
+    expect(campo('#erro-horas').textContent).toContain('O lançamento vai de 0:01 a 20:00 h.');
+
+    digitar('#campo-horas', '');
+    botao('Lançar').click();
+    await atualizar();
+    expect(el.querySelector('#erro-horas')).not.toBeNull();
+
+    http.expectNone((r) => r.method !== 'GET');
+  });
+
+  it('422 mostra a mensagem do servidor junto do botão', async () => {
+    await montar();
+    escolher('#campo-item', 'i2');
+    digitar('#campo-horas', '20:00');
+    digitar('#campo-atividade', 'Correção');
+    botao('Lançar').click();
+    await atualizar();
+    const mensagem =
+      'Com este lançamento, o dia 22/12/2026 passa de 20:00 h. Já lançadas no dia: 7:30 h.';
+    http
+      .expectOne((r) => r.url === '/api/apontamentos' && r.method === 'POST')
+      .flush(
+        { codigo: 'AP_LIMITE_DO_DIA', mensagem },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+    await atualizar();
+
+    const fim = campo('.lancar__fim');
+    expect(fim.querySelector('[role="alert"]')?.textContent).toContain(mensagem);
+    expect(fim.contains(botao('Lançar'))).toBe(true);
+    // Os campos ficam como estavam, para a pessoa corrigir.
+    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('20:00');
+  });
+
+  it('editar pendente preenche o formulário e envia PUT', async () => {
+    await montar();
+    botao('Editar', linhas()[0]).click();
+    await atualizar();
+
+    expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
+    expect(campo<HTMLSelectElement>('#campo-item').value).toBe('i1');
+    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('7:30');
+    expect(campo<HTMLTextAreaElement>('#campo-atividade').value).toBe(
+      'Ajuste no relatório de horas',
+    );
+    expect(() => botao('Lançar')).toThrow();
+    expect(botao('Salvar alteração')).toBeTruthy();
+    expect(botao('Cancelar edição')).toBeTruthy();
+    // O próprio lançamento volta ao saldo enquanto é editado: 112:00 + 7:30.
+    expect(el.textContent).toContain('Cabem 119:30 h neste item');
+
+    digitar('#campo-horas', '8');
+    botao('Salvar alteração').click();
+    await atualizar();
+    const req = http.expectOne((r) => r.url === '/api/apontamentos/l1' && r.method === 'PUT');
+    expect(req.request.body).toEqual({
+      itemOsId: 'i1',
+      data: '2026-12-22',
+      minutos: 480,
+      atividade: 'Ajuste no relatório de horas',
+    });
+    req.flush({ id: 'l1' });
+    await atualizar();
+    pedidoDoMes('2026-12').flush(MES);
+    pedidoDosItens().flush(ITENS);
+    await atualizar();
+    expect(botao('Lançar')).toBeTruthy();
+    expect(() => botao('Cancelar edição')).toThrow();
+  });
+
+  it('cancelar edição volta ao formulário de lançar, sem requisição', async () => {
+    await montar();
+    botao('Editar', linhas()[0]).click();
+    await atualizar();
+    botao('Cancelar edição').click();
+    await atualizar();
+    expect(botao('Lançar')).toBeTruthy();
+    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('');
+    expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
+  });
+
+  it('excluir pede confirmação e envia DELETE', async () => {
+    await montar();
+    botao('Excluir', linhas()[2]).click();
+    await atualizar();
+    http.expectNone((r) => r.method === 'DELETE');
+
+    const confirmacao = campo('.confirmacao');
+    expect(confirmacao.textContent).toContain('Excluir o lançamento de 8:00 h de 18/12/2026?');
+    botao('Voltar', confirmacao).click();
+    await atualizar();
+    expect(el.querySelector('.confirmacao')).toBeNull();
+    http.expectNone((r) => r.method === 'DELETE');
+
+    botao('Excluir', linhas()[2]).click();
+    await atualizar();
+    botao('Sim, excluir', campo('.confirmacao')).click();
+    await atualizar();
+    http
+      .expectOne((r) => r.url === '/api/apontamentos/l3' && r.method === 'DELETE')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await atualizar();
+    pedidoDoMes('2026-12').flush(MES);
+    pedidoDosItens().flush(ITENS);
+    await atualizar();
+    expect(el.querySelector('.confirmacao')).toBeNull();
+  });
+
+  it('sem itens mostra o aviso e desabilita o formulário', async () => {
+    await montar([], MES);
+    expect(el.textContent).toContain('Você não está alocado em nenhum item de OS ativa.');
+    expect(campo<HTMLInputElement>('#campo-data').disabled).toBe(true);
+    expect(campo<HTMLSelectElement>('#campo-item').disabled).toBe(true);
+    expect(campo<HTMLInputElement>('#campo-horas').disabled).toBe(true);
+    expect(campo<HTMLTextAreaElement>('#campo-atividade').disabled).toBe(true);
+    expect(botao('Lançar').disabled).toBe(true);
+    // Sem item, o pendente não pode ser editado aqui; o mês continua visível.
+    expect(linhas().length).toBe(3);
+    expect(() => botao('Editar', linhas()[0])).toThrow();
+  });
+
+  it('mês anterior pede mes=2026-11', async () => {
+    await montar();
+    expect(botao('Próximo mês').disabled).toBe(true);
+    botao('Mês anterior').click();
+    await atualizar();
+    pedidoDoMes('2026-11').flush(MES_VAZIO('2026-11'));
+    await atualizar();
+    expect(el.textContent).toContain('Novembro de 2026');
+    expect(el.textContent).toContain('Nenhum lançamento em novembro de 2026.');
+    expect(botao('Próximo mês').disabled).toBe(false);
+
+    botao('Próximo mês').click();
+    await atualizar();
+    pedidoDoMes('2026-12').flush(MES);
+    await atualizar();
+    expect(linhas().length).toBe(3);
+  });
+
+  it('trocar de pessoa recarrega itens e mês', async () => {
+    await montar();
+    // Um pedido da pessoa anterior ainda no ar fica para trás.
+    botao('Mês anterior').click();
+    await atualizar();
+    const antigo = pedidoDoMes('2026-11');
+    expect(antigo.request.headers.get('X-Pessoa-Id')).toBe('p3');
+
+    TestBed.inject(PerfilAtual).escolher('p2');
+    await atualizar();
+
+    expect(antigo.cancelled).toBe(true);
+    const itens = pedidoDosItens();
+    const mes = pedidoDoMes('2026-12');
+    expect(itens.request.headers.get('X-Pessoa-Id')).toBe('p2');
+    expect(mes.request.headers.get('X-Pessoa-Id')).toBe('p2');
+    itens.flush([ITENS[1]]);
+    mes.flush(MES_VAZIO('2026-12'));
+    await atualizar();
+
+    expect(el.textContent).toContain('Dezembro de 2026');
+    expect(el.textContent).toContain('Nenhum lançamento em dezembro de 2026.');
+    const opcoes = Array.from(campo<HTMLSelectElement>('#campo-item').options).map((o) =>
+      o.textContent?.trim(),
+    );
+    expect(opcoes).toContain('3/2026 · Desenvolvedor');
+    expect(opcoes).not.toContain('2/2026 · Analista de Sistemas');
+  });
+
+  it('erro ao carregar o mês mostra a mensagem e tenta de novo', async () => {
+    const perfil = TestBed.inject(PerfilAtual);
+    const pronto = perfil.garantirCarregado();
+    http.expectOne('/api/pessoas').flush(PESSOAS);
+    await pronto;
+    fixture = TestBed.createComponent(Lancamentos);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    pedidoDosItens().flush(ITENS);
+    pedidoDoMes('2026-12').flush(null, { status: 0, statusText: 'Unknown Error' });
+    await atualizar();
+    expect(el.textContent).toContain('Não foi possível falar com o servidor.');
+    botao('Tentar de novo').click();
+    await atualizar();
+    pedidoDoMes('2026-12').flush(MES);
+    await atualizar();
+    expect(linhas().length).toBe(3);
+  });
+});

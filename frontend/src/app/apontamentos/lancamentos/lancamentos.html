@@ -1,0 +1,291 @@
+<div class="cabecalho-pagina">
+  <h1>Apontamentos</h1>
+</div>
+
+<!-- Lançar horas: data, item, horas e atividade numa faixa só, como no esboço do design. -->
+<section class="lancar" aria-labelledby="titulo-lancar">
+  <div class="secao-cabecalho">
+    <h2 id="titulo-lancar">{{ editando() ? 'Editar lançamento' : 'Lançar horas' }}</h2>
+  </div>
+
+  @if (itens() === null) {
+    @if (erroItens(); as mensagem) {
+      <div class="alerta alerta--erro" role="alert">
+        <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+        <button type="button" class="botao" (click)="recarregarItens()">Tentar de novo</button>
+      </div>
+    } @else {
+      <div class="esqueleto" aria-busy="true">
+        <span class="visualmente-oculto">Carregando...</span>
+        <div class="esqueleto__linha"></div>
+        <div class="esqueleto__linha"></div>
+      </div>
+    }
+  } @else {
+    @if (semItens() && !editando()) {
+      <div class="alerta lancar__aviso" role="status">
+        <p class="alerta__texto">Você não está alocado em nenhum item de OS ativa.</p>
+      </div>
+    }
+    <form class="lancar__form" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <div class="lancar__campos">
+        <div class="campo lancar__data">
+          <label class="campo__rotulo" for="campo-data">Data</label>
+          <input
+            id="campo-data"
+            class="campo__controle"
+            type="date"
+            formControlName="data"
+            [attr.max]="hoje()"
+            required
+            [attr.aria-invalid]="invalido('data') ? 'true' : null"
+            [attr.aria-describedby]="descricao('data')"
+          />
+          @if (erroDe('data'); as msg) {
+            <p class="campo__erro" id="erro-data">{{ msg }}</p>
+          }
+        </div>
+        <div class="campo lancar__item">
+          <label class="campo__rotulo" for="campo-item">Item</label>
+          <select
+            id="campo-item"
+            class="campo__controle"
+            formControlName="itemOsId"
+            required
+            [attr.aria-invalid]="invalido('itemOsId') ? 'true' : null"
+            [attr.aria-describedby]="descricao('itemOsId', cabem() ? 'ajuda-cabem' : null)"
+          >
+            <option value="">Selecione o item</option>
+            @for (o of opcoesItem(); track o.id) {
+              <option [value]="o.id">{{ o.rotulo }}</option>
+            }
+          </select>
+          @if (erroDe('itemOsId'); as msg) {
+            <p class="campo__erro" id="erro-itemOsId">{{ msg }}</p>
+          }
+        </div>
+        <div class="campo lancar__horas">
+          <label class="campo__rotulo" for="campo-horas">Horas</label>
+          <input
+            id="campo-horas"
+            class="campo__controle campo__controle--numero"
+            type="text"
+            autocomplete="off"
+            placeholder="7:30"
+            formControlName="horas"
+            aria-required="true"
+            [attr.aria-invalid]="invalido('horas') ? 'true' : null"
+            [attr.aria-describedby]="descricao('horas', 'ajuda-horas')"
+          />
+          <p class="visualmente-oculto" id="ajuda-horas">Horas e minutos, como 7:30.</p>
+          @if (erroDe('horas'); as msg) {
+            <p class="campo__erro" id="erro-horas">{{ msg }}</p>
+          }
+        </div>
+        <div class="campo lancar__atividade">
+          <label class="campo__rotulo" for="campo-atividade">Atividade</label>
+          <textarea
+            id="campo-atividade"
+            class="campo__controle"
+            rows="2"
+            formControlName="atividade"
+            required
+            [attr.aria-invalid]="invalido('atividade') ? 'true' : null"
+            [attr.aria-describedby]="descricao('atividade')"
+          ></textarea>
+          @if (erroDe('atividade'); as msg) {
+            <p class="campo__erro" id="erro-atividade">{{ msg }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="lancar__fim">
+        <!-- O 422 fica junto do botão, que é onde a pessoa está olhando quando ele chega. -->
+        @if (erroServidor(); as mensagem) {
+          <div class="alerta alerta--erro" role="alert">
+            <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+          </div>
+        }
+        <div class="lancar__acoes">
+          @if (cabem(); as saldo) {
+            <p class="lancar__cabem" id="ajuda-cabem">
+              Cabem <span class="numero-estreito lancar__saldo">{{ saldo }}</span> h neste item
+            </p>
+          }
+          <div class="lancar__botoes">
+            <button
+              type="submit"
+              class="botao botao--principal"
+              [disabled]="form.disabled || salvando()"
+              [attr.aria-busy]="salvando() ? 'true' : null"
+            >
+              @if (salvando()) {
+                Salvando...
+              } @else {
+                {{ editando() ? 'Salvar alteração' : 'Lançar' }}
+              }
+            </button>
+            @if (editando()) {
+              <button type="button" class="botao" (click)="cancelarEdicao()">
+                Cancelar edição
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </form>
+  }
+</section>
+
+<!-- O mês: navegação, a linha-resumo e os lançamentos com a situação de cada um. -->
+<section class="secao mes" aria-labelledby="titulo-mes">
+  <div class="secao-cabecalho">
+    <div class="mes__titulo">
+      <h2 id="titulo-mes" tabindex="-1">{{ tituloMes() }}</h2>
+      <div class="mes__navegacao">
+        <button type="button" class="botao botao--compacto" (click)="irParaMes(-1)">
+          Mês anterior
+        </button>
+        <button
+          type="button"
+          class="botao botao--compacto"
+          [disabled]="ehMesAtual()"
+          (click)="irParaMes(1)"
+        >
+          Próximo mês
+        </button>
+      </div>
+    </div>
+    @if (resumo(); as r) {
+      <p class="lancamentos__resumo">
+        <span class="numero-estreito mes__total">{{ r.lancadas }}</span> h lançadas ·
+        <span class="numero-estreito mes__total">{{ r.aprovadas }}</span> aprovadas ·
+        <span class="numero-estreito mes__total">{{ r.pendentes }}</span> pendentes
+      </p>
+    }
+  </div>
+
+  @if (erroMes(); as mensagem) {
+    <div class="alerta alerta--erro" role="alert">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+      <button type="button" class="botao" (click)="recarregarMes()">Tentar de novo</button>
+    </div>
+  } @else if (dadosMes() === null) {
+    <div class="esqueleto" aria-busy="true">
+      <span class="visualmente-oculto">Carregando...</span>
+      @for (n of [1, 2, 3]; track n) {
+        <div class="esqueleto__linha"></div>
+      }
+    </div>
+  } @else if (linhas().length === 0) {
+    <div class="vazio">
+      <p class="vazio__frase">Nenhum lançamento em {{ nomeMes() }}.</p>
+    </div>
+  } @else {
+    <div class="folha">
+      <div class="tabela-rolagem" role="region" aria-labelledby="titulo-mes" tabindex="0">
+        <table class="tabela tabela--empilhada" role="table">
+          <caption class="visualmente-oculto">
+            Lançamentos de {{ nomeMes() }} com horas e situação
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Data</th>
+              <th role="columnheader" scope="col">OS e perfil</th>
+              <th role="columnheader" scope="col" class="numero">Horas</th>
+              <th role="columnheader" scope="col">Situação</th>
+              <th role="columnheader" scope="col">
+                <span class="visualmente-oculto">Ações</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            @for (linha of linhas(); track linha.l.id) {
+              <tr
+                class="linha-lancamento"
+                [class.linha-lancamento--editando]="editando()?.id === linha.l.id"
+                role="row"
+              >
+                <td role="cell" data-rotulo="Data" class="mes__dia">{{ linha.dia }}</td>
+                <td role="cell" data-rotulo="OS e perfil" class="mes__item">
+                  <span
+                    >{{ linha.item }}<small class="mes__atividade">{{ linha.l.atividade }}</small></span
+                  >
+                </td>
+                <td role="cell" data-rotulo="Horas" class="numero">
+                  <span class="numero-estreito mes__horas">{{ linha.horas }}</span>
+                </td>
+                <td role="cell" data-rotulo="Situação" class="mes__situacao">
+                  <span [class]="'situacao situacao--' + linha.l.situacao">{{
+                    linha.rotuloSituacao
+                  }}</span>
+                  @if (linha.l.motivoRecusa; as motivo) {
+                    <small class="mes__motivo">“{{ motivo }}”</small>
+                  }
+                </td>
+                <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
+                <td role="cell" class="mes__acoes">
+                  @if (linha.podeEditar) {
+                    <button
+                      type="button"
+                      class="botao botao--compacto"
+                      [id]="'editar-' + linha.l.id"
+                      (click)="editar(linha.l)"
+                    >
+                      Editar<span class="visualmente-oculto"> o lançamento de {{ linha.dia }}</span>
+                    </button>
+                  }
+                  @if (linha.podeExcluir) {
+                    <button
+                      type="button"
+                      class="botao botao--compacto botao--perigo"
+                      [id]="'excluir-' + linha.l.id"
+                      (click)="pedirExclusao(linha.l)"
+                    >
+                      Excluir<span class="visualmente-oculto">
+                        o lançamento de {{ linha.dia }}</span
+                      >
+                    </button>
+                  }
+                </td>
+              </tr>
+              @if (confirmando() === linha.l.id) {
+                <tr class="linha-confirmacao" role="row">
+                  <td colspan="5" role="cell">
+                    <div
+                      class="confirmacao confirmacao--perigo"
+                      role="group"
+                      aria-labelledby="pergunta-exclusao"
+                      tabindex="-1"
+                    >
+                      <p id="pergunta-exclusao">{{ perguntaExclusao(linha.l) }}</p>
+                      <div class="confirmacao__acoes">
+                        <button
+                          type="button"
+                          class="botao botao--perigo-cheio"
+                          [disabled]="excluindo()"
+                          [attr.aria-busy]="excluindo() ? 'true' : null"
+                          (click)="confirmarExclusao(linha.l)"
+                        >
+                          Sim, excluir
+                        </button>
+                        <button type="button" class="botao" (click)="voltarDaExclusao()">
+                          Voltar
+                        </button>
+                      </div>
+                    </div>
+                    @if (erroExclusao(); as mensagem) {
+                      <div class="alerta alerta--erro mes__erro-exclusao" role="alert">
+                        <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

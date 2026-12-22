@@ -1,0 +1,57 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApontamentosApi, EntradaLancamento } from './apontamentos.api';
+
+describe('ApontamentosApi', () => {
+  let api: ApontamentosApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(ApontamentosApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const entrada: EntradaLancamento = {
+    itemOsId: 'i1',
+    data: '2026-12-22',
+    minutos: 450,
+    atividade: 'Ajuste no relatório',
+  };
+
+  it('itensDisponiveis: GET /api/apontamentos/itens', () => {
+    api.itensDisponiveis().subscribe();
+    expect(http.expectOne('/api/apontamentos/itens').request.method).toBe('GET');
+  });
+
+  it('doMes: GET /api/apontamentos com mes=AAAA-MM', () => {
+    api.doMes('2026-12').subscribe();
+    const req = http.expectOne((r) => r.url === '/api/apontamentos');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('mes')).toBe('2026-12');
+  });
+
+  it('lancar: POST /api/apontamentos com a entrada', () => {
+    api.lancar(entrada).subscribe();
+    const req = http.expectOne('/api/apontamentos');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(entrada);
+  });
+
+  it('editar: PUT /api/apontamentos/:id com a entrada', () => {
+    api.editar('a1', entrada).subscribe();
+    const req = http.expectOne('/api/apontamentos/a1');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(entrada);
+  });
+
+  it('excluir: DELETE /api/apontamentos/:id', () => {
+    api.excluir('a1').subscribe();
+    expect(http.expectOne('/api/apontamentos/a1').request.method).toBe('DELETE');
+  });
+});

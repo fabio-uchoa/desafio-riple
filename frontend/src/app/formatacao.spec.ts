@@ -3,7 +3,9 @@ import {
   formatarData,
   formatarHoras,
   formatarHorasSemUnidade,
+  formatarMinutos,
   formatarReais,
+  lerMinutos,
   paraMicro,
   somarHoras,
 } from './formatacao';
@@ -71,5 +73,41 @@ describe('micro-horas', () => {
     expect(somarHoras(['0.1', '0.2'])).toBe('0.300000');
     expect(somarHoras(['-1.5', '1'])).toBe('-0.500000');
     expect(somarHoras([])).toBe('0.000000');
+  });
+});
+
+describe('minutos de lançamento', () => {
+  it('formatarMinutos escreve H:MM', () => {
+    expect(formatarMinutos(450)).toBe('7:30');
+    expect(formatarMinutos(0)).toBe('0:00');
+    expect(formatarMinutos(5)).toBe('0:05');
+    expect(formatarMinutos(1200)).toBe('20:00');
+    expect(formatarMinutos(6720)).toBe('112:00');
+    expect(formatarMinutos(-65)).toBe('-1:05');
+  });
+
+  it('lerMinutos aceita H:MM, HH:MM e horas inteiras', () => {
+    expect(lerMinutos('7:30')).toBe(450);
+    expect(lerMinutos('07:30')).toBe(450);
+    expect(lerMinutos('0:01')).toBe(1);
+    expect(lerMinutos('20:00')).toBe(1200);
+    expect(lerMinutos('8')).toBe(480);
+    expect(lerMinutos(' 8:15 ')).toBe(495);
+  });
+
+  it('lerMinutos devolve o valor de "25:00" e deixa a faixa para quem valida', () => {
+    expect(lerMinutos('25:00')).toBe(1500);
+  });
+
+  it('lerMinutos dá null fora do formato', () => {
+    expect(lerMinutos('8:60')).toBeNull();
+    expect(lerMinutos('7h30')).toBeNull();
+    expect(lerMinutos('')).toBeNull();
+    expect(lerMinutos('   ')).toBeNull();
+    expect(lerMinutos('7:5')).toBeNull();
+    expect(lerMinutos('7,5')).toBeNull();
+    expect(lerMinutos('-1:00')).toBeNull();
+    expect(lerMinutos('123:00')).toBeNull();
+    expect(lerMinutos(':30')).toBeNull();
   });
 });
