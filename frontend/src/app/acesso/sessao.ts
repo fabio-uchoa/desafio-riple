@@ -9,7 +9,8 @@ export type Permissao =
   | 'os:gerenciar'
   | 'apontamento:lancar'
   | 'apontamento:aprovar'
-  | 'periodo:fechar';
+  | 'periodo:fechar'
+  | 'periodo:consultar_fornecedor';
 
 /** A conta autenticada, como a API devolve em `/api/auth/eu` e ao entrar. */
 export interface Conta {
@@ -89,6 +90,7 @@ export class Sessao {
 export function telaInicial(conta: Conta): string {
   if (conta.permissoes.includes('os:consultar_todas')) return '/ordens-servico';
   if (conta.permissoes.includes('apontamento:lancar')) return '/apontamentos';
+  if (conta.permissoes.includes('periodo:consultar_fornecedor')) return '/fornecedor';
   return '/sem-acesso';
 }
 

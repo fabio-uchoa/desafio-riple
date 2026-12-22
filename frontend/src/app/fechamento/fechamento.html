@@ -12,7 +12,7 @@
         id="periodo"
         class="seletor"
         [disabled]="enviando()"
-        (change)="escolherPeriodo($event)"
+        (change)="endereco.escolher($event)"
       >
         @for (p of opcoes(); track p.id) {
           <option [value]="p.id" [selected]="p.id === periodo()?.id">{{ p.rotulo }}</option>
@@ -300,34 +300,11 @@
                       </button>
                     </div>
                   } @else {
-                    @if (itens().length === 0) {
-                      <p>Nenhuma hora aprovada neste período.</p>
-                    } @else {
-                      <ul
-                        class="detalhe"
-                        [attr.aria-label]="
-                          'Horas da OS ' + l.o.os.numero + ' por item e por pessoa'
-                        "
-                      >
-                        @for (i of itens(); track i.id) {
-                          <li class="detalhe__item">
-                            <p class="detalhe__perfil">{{ i.perfil }}</p>
-                            <p class="detalhe__conta">{{ i.conta }}</p>
-                            <ul class="detalhe__pessoas">
-                              @for (p of i.pessoas; track p.id) {
-                                <li class="detalhe__pessoa">
-                                  <span>{{ p.nome }}</span>&ngsp;<span>{{ p.horas }} h</span>
-                                </li>
-                              }
-                            </ul>
-                          </li>
-                        }
-                      </ul>
-                    }
+                    <app-itens-do-periodo [numero]="l.o.os.numero" [itens]="d.dados?.itens ?? []" />
                     @if (historico().length > 0) {
                       <div class="historico">
-                        <p class="detalhe__perfil" id="titulo-historico">Fechamentos reabertos</p>
-                        <ul class="detalhe__pessoas" aria-labelledby="titulo-historico">
+                        <p class="historico__titulo" id="titulo-historico">Fechamentos reabertos</p>
+                        <ul class="historico__lista" aria-labelledby="titulo-historico">
                           @for (h of historico(); track h.id) {
                             <li class="historico__item">
                               <span>{{ h.fechada }}</span>&ngsp;<span>{{ h.reaberta }}</span>

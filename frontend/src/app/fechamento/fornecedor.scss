@@ -1,0 +1,31 @@
+// Períodos do fornecedor: o resumo e as larguras da tabela. O resto é o da tela Fechamento.
+.resumo {
+  display: grid;
+  gap: var(--esp-1);
+  margin-bottom: var(--esp-4);
+  font-size: var(--fonte-md);
+}
+
+.fornecedor__col-os {
+  width: 26%;
+}
+
+.fornecedor__col-aguardando {
+  width: 14%;
+}
+
+.fornecedor__col-horas {
+  width: 14%;
+}
+
+.fornecedor__col-valor {
+  width: 16%;
+}
+
+.fornecedor__col-situacao {
+  width: 15%;
+}
+
+.fornecedor__col-acoes {
+  width: 15%;
+}

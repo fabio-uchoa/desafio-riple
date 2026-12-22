@@ -303,7 +303,8 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.casco__link')];
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Situação dos serviços']);
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Períodos', 'Situação dos serviços']);
+    expect(links[0].getAttribute('href')).toBe('/fornecedor');
     TestBed.inject(HttpTestingController).verify();
   });
 });

@@ -13,13 +13,17 @@ const idDaSessao = (token: string) =>
 export async function abrirSessao(
   ds: DataSource,
   perfis: Perfil[],
-  opcoes: { token?: string; pessoaId?: string } = {},
+  opcoes: { token?: string; pessoaId?: string; fornecedorId?: string } = {},
 ): Promise<{ usuarioId: string; cookie: string }> {
   const token = opcoes.token ?? randomBytes(32).toString('base64url');
   const [{ id }]: { id: string }[] = await ds.query(
-    `INSERT INTO usuarios (nome, email, senha_hash, pessoa_id)
-     VALUES ('Conta de teste', $1, 'sem-senha', $2) RETURNING id`,
-    [`${idDaSessao(token)}@teste.test`, opcoes.pessoaId ?? null],
+    `INSERT INTO usuarios (nome, email, senha_hash, pessoa_id, fornecedor_id)
+     VALUES ('Conta de teste', $1, 'sem-senha', $2, $3) RETURNING id`,
+    [
+      `${idDaSessao(token)}@teste.test`,
+      opcoes.pessoaId ?? null,
+      opcoes.fornecedorId ?? null,
+    ],
   );
   for (const perfil of perfis) {
     await ds.query(

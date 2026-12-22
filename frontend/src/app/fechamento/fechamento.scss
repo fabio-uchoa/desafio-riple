@@ -190,51 +190,20 @@
   }
 }
 
-// ---- Detalhe: cada item com a conta do valor e, abaixo, as horas de cada pessoa ----
+// ---- Histórico dos fechamentos reabertos, abaixo dos itens ----
 
-.detalhe,
-.detalhe__pessoas {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.historico {
+  margin-top: var(--esp-4);
 }
 
-.detalhe {
-  display: grid;
-  gap: var(--esp-4);
-}
-
-.detalhe__item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--esp-1) var(--esp-4);
-  max-width: 40rem;
-}
-
-.detalhe__perfil {
+.historico__titulo {
   font-weight: 600;
 }
 
-.detalhe__conta,
-.detalhe__pessoa {
-  font-variant-numeric: tabular-nums;
-}
-
-.detalhe__pessoas {
-  grid-column: 1 / -1;
-}
-
-.detalhe__pessoa {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--esp-4);
-  padding: var(--esp-1) 0;
-  border-top: 1px solid var(--cor-fio);
-  color: var(--cor-texto-2);
-}
-
-* + .historico {
-  margin-top: var(--esp-4);
+.historico__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .historico__item {
@@ -300,9 +269,5 @@
 
   .fechamento__pergunta {
     flex-basis: 100%;
-  }
-
-  .detalhe__item {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

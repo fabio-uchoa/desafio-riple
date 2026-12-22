@@ -9,6 +9,8 @@ export interface Usuario {
   email: string;
   ativo: boolean;
   pessoaId: string | null;
+  /** Fornecedor da conta; só o gestor do fornecedor tem. */
+  fornecedorId: string | null;
   perfis: Perfil[];
 }
 
@@ -27,6 +29,7 @@ export function normalizarEmail(email: string): string {
 
 const SELECAO = `
   SELECT u.id, u.nome, u.email, u.ativo, u.pessoa_id AS "pessoaId",
+         u.fornecedor_id AS "fornecedorId",
          u.senha_hash AS "senhaHash",
          ARRAY(SELECT perfil FROM usuarios_perfis WHERE usuario_id = u.id) AS perfis
     FROM usuarios u`;

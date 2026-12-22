@@ -41,6 +41,7 @@ describe('Rotas e configuração do app', () => {
         '/apontamentos/os/a': AVISO,
         '/aprovacao': AVISO,
         '/fechamento': AVISO,
+        '/fornecedor': AVISO,
         '/nada': LISTA,
       },
     ],
@@ -53,6 +54,7 @@ describe('Rotas e configuração do app', () => {
         '/apontamentos': AVISO,
         '/aprovacao': '/aprovacao',
         '/fechamento': '/fechamento',
+        '/fornecedor': AVISO,
       },
     ],
     [
@@ -69,6 +71,7 @@ describe('Rotas e configuração do app', () => {
         '/apontamentos/os/a': '/apontamentos/os/a',
         '/aprovacao': AVISO,
         '/fechamento': AVISO,
+        '/fornecedor': AVISO,
         '/nada': '/apontamentos',
       },
     ],
@@ -77,7 +80,7 @@ describe('Rotas e configuração do app', () => {
       FORNECEDOR,
       {
         '/': '/',
-        '/entrar': AVISO,
+        '/entrar': '/fornecedor',
         [LISTA]: AVISO,
         '/ordens-servico/nova': AVISO,
         '/ordens-servico/a/editar': AVISO,
@@ -85,7 +88,8 @@ describe('Rotas e configuração do app', () => {
         '/apontamentos': AVISO,
         '/aprovacao': AVISO,
         '/fechamento': AVISO,
-        '/nada': AVISO,
+        '/fornecedor': '/fornecedor',
+        '/nada': '/fornecedor',
       },
     ],
   ];
@@ -111,6 +115,7 @@ describe('Rotas e configuração do app', () => {
       '/apontamentos/os/a',
       '/aprovacao',
       '/fechamento',
+      '/fornecedor',
       '/nada',
     ];
     for (const pedida of rotas) {

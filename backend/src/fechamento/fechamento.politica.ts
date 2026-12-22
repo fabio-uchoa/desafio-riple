@@ -12,4 +12,13 @@ export class FechamentoPolitica {
       permissoesDe(usuario.perfis).includes('periodo:fechar')
     );
   }
+
+  /** Acompanha os períodos: o gestor do fornecedor, desde que a conta esteja ligada a um fornecedor. */
+  acompanhar(usuario: Usuario | null): boolean {
+    return (
+      !!usuario &&
+      usuario.fornecedorId !== null &&
+      permissoesDe(usuario.perfis).includes('periodo:consultar_fornecedor')
+    );
+  }
 }

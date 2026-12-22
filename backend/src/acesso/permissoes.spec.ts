@@ -22,8 +22,12 @@ describe('permissoesDe', () => {
       'os:consultar_alocadas',
     ]);
   });
-  it('gestor do fornecedor e conta sem perfil não acessam OS', () => {
-    expect(permissoesDe(['gestor_fornecedor'])).toEqual([]);
+  it('gestor do fornecedor só acompanha os períodos do fornecedor dele', () => {
+    expect(permissoesDe(['gestor_fornecedor'])).toEqual([
+      'periodo:consultar_fornecedor',
+    ]);
+  });
+  it('conta sem perfil não acessa nada', () => {
     expect(permissoesDe([])).toEqual([]);
   });
   it('com vários perfis, as permissões se somam sem repetir', () => {

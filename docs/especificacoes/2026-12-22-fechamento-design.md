@@ -1,6 +1,6 @@
 # Fechamento: design
 
-Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os itens 1 (fechar, com as travas), 2 (consolidado por fornecedor) e 3 (reabertura com justificativa). O item 4 (tela do gestor do fornecedor) vem depois da conferência dele.
+Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os quatro itens: fechar com as travas, consolidado por fornecedor, reabertura com justificativa e tela do gestor do fornecedor.
 
 ## O que o gestor faz
 
@@ -53,10 +53,27 @@ Reabrir preenche quem, quando e por que no fechamento e solta os lançamentos de
 
 Ordem das recusas: `FE_FORA_DA_UNIDADE`, `FE_JUSTIFICATIVA_CURTA`, `FE_NAO_FECHADO`, `FE_ALTERADO_AGORA`.
 
+## Tela do gestor do fornecedor (item 4)
+
+"Períodos", em `/fornecedor`, é a tela inicial desse perfil, que não tinha nenhuma. É só consulta. Em cada período que já começou, mostra as OS dos contratos do fornecedor ligado à conta: quantos lançamentos aguardam decisão, as horas aprovadas e a situação. "Detalhar" abre as horas por item e por pessoa.
+
+O valor só aparece na OS fechada. Reaberta, o valor some e a tela diz o dia da reabertura, sem quem reabriu nem a justificativa, que são assunto do gestor. A resposta é montada campo a campo, e um teste compara a resposta inteira: um campo novo na consulta do gestor não vaza para o fornecedor.
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /api/fornecedor/periodos?periodo=<id>` | Os períodos, as OS do fornecedor e o total |
+| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId` | Horas por item e pessoa, com valor se fechada |
+
+A permissão `periodo:consultar_fornecedor` só vale para conta ligada a um fornecedor. A OS de outro fornecedor responde 404, igual à que não existe. As consultas ao banco são as mesmas da tela do gestor, com outro alcance.
+
+Os números de decisão reservados para esta conversa terminaram na DN-39. Por isso as escolhas deste item estão aqui e em `PRIORIDADES.md`, sem número próprio.
+
 ## Dois pedidos ao mesmo tempo
 
 Fechar, reabrir, lançar e editar travam a linha da OS antes de conferir. Quem chega depois espera e lê o resultado do primeiro: um lançamento nunca entra num período que acabou de fechar, e dois gestores não fecham a mesma OS duas vezes. Aprovar e recusar não travam a OS: enquanto a decisão não é gravada, o lançamento ainda conta como pendente e segura o fechamento.
 
 ## Fora
+
+Para o fornecedor: histórico de cada lançamento com filtros, gerência de saldos e confirmação do termo de aceite.
 
 Exportação do consolidado, pedido de reabertura ao administrador, cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.

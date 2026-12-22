@@ -39,24 +39,29 @@ export interface OsNoPeriodo {
   reabertura: { por: string; em: string } | null;
 }
 
-export interface Painel {
+export interface PeriodoEscolhido {
   /** Do mais recente ao mais antigo. */
   periodos: Periodo[];
   periodo: Periodo | null;
+}
+
+export interface Painel extends PeriodoEscolhido {
   ordens: OsNoPeriodo[];
   /** As mesmas `ordens`, somadas por fornecedor. */
   consolidado: ConsolidadoDoPeriodo;
 }
 
+export interface ItemNoPeriodo {
+  itemOsId: string;
+  perfil: string;
+  valorUnitario: string;
+  minutos: number;
+  valor: string;
+  pessoas: { id: string; nome: string; minutos: number }[];
+}
+
 export interface DetalheDaOs {
-  itens: {
-    itemOsId: string;
-    perfil: string;
-    valorUnitario: string;
-    minutos: number;
-    valor: string;
-    pessoas: { id: string; nome: string; minutos: number }[];
-  }[];
+  itens: ItemNoPeriodo[];
   /** Os fechamentos que foram reabertos, do mais recente ao mais antigo (RN-45). */
   historico: {
     id: string;
@@ -70,6 +75,20 @@ export interface DetalheDaOs {
     justificativa: string;
   }[];
 }
+
+/** Que OS alguém enxerga: a condição usa `$1`, que é o `id`, sobre a OS `o` e o contrato `c`. */
+export interface Alcance {
+  com: string;
+  onde: string;
+  id: string;
+}
+
+/** As OS da unidade do gestor e das abaixo dela. */
+const doGestor = (g: PessoaAgindo): Alcance => ({
+  com: ARVORE,
+  onde: 'o.unidade_id IN (SELECT id FROM arvore)',
+  id: g.unidadeId,
+});
 
 interface Alvo {
   numero: string;
@@ -120,11 +139,17 @@ const VIGENCIA_ALCANCA = `(o.vigencia_inicio <= p.fim AND o.vigencia_fim >= p.in
 export class FechamentoService {
   constructor(private readonly ds: DataSource) {}
 
-  /**
-   * As OS das unidades do gestor no período. Sem escolher, vem o último que terminou, que é o que
-   * está para fechar.
-   */
+  /** As OS das unidades do gestor no período, uma a uma e somadas por fornecedor. */
   async painel(g: PessoaAgindo, periodoId?: string): Promise<Painel> {
+    const escolha = await this.escolherPeriodo(periodoId);
+    const ordens = escolha.periodo
+      ? await this.ordens(doGestor(g), escolha.periodo.id)
+      : [];
+    return { ...escolha, ordens, consolidado: consolidar(ordens) };
+  }
+
+  /** Sem escolher, vem o último que terminou, que é o que está para fechar. */
+  async escolherPeriodo(periodoId?: string): Promise<PeriodoEscolhido> {
     const linhas: Omit<Periodo, 'nome'>[] = await this.ds.query(
       `SELECT id,
               to_char(inicio, 'YYYY-MM-DD') AS inicio,
@@ -137,23 +162,16 @@ export class FechamentoService {
     const periodo = periodoId
       ? periodos.find((p) => p.id === periodoId)
       : (periodos.find((p) => p.terminou) ?? periodos.find((p) => !p.futuro));
-    if (!periodo) {
-      if (periodoId) throw new NotFoundException('Período não encontrado.');
-      return {
-        periodos,
-        periodo: null,
-        ordens: [],
-        consolidado: consolidar([]),
-      };
+    if (!periodo && periodoId) {
+      throw new NotFoundException('Período não encontrado.');
     }
-    const ordens = await this.ordens(g, periodo.id);
-    return { periodos, periodo, ordens, consolidado: consolidar(ordens) };
+    return { periodos, periodo: periodo ?? null };
   }
 
   /** DN-35: as OS não canceladas cuja vigência toca o período, e as que já fecharam nele. */
-  private ordens(g: PessoaAgindo, periodoId: string): Promise<OsNoPeriodo[]> {
+  ordens(alcance: Alcance, periodoId: string): Promise<OsNoPeriodo[]> {
     return this.ds.query(
-      `${ARVORE}
+      `${alcance.com}
        SELECT json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
               pr.codigo || ' ' || pr.nome AS projeto,
               json_build_object('id', fo.id, 'razaoSocial', fo.razao_social) AS fornecedor,
@@ -178,17 +196,14 @@ export class FechamentoService {
                 ON f.os_id = o.id AND f.periodo_id = p.id AND f.reaberto_em IS NULL
          LEFT JOIN pessoas quem ON quem.id = f.fechado_por
          CROSS JOIN LATERAL ${TOTAIS} t
-        WHERE o.unidade_id IN (SELECT id FROM arvore)
+        WHERE ${alcance.onde}
           AND (f.id IS NOT NULL OR (o.situacao <> 'cancelada' AND ${VIGENCIA_ALCANCA}))
         ORDER BY split_part(o.numero, '/', 2), split_part(o.numero, '/', 1)::numeric`,
-      [g.unidadeId, periodoId],
+      [alcance.id, periodoId],
     );
   }
 
-  /**
-   * Horas e valor por item, com as horas de cada pessoa, e os fechamentos já reabertos. Fechada, os
-   * itens são os da fotografia.
-   */
+  /** Horas e valor por item e os fechamentos já reabertos. */
   async detalhe(
     g: PessoaAgindo,
     periodoId: string,
@@ -200,7 +215,32 @@ export class FechamentoService {
       periodoId,
       osId,
     );
-    const itens: DetalheDaOs['itens'] = await this.ds.query(
+    const itens = await this.itens(periodoId, osId, fechamentoId);
+    const historico: DetalheDaOs['historico'] = await this.ds.query(
+      `SELECT f.id, f.minutos, f.valor::text AS valor,
+              quem.nome AS "fechadoPor", ${dia('f.fechado_em')} AS "fechadoEm",
+              r.nome AS "reabertoPor", ${dia('f.reaberto_em')} AS "reabertoEm",
+              f.justificativa_reabertura AS justificativa
+         FROM fechamentos f
+         JOIN pessoas quem ON quem.id = f.fechado_por
+         JOIN pessoas r ON r.id = f.reaberto_por
+        WHERE f.os_id = $1 AND f.periodo_id = $2
+        ORDER BY f.reaberto_em DESC`,
+      [osId, periodoId],
+    );
+    return { itens, historico };
+  }
+
+  /**
+   * Horas e valor de cada item da OS no período, com as horas de cada pessoa. Com um fechamento em
+   * vigor, os itens são os da fotografia dele.
+   */
+  itens(
+    periodoId: string,
+    osId: string,
+    fechamentoId: string | null,
+  ): Promise<ItemNoPeriodo[]> {
+    return this.ds.query(
       `SELECT i.item_os_id AS "itemOsId", i.perfil,
               i.valor_unitario::text AS "valorUnitario",
               i.minutos, i.valor::text AS valor, q.pessoas
@@ -225,19 +265,6 @@ export class FechamentoService {
         ORDER BY i.perfil, i.item_os_id`,
       [osId, periodoId, fechamentoId],
     );
-    const historico: DetalheDaOs['historico'] = await this.ds.query(
-      `SELECT f.id, f.minutos, f.valor::text AS valor,
-              quem.nome AS "fechadoPor", ${dia('f.fechado_em')} AS "fechadoEm",
-              r.nome AS "reabertoPor", ${dia('f.reaberto_em')} AS "reabertoEm",
-              f.justificativa_reabertura AS justificativa
-         FROM fechamentos f
-         JOIN pessoas quem ON quem.id = f.fechado_por
-         JOIN pessoas r ON r.id = f.reaberto_por
-        WHERE f.os_id = $1 AND f.periodo_id = $2
-        ORDER BY f.reaberto_em DESC`,
-      [osId, periodoId],
-    );
-    return { itens, historico };
   }
 
   /**

@@ -65,7 +65,7 @@ Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem r
 | --- | --- | --- | --- |
 | Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera. Não lança nem aprova horas |
 | Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova ou corrige as horas e fecha o período das OS da unidade dela e das abaixo |
-| Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Entra, mas ainda não tem telas |
+| Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Gestor da Alfa. Consulta, por período, as OS dos contratos da Alfa Sistemas: horas e, depois de fechada, o valor. Não altera nada |
 | ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Lança as horas dele e abre só as OS em que está alocado (3/2026 e 6/2026), sem valores |
 | ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Lança as horas dela e abre só a OS em que está alocada (2/2026), sem valores |
 | ATE, conta inativa | `inativo@exemplo.test` | `Inativo@2026` | Diego Alves. Não entra: vê o aviso de conta inativa |
@@ -121,6 +121,7 @@ Os períodos de fechamento também vêm do seed: 13, de 21/12/2025 a 20/01/2027.
 | `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
 | `/fechamento` | O gestor escolhe o período e vê, em cada OS da unidade dele e das abaixo, os pendentes, as horas aprovadas, o valor e a situação. Abre as horas por item e por pessoa e fecha uma OS por vez. Com pendentes, um link leva à Aprovação já filtrada. A OS fechada pode ser reaberta com justificativa, e o detalhe guarda o histórico. Embaixo, o consolidado por fornecedor separa o que já fechou do que ainda está em aberto |
+| `/fornecedor` | "Períodos", do gestor do fornecedor, só de consulta. Mostra as OS dos contratos do fornecedor dele no período, com os lançamentos que aguardam decisão, as horas aprovadas por item e por pessoa e a situação. O valor aparece depois que o gestor fecha a OS |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
@@ -157,6 +158,7 @@ Rode `npm run seed` de novo antes, para partir dos dados de exemplo.
 5. Entre como Carla Dias e tente lançar das 18:00 às 19:00 em 10/12/2026 na `2/2026`: a API recusa porque o período está fechado. Em 21/12/2026, que já é do período de janeiro, o mesmo lançamento entra.
 6. Volte como Ana Souza e clique em "Reabrir" na `2/2026`. Com menos de 20 caracteres de justificativa, a tela não envia. Com o texto completo, a OS volta a "Aberta", dizendo quem reabriu, e sai do valor fechado da Alfa Sistemas.
 7. Como Carla Dias, o lançamento de 10/12/2026 agora entra. Como Ana Souza, aprove-o e feche de novo: a OS fica com 97:00 h e R$ 9.700,00, e "Detalhar" mostra o primeiro fechamento e a justificativa em "Fechamentos reabertos".
+8. Entre como o Gestor do Fornecedor (`fornecedor@exemplo.test`): a tela "Períodos" mostra só a `2/2026` e a `5/2026`, da Alfa Sistemas. A fechada tem valor; a aberta, só as horas.
 
 ### API
 
@@ -194,8 +196,10 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/fechamento/:periodoId/ordens/:osId` | Horas e valor por item da OS no período, com as horas de cada pessoa. Em `historico`, os fechamentos já reabertos, com a justificativa (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId` | Fecha a OS no período, com `{ minutos, valor }` que a tela mostrou. Com pendentes, responde `FE_COM_PENDENTES`; se os números mudaram, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId/reabrir` | Reabre a OS no período, com `{ fechamentoId, justificativa }`. Com menos de 20 caracteres, responde `FE_JUSTIFICATIVA_CURTA`; se não está fechada, `FE_NAO_FECHADO`; se já é outro fechamento, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
+| `GET /api/fornecedor/periodos?periodo=<id>` | Os períodos que já começaram e as OS dos contratos do fornecedor da conta, com pendentes e minutos aprovados. `valor` é nulo até a OS fechar (`periodo:consultar_fornecedor`) |
+| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId` | Horas por item e por pessoa e, depois de fechada, o valor. OS de outro fornecedor responde 404 (`periodo:consultar_fornecedor`) |
 
-As rotas de consulta de OS, de apontamento, de aprovação e de fechamento pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor; o administrador não tem nenhuma das três, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
+As rotas de consulta de OS, de apontamento, de aprovação e de fechamento pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor, e `periodo:consultar_fornecedor` é só do gestor do fornecedor; o administrador não tem nenhuma das três, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
 Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
 

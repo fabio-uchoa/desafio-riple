@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Entrar } from './entrar';
 import { Sessao } from './sessao';
-import { ADMIN, FORNECEDOR } from './sessao-de-teste';
+import { ADMIN, SEM_PERFIL } from './sessao-de-teste';
 
 @Component({ template: '' })
 class Vazia {}
@@ -103,10 +103,10 @@ describe('Entrar', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/ordens-servico'));
   });
 
-  it('perfil sem telas vai para o aviso', async () => {
+  it('conta sem perfil vai para o aviso', async () => {
     await abrir();
-    await enviar('fornecedor@exemplo.test', 'x');
-    http.expectOne('/api/auth/entrar').flush(FORNECEDOR);
+    await enviar('sem-perfil@exemplo.test', 'x');
+    http.expectOne('/api/auth/entrar').flush(SEM_PERFIL);
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/sem-acesso'));
   });
 

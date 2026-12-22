@@ -12,8 +12,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { EMPTY, Observable, Subject, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
@@ -24,6 +24,7 @@ import {
   justificativaValida,
   mensagemDaJustificativa,
 } from '../justificativa';
+import { Resposta, comErro, opcaoDePeriodo, periodoNoEndereco } from './consulta';
 import {
   Consolidado,
   DetalheDaOs,
@@ -33,21 +34,7 @@ import {
   Periodo,
   SomaDoPeriodo,
 } from './fechamento.api';
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-/** O que se pede ao servidor, ou a mensagem do erro. */
-interface Resposta<T> {
-  dados: T | null;
-  erro: string | null;
-}
-
-function comErro<T>(pedido: Observable<T>): Observable<Resposta<T>> {
-  return pedido.pipe(
-    map((dados) => ({ dados, erro: null })),
-    catchError((e: unknown) => of({ dados: null, erro: mensagemDeErro(e) })),
-  );
-}
+import { ItensDoPeriodo } from './itens-do-periodo';
 
 function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
   const { minutos, valor, pendentes } = s.emAberto;
@@ -71,7 +58,7 @@ function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
  */
 @Component({
   selector: 'app-fechamento',
-  imports: [ReactiveFormsModule, RouterLink, Icone],
+  imports: [ReactiveFormsModule, RouterLink, Icone, ItensDoPeriodo],
   templateUrl: './fechamento.html',
   styleUrl: './fechamento.scss',
 })
@@ -81,15 +68,9 @@ export class Fechamento {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly rota = inject(ActivatedRoute);
-  private readonly router = inject(Router);
 
-  private readonly parametros = toSignal(this.rota.queryParamMap, { requireSync: true });
-  /** O período do endereço; sem ele, ou com um que não faz sentido, a API escolhe. */
-  private readonly pedido = computed(() => {
-    const id = this.parametros().get('periodo') ?? '';
-    return UUID.test(id) ? id : null;
-  });
+  protected readonly endereco = periodoNoEndereco();
+  private readonly pedido = this.endereco.pedido;
 
   /** A conta para quem a lista foi pedida. */
   private contaId: string | null = null;
@@ -143,10 +124,7 @@ export class Fechamento {
     const atual = this.periodo()?.id;
     return this.periodos()
       .filter((p) => !p.futuro || p.id === atual)
-      .map((p) => ({
-        id: p.id,
-        rotulo: `${p.nome} (${formatarData(p.inicio)} a ${formatarData(p.fim)})`,
-      }));
+      .map(opcaoDePeriodo);
   });
 
   protected readonly linhas = computed(() =>
@@ -177,15 +155,6 @@ export class Fechamento {
       ? `Nenhuma OS das suas unidades em ${periodo.nome}.`
       : 'Nenhum período cadastrado.';
   });
-
-  protected readonly itens = computed(() =>
-    (this.detalhe()?.dados?.itens ?? []).map((i) => ({
-      id: i.itemOsId,
-      perfil: i.perfil,
-      conta: `${formatarMinutos(i.minutos)} h × ${formatarReais(i.valorUnitario)} = ${formatarReais(i.valor)}`,
-      pessoas: i.pessoas.map((p) => ({ ...p, horas: formatarMinutos(p.minutos) })),
-    })),
-  );
 
   protected readonly historico = computed(() =>
     (this.detalhe()?.dados?.historico ?? []).map((h) => ({
@@ -270,14 +239,6 @@ export class Fechamento {
   protected tentarDeNovo(): void {
     this.erroCarga.set(null);
     this.recarregar();
-  }
-
-  protected escolherPeriodo(evento: Event): void {
-    void this.router.navigate([], {
-      relativeTo: this.rota,
-      queryParams: { periodo: (evento.target as HTMLSelectElement).value },
-      replaceUrl: true,
-    });
   }
 
   // ---- detalhe ----

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { SemAcesso } from './sem-acesso';
 import { Conta } from './sessao';
-import { ATE, comSessao, FORNECEDOR, GESTOR } from './sessao-de-teste';
+import { ATE, comSessao, FORNECEDOR, GESTOR, SEM_PERFIL } from './sessao-de-teste';
 
 function montar(conta: Conta): HTMLElement {
   TestBed.configureTestingModule({
@@ -15,12 +15,10 @@ function montar(conta: Conta): HTMLElement {
 }
 
 describe('SemAcesso', () => {
-  it('diz ao gestor do fornecedor que ainda não há telas para o perfil', () => {
-    const el = montar(FORNECEDOR);
-    expect(el.querySelector('h1')?.textContent?.trim()).toBe(
-      'Ainda não há telas para o seu perfil',
-    );
-    expect(el.textContent).toContain('Gestor do Fornecedor');
+  it('diz à conta sem perfil que ainda não há telas para ela', () => {
+    const el = montar(SEM_PERFIL);
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Sua conta ainda não tem telas');
+    expect(el.textContent).toContain('Peça ao administrador um perfil para a conta');
     expect(el.querySelector('a')).toBeNull();
   });
 
@@ -30,5 +28,9 @@ describe('SemAcesso', () => {
     expect(el.querySelector('a')?.getAttribute('href')).toBe('/apontamentos');
     TestBed.resetTestingModule();
     expect(montar(GESTOR).querySelector('a')?.getAttribute('href')).toBe('/ordens-servico');
+    TestBed.resetTestingModule();
+    const link = montar(FORNECEDOR).querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/fornecedor');
+    expect(link?.textContent?.trim()).toBe('Ver os períodos');
   });
 });
