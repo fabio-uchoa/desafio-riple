@@ -1,6 +1,10 @@
-import { InjectionToken } from '@angular/core';
-import { formatarHoras } from '../formatacao';
+import { DOCUMENT, DestroyRef, InjectionToken, Provider, inject, signal } from '@angular/core';
+import { formatarHoras, paraMicro } from '../formatacao';
 import { SituacaoOs } from './ordens-servico.api';
+
+// ---------------------------------------------------------------------------------------------
+// Relógio: a data de hoje, referência do prazo e da vigência.
+// ---------------------------------------------------------------------------------------------
 
 /** Data local de `data` no formato da API, `YYYY-MM-DD`. */
 export function dataLocalIso(data: Date): string {
@@ -9,14 +13,153 @@ export function dataLocalIso(data: Date): string {
   return `${data.getFullYear()}-${mes}-${dia}`;
 }
 
+export interface Relogio {
+  /**
+   * Data de hoje (`YYYY-MM-DD`), lida a cada uso. O relógio padrão é um signal: dentro de um
+   * `computed` ou de um template, a tela se refaz sozinha quando o dia vira.
+   */
+  hoje(): string;
+}
+
+/** Milissegundos de `agora` até a próxima meia-noite local, com uma folga de meio segundo. */
+function ateAMeiaNoite(agora: Date): number {
+  const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+  return amanha.getTime() - agora.getTime() + 500;
+}
+
 /**
- * Data de hoje (`YYYY-MM-DD`), referência para prazo e vigência. Por padrão é a data local do
- * navegador; telas e testes podem fixá-la com `{ provide: HOJE, useValue: '2026-12-21' }`.
+ * Relógio do navegador: a data local num signal que se atualiza à meia-noite. Também confere a
+ * data quando a aba volta a ficar visível, porque o computador pode ter dormido e o temporizador
+ * atrasado.
  */
-export const HOJE = new InjectionToken<string>('HOJE', {
+function relogioDoNavegador(): Relogio {
+  const documento = inject(DOCUMENT);
+  const hoje = signal(dataLocalIso(new Date()));
+  let espera: ReturnType<typeof setTimeout> | undefined;
+
+  const conferir = (): void => {
+    const agora = new Date();
+    hoje.set(dataLocalIso(agora));
+    clearTimeout(espera);
+    espera = setTimeout(conferir, ateAMeiaNoite(agora));
+  };
+  const aoMudarVisibilidade = (): void => {
+    if (documento.visibilityState === 'visible') conferir();
+  };
+
+  conferir();
+  documento.addEventListener('visibilitychange', aoMudarVisibilidade);
+  inject(DestroyRef).onDestroy(() => {
+    clearTimeout(espera);
+    documento.removeEventListener('visibilitychange', aoMudarVisibilidade);
+  });
+  return { hoje: hoje.asReadonly() };
+}
+
+/**
+ * Relógio das telas de OS e do casco. Por padrão segue a data local do navegador e vira à
+ * meia-noite; telas e testes podem fixar a data com `fixarHoje('2026-12-21')`.
+ */
+export const RELOGIO = new InjectionToken<Relogio>('RELOGIO', {
   providedIn: 'root',
-  factory: () => dataLocalIso(new Date()),
+  factory: relogioDoNavegador,
 });
+
+/** Provider que fixa a data de hoje (`YYYY-MM-DD`), para testes e demonstrações. */
+export function fixarHoje(data: string): Provider {
+  const relogio: Relogio = { hoje: signal(data).asReadonly() };
+  return { provide: RELOGIO, useValue: relogio };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Percentual e largura de barra: uma só política para a lista e o detalhe.
+// ---------------------------------------------------------------------------------------------
+
+/** Parte inteira de `parte / total`, em %, sem ponto flutuante. Total ou parte até 0 dá 0. */
+function porcentoTruncado(parte: bigint, total: bigint): number {
+  if (total <= 0n || parte <= 0n) return 0;
+  return Number((parte * 100n) / total);
+}
+
+/**
+ * Percentual de `parte` em `total` (strings decimais da API, de horas ou de reais), truncado no
+ * inteiro e calculado em micro-unidades inteiras. É a política de percentual das telas de OS:
+ * 84,99% aparece como 84%, então "84%" nunca sai ao lado de um alerta crítico (85%), e a mesma
+ * OS mostra o mesmo número na lista e no detalhe. Passa de 100 se a parte excede o total;
+ * total 0 dá 0.
+ */
+export function percentualInteiro(parte: string, total: string): number {
+  return porcentoTruncado(paraMicro(parte), paraMicro(total));
+}
+
+/**
+ * Parte de `parte` em `total` (strings decimais), em % com fração, sem limite superior. Só para
+ * desenhar barras: o número escrito vem de `percentualInteiro`. Total 0 dá 0.
+ */
+export function percentualConsumo(parte: string, total: string): number {
+  const t = Number(total);
+  if (!(t > 0)) return 0;
+  return Math.max((Number(parte) / t) * 100, 0);
+}
+
+/** Largura de barra para o `style`, em %: limitada de 0 a 100, com até duas casas. Só desenha. */
+export function largura(percentual: number): string {
+  const p = Number.isFinite(percentual) ? Math.min(Math.max(percentual, 0), 100) : 0;
+  return `${Number(p.toFixed(2))}%`;
+}
+
+/** Largura da barra de `parte` sobre `total` (strings decimais da API). Só desenha. */
+export function larguraDaParte(parte: string, total: string): string {
+  return largura(percentualConsumo(parte, total));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Situação e alerta de consumo (RN-22)
+// ---------------------------------------------------------------------------------------------
+
+export const ROTULOS_SITUACAO: Record<SituacaoOs, string> = {
+  ativa: 'Ativa',
+  suspensa: 'Suspensa',
+  concluida: 'Concluída',
+  cancelada: 'Cancelada',
+};
+
+/** Ativa ou suspensa: a OS ainda pode ser editada e receber pessoas (DN-01). */
+export function emAndamento(situacao: SituacaoOs): boolean {
+  return situacao === 'ativa' || situacao === 'suspensa';
+}
+
+export type AlertaConsumo = 'atencao' | 'critico';
+
+/** Parâmetro padrão do Riple (`percentual_alerta_os`): atenção a partir de 70% das horas. */
+const LIMITE_ATENCAO = 70;
+/** RN-22 (check-os-alerts do Riple): a criticidade começa em 85% do consumo das horas. */
+const LIMITE_CRITICO = 85n;
+
+/**
+ * Alerta de consumo da OS (RN-22). Como no Riple (`check-os-alerts` filtra `status = 'ativo'`),
+ * só a OS ativa alerta: suspensa, concluída e cancelada nunca. Atenção a partir de
+ * `limiteAtencao`% das horas totais (inteiro; padrão 70) e crítico a partir de 85%.
+ * Compara em micro-horas inteiras (BigInt), então os limites exatos valem: 2,55 de 3 h é 85%
+ * (crítico) e 2,03 de 2,9 h é 70% (atenção), dois casos que o ponto flutuante erra.
+ */
+export function alertaDeConsumo(
+  situacao: SituacaoOs,
+  consumidas: string,
+  totais: string,
+  limiteAtencao = LIMITE_ATENCAO,
+): AlertaConsumo | null {
+  if (situacao !== 'ativa') return null;
+  const total = paraMicro(totais);
+  if (total <= 0n) return null;
+  const consumoVezesCem = paraMicro(consumidas) * 100n;
+  if (consumoVezesCem < total * BigInt(Math.trunc(limiteAtencao))) return null;
+  return consumoVezesCem >= total * LIMITE_CRITICO ? 'critico' : 'atencao';
+}
+
+// ---------------------------------------------------------------------------------------------
+// Prazo da vigência (informação neutra: o Riple não alerta por prazo)
+// ---------------------------------------------------------------------------------------------
 
 const MS_POR_DIA = 86_400_000;
 
@@ -27,79 +170,53 @@ function diaUtc(data: string): number {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / MS_POR_DIA;
 }
 
-/** Parte das horas totais já consumida, em % (passa de 100 se o consumo excede). Total 0 dá 0. */
-export function percentualConsumo(consumidas: string, totais: string): number {
-  const total = Number(totais);
-  if (!(total > 0)) return 0;
-  return Math.max((Number(consumidas) / total) * 100, 0);
-}
-
-export type AlertaConsumo = 'atencao' | 'critico';
-
-/** RN-22 (check-os-alerts do Riple): a criticidade começa em 85% do consumo das horas. */
-const LIMITE_CRITICO = 85;
-
-/**
- * Alerta de consumo da OS (RN-22): atenção a partir de `limiteAtencao`% das horas (padrão 70,
- * o parâmetro padrão do Riple) e crítico a partir de 85%. Compara por produto cruzado para que
- * os limites exatos (70% e 85%) não dependam de arredondamento de ponto flutuante.
- */
-export function alertaDeConsumo(
-  consumidas: string,
-  totais: string,
-  limiteAtencao = 70,
-): AlertaConsumo | null {
-  const total = Number(totais);
-  const consumo = Number(consumidas);
-  if (!(total > 0) || consumo * 100 < total * limiteAtencao) return null;
-  return consumo * 100 >= total * LIMITE_CRITICO ? 'critico' : 'atencao';
-}
-
 /** Dias corridos de `hoje` até `vigenciaFim` (datas `YYYY-MM-DD`); negativo se o fim já passou. */
 export function diasParaOFim(vigenciaFim: string, hoje: string): number {
   return Math.round(diaUtc(vigenciaFim) - diaUtc(hoje));
 }
 
 export interface PrazoDecorrido {
-  /** Dias passados desde o início, entre 0 e `total`. */
+  /** Dias já decorridos, contando hoje, entre 0 e `total`. */
   dias: number;
   /** Dias da vigência, contando o primeiro e o último. */
   total: number;
-  /** `dias` sobre `total`, em % (0 a 100). */
+  /** `dias` sobre `total`, em % inteiro e truncado, a mesma política das horas. */
   percentual: number;
+  /** Comprimento da barra do prazo, em % com até duas casas. Só desenha. */
+  largura: string;
 }
 
-/** Quanto da vigência já passou em `hoje` (datas `YYYY-MM-DD`). */
+/**
+ * Quanto da vigência já passou em `hoje` (datas `YYYY-MM-DD`). O dia de hoje conta como
+ * decorrido: `dias = hoje - início + 1`, limitado de 0 ao total. Assim, dentro da vigência,
+ * `total - dias` é igual a `diasParaOFim`: em 21/12, com fim em 31/12, são 10 dias para o fim
+ * e 324 de 334 decorridos. No último dia, 334 de 334; antes do início, 0.
+ */
 export function prazoDecorrido(inicio: string, fim: string, hoje: string): PrazoDecorrido {
   const total = Math.max(Math.round(diaUtc(fim) - diaUtc(inicio)) + 1, 0);
-  const passados = Math.round(diaUtc(hoje) - diaUtc(inicio));
-  const dias = Math.min(Math.max(passados, 0), total);
-  return { dias, total, percentual: total > 0 ? (dias / total) * 100 : 0 };
+  const contados = Math.round(diaUtc(hoje) - diaUtc(inicio)) + 1;
+  const dias = Number.isFinite(contados) ? Math.min(Math.max(contados, 0), total) : 0;
+  return {
+    dias,
+    total,
+    percentual: porcentoTruncado(BigInt(dias), BigInt(total)),
+    largura: largura(total > 0 ? (dias / total) * 100 : 0),
+  };
 }
 
-export const ROTULOS_SITUACAO: Record<SituacaoOs, string> = {
-  ativa: 'Ativa',
-  suspensa: 'Suspensa',
-  concluida: 'Concluída',
-  cancelada: 'Cancelada',
-};
-
-/** Largura do trecho de saldo da régua, em %. Só desenha: o dado exibido vem sempre do texto decimal. */
-export function larguraDoSaldo(saldoHoras: string, horasTotais: string): string {
-  const total = Number(horasTotais);
-  const razao = total > 0 ? Math.min(Math.max(Number(saldoHoras) / total, 0), 1) : 0;
-  return `${Number((razao * 100).toFixed(4))}%`;
-}
+// ---------------------------------------------------------------------------------------------
+// Saldo exibido conforme a situação
+// ---------------------------------------------------------------------------------------------
 
 export interface ExibicaoSaldo {
   /** Texto do saldo; OS cancelada não tem saldo, as horas voltaram ao contrato. */
   saldo: string;
   /** Texto de apoio exibido sob o saldo, quando há. */
   apoio: string | null;
-  descricaoRegua: string;
-  larguraSaldo: string;
-  /** OS concluída ou cancelada não recebe mais trabalho: régua em tom neutro. */
-  reguaInativa: boolean;
+  /** Na OS cancelada, as horas que voltaram ao contrato (as horas totais); senão, null. */
+  devolvidas: string | null;
+  /** Frase do saldo para leitor de tela. */
+  descricao: string;
   /** OS concluída ou cancelada mostra o saldo (ou o traço) em tom secundário. */
   saldoSecundario: boolean;
 }
@@ -111,23 +228,20 @@ export function exibicaoDoSaldo(
 ): ExibicaoSaldo {
   const saldo = formatarHoras(saldoHoras);
   const total = formatarHoras(horasTotais);
-  const larguraSaldo = larguraDoSaldo(saldoHoras, horasTotais);
   if (situacao === 'cancelada') {
     return {
       saldo: '—',
       apoio: 'Horas devolvidas ao contrato',
-      descricaoRegua: 'OS cancelada: horas devolvidas ao contrato',
-      larguraSaldo,
-      reguaInativa: true,
+      devolvidas: total,
+      descricao: `OS cancelada: ${total} devolvidas ao contrato`,
       saldoSecundario: true,
     };
   }
   return {
     saldo,
     apoio: null,
-    descricaoRegua: `Saldo de ${saldo} de ${total}`,
-    larguraSaldo,
-    reguaInativa: situacao === 'concluida',
+    devolvidas: null,
+    descricao: `Saldo de ${saldo} de ${total}`,
     saldoSecundario: situacao === 'concluida',
   };
 }

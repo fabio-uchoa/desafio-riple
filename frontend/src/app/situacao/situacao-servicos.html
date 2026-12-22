@@ -13,13 +13,17 @@
             <span
               class="situacao"
               [class.situacao--respondendo]="s.situacao === 'ok'"
-              [class.situacao--fora]="s.situacao !== 'ok'"
+              [class.situacao--fora]="s.situacao === 'indisponivel'"
+              [class.situacao--desconhecido]="s.situacao === 'desconhecido'"
               >{{ rotulo(s.situacao) }}</span
             >
           </dd>
         </div>
       }
     </dl>
+    @if (bancoDesconhecido()) {
+      <p class="servicos__nota">Sem resposta da API, não há como saber se o banco está no ar.</p>
+    }
     @if (consultadoEm(); as c) {
       <p class="servicos__consulta">
         Consultado às <time [attr.datetime]="c.iso">{{ c.hora }}</time>

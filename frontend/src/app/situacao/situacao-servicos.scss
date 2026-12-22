@@ -1,6 +1,6 @@
 // Situação dos serviços: uma linha por serviço, separadas por fios (sem caixas), com o nome à
 // esquerda e a situação (quadradinho mais texto) à direita. O .situacao global só traz as
-// situações da OS; as duas de serviço ficam aqui.
+// situações da OS; as três de serviço ficam aqui.
 
 .servicos {
   max-width: 40rem;
@@ -42,6 +42,18 @@
   color: var(--cor-critico-texto);
 }
 
+// Desconhecido (o banco quando a API não responde): sem cor, como a OS cancelada:
+// quadradinho vazio contornado e texto secundário. Não é "fora do ar", é "não sei".
+.situacao--desconhecido {
+  color: var(--cor-texto-2);
+
+  &::before {
+    background: var(--cor-trilho);
+    border: 1px solid var(--cor-trilho-borda);
+  }
+}
+
+.servicos__nota,
 .servicos__consulta,
 .servicos__consultando {
   margin-top: var(--esp-3);

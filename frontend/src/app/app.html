@@ -1,4 +1,5 @@
-<aside class="casco">
+<!-- Casco: cabeçalho do site (banner), não conteúdo complementar; por isso header e não aside. -->
+<header class="casco">
   <p class="casco__marca">Desafio Riple</p>
   <nav class="casco__nav" aria-label="Principal">
     <a
@@ -19,9 +20,9 @@
   </nav>
   <p class="casco__hoje">
     <span class="casco__hoje-rotulo">Hoje</span>
-    <time class="casco__hoje-data" [attr.datetime]="hoje">{{ hojeExibido }}</time>
+    <time class="casco__hoje-data" [attr.datetime]="hoje()">{{ hojeExibido() }}</time>
   </p>
-</aside>
+</header>
 
 <main class="conteudo">
   <router-outlet />

@@ -282,11 +282,24 @@ describe('Lista e detalhe de OS (e2e)', () => {
     return os.itens.find((i) => i.perfil === perfil)?.noContrato;
   }
 
-  async function cancelar(id: string): Promise<void> {
+  async function mudarSituacao(
+    id: string,
+    situacao: 'suspensa' | 'concluida' | 'cancelada',
+  ): Promise<void> {
     await http()
       .patch(`/api/ordens-servico/${id}/situacao`)
-      .send({ situacao: 'cancelada' })
+      .send({ situacao })
       .expect(200);
+  }
+
+  const cancelar = (id: string) => mudarSituacao(id, 'cancelada');
+
+  async function comprometidoEsp1(): Promise<string> {
+    const [{ comprometido }]: { comprometido: string }[] = await ds.query(
+      'SELECT valor_comprometido::text AS comprometido FROM esps WHERE id = $1',
+      [ids.esp1],
+    );
+    return comprometido;
   }
 
   // Texto decimal de escala fixa vira inteiro, sem ponto flutuante: '7.250000' -> 7250000n.
@@ -359,6 +372,79 @@ describe('Lista e detalhe de OS (e2e)', () => {
     });
   });
 
+  it('horasOutrasOs conta OS suspensa e OS concluída no mesmo item de contrato', async () => {
+    // Só a cancelada devolve as horas ao contrato (RN-15): suspensa e concluída seguem tomando.
+    const id2 = await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 30 },
+    ]);
+    const id3 = await criarOs('3/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 20 },
+      { itemContratoId: ids['Desenvolvedor'], horas: 10 },
+    ]);
+    await mudarSituacao(id2, 'suspensa');
+    await mudarSituacao(id3, 'concluida');
+    expect((await detalhe(id2)).situacao).toBe('suspensa');
+    expect((await detalhe(id3)).situacao).toBe('concluida');
+
+    const os1 = await detalhe(osId);
+    // Analista: 30 h da suspensa + 20 h da concluída.
+    expect(noContrato(os1, 'Analista de Sistemas')).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '100.000000',
+      horasOutrasOs: '50.000000',
+      horasLivres: '850.000000',
+    });
+    // Desenvolvedor: só a concluída tem o item.
+    expect(noContrato(os1, 'Desenvolvedor')).toEqual({
+      horasTotais: '2000.000000',
+      horasDestaOs: '50.000000',
+      horasOutrasOs: '10.000000',
+      horasLivres: '1940.000000',
+    });
+    // Do lado da suspensa, a ativa (100 h) e a concluída (20 h) são as outras.
+    expect(noContrato(await detalhe(id2), 'Analista de Sistemas')).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '30.000000',
+      horasOutrasOs: '120.000000',
+      horasLivres: '850.000000',
+    });
+  });
+
+  it('OS concluída tem horasDestaOs e valorDestaOs iguais aos dela: concluir não libera (RN-17)', async () => {
+    // 30 h x R$ 100,00 = R$ 3.000,00 na 2/2026; a 1/2026 vale R$ 14.000,00.
+    await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 30 },
+    ]);
+    expect(await comprometidoEsp1()).toBe('17000.00');
+    await mudarSituacao(osId, 'concluida');
+    // Concluir não move a ESP: só o cancelamento devolve o valor.
+    expect(await comprometidoEsp1()).toBe('17000.00');
+
+    const os = await detalhe(osId);
+    expect(os.situacao).toBe('concluida');
+    expect(os.esp).toMatchObject({
+      valorTotal: '200000.00',
+      saldoDisponivel: '183000.00',
+      valorDestaOs: '14000.00',
+      valorOutrasOs: '3000.00',
+    });
+    for (const item of os.itens) {
+      expect(item.noContrato.horasDestaOs).toBe(item.horas);
+    }
+    expect(noContrato(os, 'Analista de Sistemas')).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '100.000000',
+      horasOutrasOs: '30.000000',
+      horasLivres: '870.000000',
+    });
+    expect(noContrato(os, 'Desenvolvedor')).toEqual({
+      horasTotais: '2000.000000',
+      horasDestaOs: '50.000000',
+      horasOutrasOs: '0.000000',
+      horasLivres: '1950.000000',
+    });
+  });
+
   it('OS cancelada tem horasDestaOs 0 e valorDestaOs 0.00', async () => {
     await criarOs('2/2026', [
       { itemContratoId: ids['Analista de Sistemas'], horas: 30 },
@@ -400,10 +486,7 @@ describe('Lista e detalhe de OS (e2e)', () => {
       { itemContratoId: ids['Analista de Sistemas'], horas: 10 },
     ]);
     await cancelar(id3);
-    const [{ comprometido }]: { comprometido: string }[] = await ds.query(
-      'SELECT valor_comprometido::text AS comprometido FROM esps WHERE id = $1',
-      [ids.esp1],
-    );
+    const comprometido = await comprometidoEsp1();
     expect(comprometido).toBe('14580.00');
 
     const esperado: Record<string, [string, string]> = {

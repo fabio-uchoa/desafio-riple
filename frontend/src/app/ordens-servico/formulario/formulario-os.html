@@ -254,6 +254,15 @@
         <p class="grupo__descricao">Escolha o contrato para ver os itens que ele oferece.</p>
       }
       <div class="grupo__corpo">
+        @if (contratoEscolhido()) {
+          <!-- Chave da barra fina de "Disponível no contrato": cobalto é o que esta OS pede, o
+               trilho é o disponível. Fica fora da tabela para valer também no celular, onde o
+               cabeçalho some. Cada barra já diz o mesmo em texto no aria-label. -->
+          <ul class="chave chave-itens" aria-label="Legenda da barra de disponível">
+            <li class="chave__item"><i class="amostra amostra--consumo"></i>Esta OS</li>
+            <li class="chave__item"><i class="amostra amostra--vazia"></i>Disponível</li>
+          </ul>
+        }
         <div class="folha">
           <div class="tabela-rolagem" role="region" aria-label="Itens da OS" tabindex="0">
             <table class="tabela tabela--empilhada tabela-itens" role="table">
@@ -277,6 +286,11 @@
                 @for (linha of linhas(); track linha.grupo; let i = $index) {
                   <tr class="linha-item" role="row" [formGroup]="linha.grupo">
                     <td class="coluna-item" role="cell">
+                      <!-- No celular o cabeçalho da tabela some: o rótulo do select aparece aqui.
+                           Em tela larga quem rotula é o <th>, e este fica escondido. -->
+                      <label class="rotulo-celular" [for]="'item-' + i + '-itemContratoId'"
+                        >Item do contrato</label
+                      >
                       <select
                         class="campo__controle"
                         [id]="'item-' + i + '-itemContratoId'"
@@ -354,7 +368,8 @@
                     >
                       {{ linha.valor }}
                     </td>
-                    <td class="coluna-acao" role="cell" data-rotulo="Ações">
+                    <!-- Sem data-rotulo: no celular o botão diz o que faz, não precisa de "Ações". -->
+                    <td class="coluna-acao" role="cell">
                       <button
                         type="button"
                         class="botao"

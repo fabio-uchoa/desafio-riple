@@ -2,64 +2,31 @@ import { Component, ElementRef, computed, inject, signal, viewChildren } from '@
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mensagemDeErro } from '../../erro-api';
-import { formatarData, formatarHoras, formatarReais } from '../../formatacao';
+import {
+  deMicro,
+  formatarData,
+  formatarHoras,
+  formatarHorasSemUnidade,
+  formatarReais,
+  paraMicro,
+  somarHoras,
+} from '../../formatacao';
 import { Icone } from '../../icone';
 import { OrdensServicoApi, ResumoOs, SituacaoOs } from '../ordens-servico.api';
 import {
   AlertaConsumo,
   ExibicaoSaldo,
+  PrazoDecorrido,
+  RELOGIO,
   ROTULOS_SITUACAO,
   alertaDeConsumo,
+  emAndamento,
   exibicaoDoSaldo,
-  percentualConsumo,
+  largura,
+  larguraDaParte,
+  percentualInteiro,
+  prazoDecorrido,
 } from '../situacao-os';
-
-// ---------------------------------------------------------------------------------------------
-// Contas de horas sem ponto flutuante: as strings decimais da API viram micro-horas inteiras.
-// ---------------------------------------------------------------------------------------------
-
-/** "127.250000" em micro-horas (BigInt). Casas além da sexta são descartadas; texto inválido vale 0. */
-function paraMicro(decimal: string): bigint {
-  const m = /^(-?)(\d*)(?:\.(\d*))?$/.exec(decimal.trim());
-  if (!m || (m[2] === '' && !m[3])) return 0n;
-  const [, sinal, inteiro, frac = ''] = m;
-  const valor = BigInt((inteiro || '0') + (frac + '000000').slice(0, 6));
-  return sinal === '-' ? -valor : valor;
-}
-
-/** Micro-horas de volta para a string decimal com seis casas, no formato da API. */
-function deMicro(micro: bigint): string {
-  const negativo = micro < 0n;
-  const texto = (negativo ? -micro : micro).toString().padStart(7, '0');
-  return `${negativo ? '-' : ''}${texto.slice(0, -6)}.${texto.slice(-6)}`;
-}
-
-/** Soma exata de horas em string decimal ("120.000000" + "7.250000" = "127.250000"). */
-export function somarHoras(valores: readonly string[]): string {
-  return deMicro(valores.reduce((soma, valor) => soma + paraMicro(valor), 0n));
-}
-
-/**
- * Percentual consumido, truncado no inteiro e calculado em micro-horas: "84%" nunca aparece
- * ao lado de um alerta crítico (85%), e 29/100 não vira 28 por erro de ponto flutuante.
- */
-export function percentualInteiro(consumidas: string, totais: string): number {
-  const total = paraMicro(totais);
-  const consumo = paraMicro(consumidas);
-  if (total <= 0n || consumo <= 0n) return 0;
-  return Number((consumo * 100n) / total);
-}
-
-/** Largura em % com no máximo quatro casas (só desenha; o número exibido vem do texto). */
-function porcento(razao: number): string {
-  const limitada = Math.min(Math.max(razao, 0), 1);
-  return `${Number((limitada * 100).toFixed(4))}%`;
-}
-
-/** Só a parte numérica de formatarHoras ("747,25 h" vira "747,25"), para o número grande. */
-function semUnidade(horas: string): string {
-  return formatarHoras(horas).replace(/ h$/, '');
-}
 
 // ---------------------------------------------------------------------------------------------
 // Escala do gráfico "Horas por OS": marcas redondas (1, 2 ou 5 vezes uma potência de 10).
@@ -102,7 +69,11 @@ export function escalaDeHoras(maximo: number): EscalaHoras {
   }
   const marcas = Array.from({ length: intervalos + 1 }, (_, i) => {
     const valor = Number((i * passo).toFixed(6));
-    return { valor, posicao: porcento(i / intervalos), rotulo: `${NUMERO_EIXO.format(valor)} h` };
+    return {
+      valor,
+      posicao: largura((i / intervalos) * 100),
+      rotulo: `${NUMERO_EIXO.format(valor)} h`,
+    };
   });
   return { fim: Number((intervalos * passo).toFixed(6)), marcas };
 }
@@ -122,27 +93,23 @@ const PLURAL_SITUACAO: Record<SituacaoOs, string> = {
   cancelada: 'Canceladas',
 };
 
+/** Palavra visível do alerta: atenção e crítico não se distinguem só pela cor. */
+const ROTULO_ALERTA: Record<AlertaConsumo, string> = {
+  atencao: 'Atenção',
+  critico: 'Crítico',
+};
+
 const TEXTO_ALERTA: Record<AlertaConsumo, string> = {
   atencao: 'consumo em atenção',
   critico: 'consumo crítico',
 };
 
-/** Ativa ou suspensa: a OS ainda reserva horas e pode receber trabalho. */
-function emAndamento(os: ResumoOs): boolean {
-  return os.situacao === 'ativa' || os.situacao === 'suspensa';
-}
-
-/** RN-22 só vale para OS em andamento; concluída e cancelada não alertam. */
-function alertaDa(os: ResumoOs): AlertaConsumo | null {
-  return emAndamento(os) ? alertaDeConsumo(os.horasConsumidas, os.horasTotais) : null;
-}
-
-/** "Restam 4,00 h" (ou "Excedeu 2,00 h", se o consumo passou das horas totais). */
+/** "restam 4,00 h" (ou "excedeu 2,00 h", se o consumo passou das horas totais). */
 function textoDoSaldo(saldoHoras: string): string {
   const saldo = paraMicro(saldoHoras);
   return saldo < 0n
-    ? `Excedeu ${formatarHoras(deMicro(-saldo))}`
-    : `Restam ${formatarHoras(saldoHoras)}`;
+    ? `excedeu ${formatarHoras(deMicro(-saldo))}`
+    : `restam ${formatarHoras(saldoHoras)}`;
 }
 
 interface LinhaOs {
@@ -156,7 +123,8 @@ interface LinhaOs {
   /** Percentual e largura da barra fina; null na cancelada (a coluna mostra "—"). */
   consumo: { percentual: string; largura: string } | null;
   alerta: AlertaConsumo | null;
-  textoAlerta: string | null;
+  /** "Crítico" ou "Atenção", escrito ao lado do consumo. */
+  rotuloAlerta: string | null;
 }
 
 interface BarraOs {
@@ -166,8 +134,11 @@ interface BarraOs {
   /** Parte consumida, em % da própria barra. */
   larguraConsumo: string;
   percentual: string;
+  /** Prazo decorrido da vigência: o traço grafite mede em % da própria barra. Não alerta. */
+  prazo: PrazoDecorrido;
   suspensa: boolean;
   alerta: AlertaConsumo | null;
+  /** "Crítico: restam 20,00 h" ou "Atenção: restam 85,00 h". */
   aviso: string | null;
 }
 
@@ -181,6 +152,8 @@ export class ListaOs {
   private readonly api = inject(OrdensServicoApi);
   private readonly rota = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  /** Data de hoje, lida a cada uso: o prazo decorrido vira junto com o dia. */
+  private readonly relogio = inject(RELOGIO);
 
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
@@ -194,7 +167,7 @@ export class ListaOs {
 
   protected readonly linhas = computed<LinhaOs[]>(() =>
     this.ordens().map((os) => {
-      const alerta = alertaDa(os);
+      const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
       const cancelada = os.situacao === 'cancelada';
       return {
         os,
@@ -208,25 +181,30 @@ export class ListaOs {
           ? null
           : {
               percentual: `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`,
-              largura: porcento(percentualConsumo(os.horasConsumidas, os.horasTotais) / 100),
+              largura: larguraDaParte(os.horasConsumidas, os.horasTotais),
             },
         alerta,
-        textoAlerta: alerta ? TEXTO_ALERTA[alerta] : null,
+        rotuloAlerta: alerta ? ROTULO_ALERTA[alerta] : null,
       };
     }),
   );
 
-  // ---- Resumo tipográfico: OS ativas e suspensas ----
+  // ---- Resumo tipográfico: só as OS em andamento (ativas e suspensas) ----
+  // O servidor considera que toda OS não cancelada reserva horas, inclusive a concluída. O
+  // resumo não é esse total: é a conta das OS em andamento, por isso "horas alocadas" (as horas
+  // dos itens dessas OS), e não "reservadas".
 
-  private readonly andamento = computed(() => this.ordens().filter(emAndamento));
+  private readonly andamento = computed(() =>
+    this.ordens().filter((os) => emAndamento(os.situacao)),
+  );
 
   protected readonly resumo = computed(() => {
     const ordens = this.andamento();
     return {
       quantidade: ordens.length,
-      reservadas: semUnidade(somarHoras(ordens.map((os) => os.horasTotais))),
-      consumidas: semUnidade(somarHoras(ordens.map((os) => os.horasConsumidas))),
-      saldo: semUnidade(somarHoras(ordens.map((os) => os.saldoHoras))),
+      alocadas: formatarHorasSemUnidade(somarHoras(ordens.map((os) => os.horasTotais))),
+      consumidas: formatarHorasSemUnidade(somarHoras(ordens.map((os) => os.horasConsumidas))),
+      saldo: formatarHorasSemUnidade(somarHoras(ordens.map((os) => os.saldoHoras))),
     };
   });
 
@@ -235,31 +213,37 @@ export class ListaOs {
   protected readonly grafico = computed(() => {
     const ordens = this.andamento();
     if (ordens.length === 0) return null;
+    const hoje = this.relogio.hoje();
     const escala = escalaDeHoras(Math.max(...ordens.map((os) => Number(os.horasTotais))));
     const barras: BarraOs[] = ordens.map((os) => {
-      const alerta = alertaDa(os);
+      const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
       return {
         os,
-        larguraTotal: porcento(Number(os.horasTotais) / escala.fim),
-        larguraConsumo: porcento(percentualConsumo(os.horasConsumidas, os.horasTotais) / 100),
+        larguraTotal: largura((Number(os.horasTotais) / escala.fim) * 100),
+        larguraConsumo: larguraDaParte(os.horasConsumidas, os.horasTotais),
         percentual: `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`,
+        prazo: prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, hoje),
         suspensa: os.situacao === 'suspensa',
         alerta,
-        aviso: alerta ? textoDoSaldo(os.saldoHoras) : null,
+        aviso: alerta ? `${ROTULO_ALERTA[alerta]}: ${textoDoSaldo(os.saldoHoras)}` : null,
       };
     });
     const fim = escala.marcas[escala.marcas.length - 1].rotulo;
     const frases = barras.map((b) => {
       const quem = b.suspensa ? `${b.os.numero}, suspensa` : b.os.numero;
       const conta = `${formatarHoras(b.os.horasConsumidas)} de ${formatarHoras(b.os.horasTotais)} consumidas, ${b.percentual}`;
-      const alerta =
-        b.alerta && b.aviso ? `, ${TEXTO_ALERTA[b.alerta]}, ${b.aviso.toLowerCase()}` : '';
-      return `${quem}: ${conta}${alerta}.`;
+      const alerta = b.alerta
+        ? `, ${TEXTO_ALERTA[b.alerta]}, ${textoDoSaldo(b.os.saldoHoras)}`
+        : '';
+      return `${quem}: ${conta}${alerta}; prazo decorrido ${b.prazo.percentual}%.`;
     });
     return {
       escala,
       barras,
-      descricao: [`Horas por OS ativas e suspensas, escala de 0 a ${fim}.`, ...frases].join(' '),
+      descricao: [
+        `Horas por OS ativas e suspensas, escala de 0 a ${fim}, com o prazo decorrido de cada uma.`,
+        ...frases,
+      ].join(' '),
     };
   });
 

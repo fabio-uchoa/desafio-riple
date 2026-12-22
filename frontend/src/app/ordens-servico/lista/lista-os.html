@@ -28,52 +28,58 @@
     >
   </div>
 } @else {
-  <!-- Resumo tipográfico: a conta das OS em andamento, escrita direto no papel. -->
+  <!-- Resumo tipográfico: a conta das OS em andamento (ativas e suspensas), escrita direto no
+       papel. O dl não aceita nome: o grupo em volta é que leva o rótulo. -->
   @let r = resumo();
-  <dl class="resumo" aria-label="Resumo das OS ativas e suspensas">
-    <div class="numero-grande resumo__item">
-      <dt class="numero-grande__rotulo">
-        <span class="visualmente-oculto">OS </span>ativas e suspensas
-      </dt>
-      <dd>
-        <span class="numero-grande__valor">{{ r.quantidade }}</span><span
-          class="numero-grande__unidade"
-          aria-hidden="true"
-          >OS</span
-        >
-      </dd>
-    </div>
-    <div class="numero-grande resumo__item">
-      <dt class="numero-grande__rotulo">
-        <span class="visualmente-oculto">Horas </span>reservadas
-      </dt>
-      <dd>
-        <span class="numero-grande__valor">{{ r.reservadas }}</span><span
-          class="numero-grande__unidade"
-          >h</span
-        >
-      </dd>
-    </div>
-    <div class="numero-grande numero-grande--consumo resumo__item">
-      <dt class="numero-grande__rotulo">
-        <span class="visualmente-oculto">Horas </span>consumidas
-      </dt>
-      <dd>
-        <span class="numero-grande__valor">{{ r.consumidas }}</span><span
-          class="numero-grande__unidade"
-          >h</span
-        >
-      </dd>
-    </div>
-    <div class="numero-grande resumo__item">
-      <dt class="numero-grande__rotulo"><span class="visualmente-oculto">Horas </span>de saldo</dt>
-      <dd>
-        <span class="numero-grande__valor">{{ r.saldo }}</span><span class="numero-grande__unidade"
-          >h</span
-        >
-      </dd>
-    </div>
-  </dl>
+  <div class="resumo" role="group" aria-label="Resumo das OS em andamento: ativas e suspensas">
+    <dl class="resumo__lista">
+      <div class="numero-grande resumo__item">
+        <dt class="numero-grande__rotulo">
+          <span class="visualmente-oculto">OS </span>em andamento <br />ativas e suspensas
+        </dt>
+        <dd>
+          <span class="numero-grande__valor">{{ r.quantidade }}</span><span
+            class="numero-grande__unidade"
+            aria-hidden="true"
+            >OS</span
+          >
+        </dd>
+      </div>
+      <div class="numero-grande resumo__item">
+        <dt class="numero-grande__rotulo">
+          <span class="visualmente-oculto">Horas </span>alocadas
+        </dt>
+        <dd>
+          <span class="numero-grande__valor">{{ r.alocadas }}</span><span
+            class="numero-grande__unidade"
+            >h</span
+          >
+        </dd>
+      </div>
+      <div class="numero-grande numero-grande--consumo resumo__item">
+        <dt class="numero-grande__rotulo">
+          <span class="visualmente-oculto">Horas </span>consumidas
+        </dt>
+        <dd>
+          <span class="numero-grande__valor">{{ r.consumidas }}</span><span
+            class="numero-grande__unidade"
+            >h</span
+          >
+        </dd>
+      </div>
+      <div class="numero-grande resumo__item">
+        <dt class="numero-grande__rotulo">
+          <span class="visualmente-oculto">Horas </span>de saldo
+        </dt>
+        <dd>
+          <span class="numero-grande__valor">{{ r.saldo }}</span><span
+            class="numero-grande__unidade"
+            >h</span
+          >
+        </dd>
+      </div>
+    </dl>
+  </div>
 
   <div class="visao">
     <section class="visao__horas" aria-labelledby="titulo-horas-os">
@@ -84,6 +90,9 @@
         <ul class="chave" aria-label="Legenda">
           <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
           <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
+          <li class="chave__item">
+            <i class="amostra amostra--tempo amostra--traco"></i>Prazo decorrido
+          </li>
         </ul>
       </div>
 
@@ -118,15 +127,19 @@
                 @for (m of g.escala.marcas; track m.valor) {
                   <i class="horas-os__grade" [style.left]="m.posicao"></i>
                 }
-                <span class="barra barra--grossa horas-os__barra" [style.width]="b.larguraTotal">
-                  <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
-                </span>
+                <!-- Anotação em cima, barra embaixo: a escala ocupa a largura toda da coluna. -->
                 <span class="horas-os__anotacao">
-                  <span
-                    class="numero-estreito horas-os__percentual"
-                    [class.horas-os__percentual--critico]="b.alerta === 'critico'"
-                    [class.horas-os__percentual--atencao]="b.alerta === 'atencao'"
-                    >{{ b.percentual }}</span
+                  <span class="horas-os__consumo"
+                    ><span
+                      class="numero-estreito horas-os__percentual"
+                      [class.horas-os__percentual--critico]="b.alerta === 'critico'"
+                      [class.horas-os__percentual--atencao]="b.alerta === 'atencao'"
+                      >{{ b.percentual }}</span
+                    >
+                    consumido</span
+                  >
+                  <span class="horas-os__prazo-texto"
+                    >prazo <span class="numero-estreito">{{ b.prazo.percentual }}%</span></span
                   >
                   @if (b.suspensa) {
                     <span class="horas-os__suspensa"><svg appIcone="pausa"></svg>Suspensa</span>
@@ -139,6 +152,16 @@
                       ><svg appIcone="alerta"></svg>{{ aviso }}</span
                     >
                   }
+                </span>
+                <!-- A barra mede as horas totais na escala; o traço grafite embaixo, o prazo
+                     decorrido, em % da própria barra. -->
+                <span class="horas-os__barra" [style.width]="b.larguraTotal">
+                  <span class="barra barra--grossa horas-os__horas">
+                    <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
+                  </span>
+                  <span class="barra barra--tempo horas-os__prazo">
+                    <span class="barra__parte" [style.width]="b.prazo.largura"></span>
+                  </span>
                 </span>
               </div>
             }
@@ -192,7 +215,7 @@
             #aba
             type="button"
             class="abas__aba"
-            [attr.aria-pressed]="item.valor === filtroSituacao()"
+            [attr.aria-current]="item.valor === filtroSituacao() ? 'true' : null"
             (click)="filtrarSituacao(item.valor)"
           >
             {{ item.rotulo }} <span class="abas__contagem">{{ item.contagem }}</span>
@@ -256,7 +279,7 @@
                 <td role="cell" data-rotulo="Vigência" class="lista-os__vigencia">
                   <span>{{ l.vigencia }}</span>
                 </td>
-                <td role="cell" data-rotulo="Consumo">
+                <td role="cell" data-rotulo="Consumo" class="lista-os__consumo">
                   @if (l.consumo; as c) {
                     <span class="uso">
                       <span class="barra barra--fina uso__barra" aria-hidden="true">
@@ -266,14 +289,17 @@
                         class="numero-estreito uso__percentual"
                         [class.uso__percentual--critico]="l.alerta === 'critico'"
                         [class.uso__percentual--atencao]="l.alerta === 'atencao'"
+                        >{{ c.percentual }}</span
                       >
-                        @if (l.textoAlerta; as alerta) {
-                          <svg appIcone="alerta"></svg
-                          ><span class="visualmente-oculto">{{ alerta }} </span>
-                        }
-                        {{ c.percentual }}
-                      </span>
                     </span>
+                    @if (l.rotuloAlerta; as rotulo) {
+                      &ngsp;<span
+                        class="aviso aviso--compacto uso__aviso"
+                        [class.aviso--critico]="l.alerta === 'critico'"
+                        [class.aviso--atencao]="l.alerta === 'atencao'"
+                        ><svg appIcone="alerta"></svg>{{ rotulo }}</span
+                      >
+                    }
                   } @else {
                     <span class="apagado">—</span>
                   }

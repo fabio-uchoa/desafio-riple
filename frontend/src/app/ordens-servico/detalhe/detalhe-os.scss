@@ -227,6 +227,25 @@
   font-weight: 560;
 }
 
+// OS cancelada: as horas do item voltaram ao contrato. O trilho fica num tom neutro de
+// devolvido (hachura cinza), não no branco do saldo; a amostra da chave usa o mesmo tom.
+.barra--devolvida,
+.amostra--devolvida {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cor-sublinhado) 0 1px,
+    var(--cor-fio-2) 1px 5px
+  );
+}
+
+.barra--devolvida::before {
+  border-color: var(--cor-fio);
+}
+
+.amostra--devolvida {
+  border: 1px solid var(--cor-fio);
+}
+
 .por-item__rodape {
   display: flex;
   flex-wrap: wrap;
@@ -271,12 +290,6 @@
   .barra__parte {
     min-width: 2px;
   }
-}
-
-.th-chave {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
 }
 
 @media (min-width: 48.0625rem) {
@@ -401,10 +414,11 @@
   color: var(--cor-texto-2);
 }
 
-// Item de OS em andamento sem ninguém: o texto diz, a cor de atenção só reforça.
+// Item de OS em andamento sem ninguém: só um pouco mais de peso. Não é alerta de regra, então
+// fica na cor de texto secundária, sem a cor de atenção.
 .ninguem--pendente {
   font-weight: var(--peso-medio);
-  color: var(--cor-atencao-texto);
+  color: var(--cor-texto-2);
 }
 
 .alocar {

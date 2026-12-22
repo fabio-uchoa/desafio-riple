@@ -173,7 +173,7 @@
               <span class="barra__parte" [style.width]="h.largura"></span>
             </span>
             <span class="pxc__valor pxc__valor--consumo">
-              <small>{{ h.consumidas }}</small>&ngsp;<span class="numero-estreito pxc__pct">{{
+              <small>{{ h.consumidasDoTotal }}</small>&ngsp;<span class="numero-estreito pxc__pct">{{
                 h.percentual
               }}</span>
             </span>
@@ -196,9 +196,16 @@
     <section class="secao por-item" aria-labelledby="titulo-por-item">
       <div class="secao-cabecalho">
         <h2 id="titulo-por-item">Horas por item</h2>
-        <ul class="chave">
-          <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
-          <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
+        <ul class="chave" aria-label="Legenda">
+          @if (cancelada()) {
+            <!-- Cancelada não tem saldo: as horas dos itens voltaram ao contrato. -->
+            <li class="chave__item">
+              <i class="amostra amostra--devolvida"></i>Devolvidas ao contrato
+            </li>
+          } @else {
+            <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
+            <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
+          }
         </ul>
       </div>
       <ul class="por-item__lista">
@@ -213,11 +220,18 @@
               >
             </div>
             <!-- Só desenho: horas e consumo estão escritos ao lado. -->
-            <span class="barra" aria-hidden="true" [style.width]="item.trilho">
-              <span class="barra__parte" [style.width]="item.consumo"></span>
+            <span
+              class="barra"
+              [class.barra--devolvida]="item.consumo === null"
+              aria-hidden="true"
+              [style.width]="item.trilho"
+            >
+              @if (item.consumo; as consumo) {
+                <span class="barra__parte" [style.width]="consumo"></span>
+              }
             </span>
             <div class="por-item__rodape">
-              <span>{{ item.consumidas }}</span>&ngsp;<span>{{ item.valor }}</span>
+              <span>{{ item.rodape }}</span>&ngsp;<span>{{ item.valor }}</span>
             </div>
           </li>
         }
@@ -230,6 +244,12 @@
       <h2 id="titulo-parte">
         Parte desta OS no contrato {{ os.contrato.numero }} e na {{ os.esp.numero }}
       </h2>
+      <!-- A chave fica no cabeçalho da seção, não no thead, que some no celular. -->
+      <ul class="chave" aria-label="Legenda">
+        <li class="chave__item"><i class="amostra amostra--consumo"></i>Esta OS</li>
+        <li class="chave__item"><i class="amostra amostra--outras"></i>Outras OS</li>
+        <li class="chave__item"><i class="amostra amostra--vazia"></i>Livre</li>
+      </ul>
     </div>
     @if (os.situacao === 'cancelada') {
       <p class="parte__nota">
@@ -244,15 +264,9 @@
             <th role="columnheader" scope="col">Contrato ou ESP</th>
             <th role="columnheader" scope="col" class="numero">Total</th>
             <th role="columnheader" scope="col">Distribuição</th>
-            <th role="columnheader" scope="col" class="numero">
-              <span class="th-chave"><i class="amostra amostra--consumo"></i>Esta OS</span>
-            </th>
-            <th role="columnheader" scope="col" class="numero">
-              <span class="th-chave"><i class="amostra amostra--outras"></i>Outras OS</span>
-            </th>
-            <th role="columnheader" scope="col" class="numero">
-              <span class="th-chave"><i class="amostra amostra--vazia"></i>Livre</span>
-            </th>
+            <th role="columnheader" scope="col" class="numero">Esta OS</th>
+            <th role="columnheader" scope="col" class="numero">Outras OS</th>
+            <th role="columnheader" scope="col" class="numero">Livre</th>
           </tr>
         </thead>
         <tbody role="rowgroup">

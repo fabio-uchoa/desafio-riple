@@ -1,5 +1,5 @@
 // Aviso curto de atenção ou crítico: ícone SVG mais texto na cor do estado, sem caixa.
-// O texto diz o motivo ("Restam 4,00 h", "Termina em 10 dias"); a cor só reforça.
+// O texto diz o motivo ("Restam 4,00 h"); a cor só reforça. Prazo não gera aviso.
 // <p class="aviso aviso--critico"><svg appIcone="alerta"></svg>Restam 4,00 h</p>
 .aviso {
   display: inline-flex;

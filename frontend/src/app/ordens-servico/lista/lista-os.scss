@@ -7,14 +7,18 @@
 }
 
 // ---- Resumo tipográfico: quatro números direto no papel, sem caixa ----
+// O grupo (role="group") leva o nome; a lista de definições dentro dele, o desenho.
 .resumo {
+  padding-bottom: 1.625rem;
+  border-bottom: 1px solid var(--cor-fio);
+}
+
+.resumo__lista {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--esp-4) var(--esp-8);
   margin: 0;
-  padding-bottom: 1.625rem;
-  border-bottom: 1px solid var(--cor-fio);
 
   dd {
     display: inline-flex;
@@ -50,12 +54,18 @@
   color: var(--cor-texto-2);
 }
 
+// Amostra da chave para a série de traço (prazo decorrido): um traço, não um quadrado.
+.amostra--traco {
+  height: 3px;
+}
+
 // ---- Horas por OS: rótulos (links) e desenho (role="img") dividem as linhas por subgrid ----
+// A escala ocupa a largura toda da coluna: o percentual, o prazo e os avisos vão numa linha
+// acima de cada barra, não numa reserva à direita.
 .horas-os {
-  --reserva: 11rem; // espaço à direita da escala para o percentual e os avisos
   display: grid;
   grid-template-columns: 8.25rem minmax(0, 1fr);
-  grid-template-rows: repeat(var(--linhas), minmax(2.625rem, auto)) auto;
+  grid-template-rows: repeat(var(--linhas), minmax(3.5rem, auto)) auto;
 }
 
 .horas-os__rotulos,
@@ -103,9 +113,10 @@
 .horas-os__plot {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--esp-3);
-  margin-right: var(--reserva);
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--esp-1);
+  padding-block: var(--esp-2);
 }
 
 .horas-os__grade {
@@ -116,24 +127,61 @@
   background: var(--cor-fio-2);
 }
 
+// Barra das horas totais e, logo abaixo, o traço grafite do prazo decorrido (só informação:
+// sem cor de alerta).
 .horas-os__barra {
-  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-// Pode avançar sobre a reserva; se ainda faltar espaço, quebra em linhas.
+.horas-os__prazo {
+  height: 3px;
+  background: none;
+
+  &::before {
+    content: none;
+  }
+}
+
+// A anotação fica sobre o papel e cobre as linhas da grade atrás do texto. Começa 1px depois
+// do zero, para a linha do zero seguir inteira.
 .horas-os__anotacao {
   position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-1) var(--esp-3);
-  min-width: 0;
-  margin-right: calc(-1 * var(--reserva));
-  padding-block: var(--esp-1);
+  align-items: baseline;
+  gap: 2px var(--esp-3);
+  width: fit-content;
+  max-width: calc(100% - 1px);
+  margin-left: 1px;
+  padding-right: var(--esp-2);
+  background: var(--cor-papel);
+  font-size: var(--fonte-sm);
+  line-height: 1.2;
+}
+
+.horas-os__consumo,
+.horas-os__prazo-texto {
+  color: var(--cor-texto-2);
+  white-space: nowrap;
 }
 
 .horas-os__percentual {
+  margin-right: 3px;
   font-size: var(--fonte-2xl);
+  color: var(--cor-texto);
+}
+
+.horas-os__prazo-texto .numero-estreito {
+  font-size: 1.0625rem;
+  color: var(--cor-texto);
+}
+
+// Ícone mais texto: a linha de base deles vem do ícone, então centralizam na linha.
+.horas-os__anotacao > :is(.horas-os__suspensa, .aviso) {
+  align-self: center;
 }
 
 .horas-os__percentual--critico,
@@ -156,8 +204,7 @@
   color: var(--cor-suspensa-texto);
 }
 
-.horas-os__suspensa .icone,
-.uso__percentual .icone {
+.horas-os__suspensa .icone {
   width: 0.875rem;
   height: 0.875rem;
 }
@@ -165,7 +212,6 @@
 .horas-os__eixo {
   position: relative;
   height: 1.375rem;
-  margin-right: var(--reserva);
   font-size: var(--fonte-xs);
   color: var(--cor-texto-3);
 
@@ -178,6 +224,11 @@
 
   span:first-child {
     transform: none;
+  }
+
+  // O último rótulo termina na borda da coluna, sem passar dela.
+  span:last-child {
+    transform: translateX(-100%);
   }
 }
 
@@ -253,13 +304,19 @@
 }
 
 .uso__percentual {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--esp-1);
   min-width: 2.25rem;
   font-size: 1rem;
   font-weight: 720;
+  text-align: right;
+}
+
+// "Crítico" ou "Atenção" escrito sob a barra: o estado não depende só da cor.
+.uso__aviso {
+  display: flex;
+  width: fit-content;
+  margin-top: 2px;
+  font-size: var(--fonte-xs);
+  line-height: 1.2;
 }
 
 .saldo {
@@ -326,7 +383,7 @@
 }
 
 @container (max-width: 46rem) {
-  .resumo {
+  .resumo__lista {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--esp-5) var(--esp-4);
@@ -345,9 +402,8 @@
 @media (max-width: 48rem) {
   // O rótulo da barra sobe para a linha de cima: linhas ímpares são rótulos, pares são barras.
   .horas-os {
-    --reserva: 6.5rem;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(var(--linhas), auto minmax(2.25rem, auto)) auto;
+    grid-template-rows: repeat(var(--linhas), auto minmax(3rem, auto)) auto;
   }
 
   .horas-os__rotulos {
@@ -395,8 +451,13 @@
   }
 
   .uso__percentual {
-    justify-content: flex-start;
     min-width: 0;
+    text-align: left;
+  }
+
+  // Na célula empilhada, "Crítico" ou "Atenção" fica colado à barra, não a uma linha de distância.
+  .lista-os__folha .tabela td.lista-os__consumo {
+    row-gap: 2px;
   }
 
   .saldo {

@@ -25,7 +25,6 @@
   // Cobalto: só na ação principal, na seleção e no que foi consumido ou é "esta OS".
   --cor-acao: #1652c8;
   --cor-acao-escura: #0f43a8;
-  --cor-acao-clara: #dbe5f8;
   --cor-acao-texto: #ffffff;
 
   // Controles.
@@ -46,7 +45,6 @@
   // Situação da OS: o ponto é a marca de cor; o texto, quando vai em cor, usa a versão -texto.
   // Cancelada não tem cor: quadradinho vazio contornado (trilho e borda do trilho).
   --cor-ativa-ponto: #2e9e55;
-  --cor-ativa-texto: #1d6b38;
   --cor-suspensa-ponto: #c27c00;
   --cor-suspensa-texto: #8a5300;
   --cor-concluida-ponto: #3a414b;
@@ -54,8 +52,6 @@
   // Alertas (RN-22): atenção a partir de 70% das horas, crítico a partir de 85%.
   --cor-atencao: #c27c00;
   --cor-atencao-texto: #8a5300;
-  --cor-atencao-fundo: #fcf4e3;
-  --cor-atencao-borda: #e5c27a;
   --cor-critico: #c8281c;
   --cor-critico-texto: #b42318;
   --cor-critico-escuro: #8f1c13;
@@ -109,7 +105,6 @@
   --esp-8: 2rem;
   --esp-10: 2.5rem;
   --esp-11: 2.75rem;
-  --esp-12: 3rem;
   --esp-14: 3.5rem;
 
   // Medidas.

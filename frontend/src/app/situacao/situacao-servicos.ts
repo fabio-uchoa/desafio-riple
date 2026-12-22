@@ -1,12 +1,18 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { HealthService, Situacao } from '../health.service';
+import { HealthService, SituacaoBanco } from '../health.service';
 
 interface Servico {
   nome: string;
-  situacao: Situacao;
+  situacao: SituacaoBanco;
 }
+
+const ROTULOS: Record<SituacaoBanco, string> = {
+  ok: 'Respondendo',
+  indisponivel: 'Fora do ar',
+  desconhecido: 'Desconhecido',
+};
 
 const HORA = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -36,12 +42,17 @@ export class SituacaoServicos {
     ];
   });
 
+  /** Sem resposta da API, a tela diz por que não sabe do banco. */
+  protected readonly bancoDesconhecido = computed(
+    () => this.consulta()?.status.banco === 'desconhecido',
+  );
+
   protected readonly consultadoEm = computed(() => {
     const em = this.consulta()?.em;
     return em ? { iso: em.toISOString(), hora: HORA.format(em) } : null;
   });
 
-  protected rotulo(situacao: Situacao): string {
-    return situacao === 'ok' ? 'Respondendo' : 'Fora do ar';
+  protected rotulo(situacao: SituacaoBanco): string {
+    return ROTULOS[situacao];
   }
 }

@@ -373,6 +373,45 @@ describe('FormularioOs', () => {
       // ic1: 150 + 100 = 250 disponíveis, 100 pedidas
       expect(largura(0)).toBe('40%');
     });
+
+    function chave(): HTMLElement | null {
+      return el.querySelector('ul.chave');
+    }
+
+    it('tem chave: cobalto é "Esta OS" e o trilho é "Disponível", com as mesmas cores da barra', async () => {
+      await abrir('/ordens-servico/nova');
+      await escolher('#campo-contratoId', 'c1');
+      expect(chave()).not.toBeNull();
+      const itens = [...chave()!.querySelectorAll('.chave__item')];
+      expect(
+        itens.map((li) => [
+          li.textContent?.trim(),
+          [...li.querySelector('.amostra')!.classList].find((c) => c.startsWith('amostra--')),
+        ]),
+      ).toEqual([
+        // amostra--consumo é a cor de .barra__parte; amostra--vazia é o trilho contornado.
+        ['Esta OS', 'amostra--consumo'],
+        ['Disponível', 'amostra--vazia'],
+      ]);
+      // A chave fica fora da tabela: o <thead> some no celular e ela tem de continuar visível.
+      expect(chave()!.closest('table')).toBeNull();
+      expect(
+        chave()!.compareDocumentPosition(campo('table')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('sem contrato escolhido não há chave, como não há barra', async () => {
+      await abrir('/ordens-servico/nova');
+      expect(chave()).toBeNull();
+      await escolher('#campo-contratoId', 'c1');
+      expect(chave()).not.toBeNull();
+    });
+
+    it('na edição a chave já aparece com as barras', async () => {
+      await abrir('/ordens-servico/os-1/editar', detalhe);
+      expect(chave()).not.toBeNull();
+      expect(barra(0)).not.toBeNull();
+    });
   });
 
   describe('linha de total da OS', () => {
@@ -797,7 +836,7 @@ describe('FormularioOs', () => {
       expect(linhas[1].textContent).not.toContain('1 pessoas');
     });
 
-    it('empilha a tabela de itens no celular: data-rotulo igual ao th em cada célula, menos a primeira', async () => {
+    it('empilha a tabela de itens no celular: data-rotulo igual ao th nas células de dado', async () => {
       await abrir('/ordens-servico/os-1/editar', comPessoas);
       const tabela = campo<HTMLTableElement>('table');
       expect(tabela.classList).toContain('tabela--empilhada');
@@ -805,14 +844,42 @@ describe('FormularioOs', () => {
       const cabecalhos = [...tabela.querySelectorAll('th[scope="col"]')].map((th) =>
         th.textContent?.trim(),
       );
+      expect(cabecalhos).toEqual([
+        'Item do contrato',
+        'Horas',
+        'Disponível no contrato',
+        'Valor do item',
+        'Ações',
+      ]);
       const linhas = [...tabela.querySelectorAll('tbody tr.linha-item')];
       expect(linhas.length).toBe(2);
       for (const linha of linhas) {
         const celulas = [...linha.querySelectorAll('td')];
-        expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
-        expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
-          cabecalhos.slice(1),
+        expect(celulas).toHaveLength(5);
+        // Horas, Disponível e Valor: o rótulo do cartão é o th da coluna.
+        expect(celulas.slice(1, 4).map((td) => td.getAttribute('data-rotulo'))).toEqual(
+          cabecalhos.slice(1, 4),
         );
+        // Item: o rótulo é um <label> de verdade (teste abaixo), não o data-rotulo.
+        expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
+        // Ações: o botão já diz o que faz; a célula não ganha o rótulo "Ações" no cartão.
+        expect(celulas[4].hasAttribute('data-rotulo')).toBe(false);
+        expect(celulas[4].querySelector('button')?.textContent).toContain('Remover');
+      }
+    });
+
+    it('no cartão do celular, "Item do contrato" é o rótulo visível do select de cada linha', async () => {
+      await abrir('/ordens-servico/os-1/editar', comPessoas);
+      const linhas = [...el.querySelectorAll('tbody tr.linha-item')];
+      expect(linhas.length).toBe(2);
+      for (const [i, linha] of linhas.entries()) {
+        const rotulo = linha.querySelector<HTMLLabelElement>('td.coluna-item label');
+        const select = campo<HTMLSelectElement>(`#item-${i}-itemContratoId`);
+        expect(rotulo?.textContent?.trim()).toBe('Item do contrato');
+        expect(rotulo?.htmlFor).toBe(select.id);
+        expect(rotulo?.control).toBe(select);
+        // O nome acessível segue dizendo a linha e contém o texto visível do rótulo.
+        expect(select.getAttribute('aria-label')).toBe(`Item do contrato, linha ${i + 1}`);
       }
     });
 

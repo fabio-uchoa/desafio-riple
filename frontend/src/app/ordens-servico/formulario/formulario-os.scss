@@ -122,6 +122,17 @@
   }
 }
 
+// Rótulo do select do item: só existe no celular, onde o <th> fica escondido (ver abaixo).
+.rotulo-celular {
+  display: none;
+}
+
+// Chave da barra fina, acima da folha e do lado das colunas de número.
+.chave-itens {
+  justify-content: flex-end;
+  margin-bottom: var(--esp-2);
+}
+
 // Disponível no contrato: o número e, embaixo, a barra fina com a parte que a linha pede.
 .disponivel {
   display: inline-grid;
@@ -229,16 +240,28 @@
       border-bottom: 0;
     }
 
+    // "Item do contrato" em cima do select, no mesmo desenho do rótulo das outras células
+    // (o ::before de data-rotulo em _tabela.scss). O select fica com a largura toda do cartão.
+    .rotulo-celular {
+      display: block;
+      margin-bottom: var(--esp-2);
+      font-size: var(--fonte-2xs);
+      font-weight: 620;
+      letter-spacing: 0.05em;
+      line-height: 1.3;
+      text-transform: uppercase;
+      color: var(--cor-texto-2);
+    }
+
     tbody td.coluna-texto {
       padding-top: var(--esp-1);
     }
 
-    .coluna-acao {
+    // A célula do botão não tem rótulo: o botão ocupa a linha, no início, como "Adicionar item".
+    tbody td.coluna-acao {
+      display: block;
+      padding-top: var(--esp-2);
       text-align: left;
-
-      .botao {
-        justify-self: start;
-      }
     }
 
     // Rodapé: "Adicionar item" e, embaixo, "Total da OS" com as horas e o valor lado a lado

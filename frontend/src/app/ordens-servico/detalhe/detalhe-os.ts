@@ -13,16 +13,25 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
-import { formatarData, formatarHoras, formatarReais } from '../../formatacao';
+import {
+  formatarData,
+  formatarHoras,
+  formatarHorasSemUnidade,
+  formatarReais,
+  paraMicro,
+} from '../../formatacao';
 import { Icone } from '../../icone';
 import { DetalheOs, OrdensServicoApi, PessoaElegivel, SituacaoOs } from '../ordens-servico.api';
 import {
   alertaDeConsumo,
   diasParaOFim,
+  emAndamento,
   exibicaoDoSaldo,
-  HOJE,
-  percentualConsumo,
+  largura,
+  larguraDaParte,
+  percentualInteiro,
   prazoDecorrido,
+  RELOGIO,
   ROTULOS_SITUACAO,
 } from '../situacao-os';
 
@@ -46,34 +55,17 @@ export function iniciais(nome: string): string {
   return (partes[0][0] + ultima).toLocaleUpperCase('pt-BR');
 }
 
-/** Largura de barra para o `style`, em %, entre 0 e 100 e com até duas casas. Só desenha. */
-function largura(percentual: number): string {
-  const p = Number.isFinite(percentual) ? Math.min(Math.max(percentual, 0), 100) : 0;
-  return `${Number(p.toFixed(2))}%`;
-}
-
-/** Percentual curto para o texto ("97%"). */
-function pct(percentual: number): string {
-  return `${Math.round(percentual)}%`;
-}
-
-/** Percentual para a descrição do gráfico: "menos de 1%" quando é pouco, mas não zero. */
-function pctDescrito(percentual: number): string {
-  return percentual > 0 && percentual < 1 ? 'menos de 1%' : pct(percentual);
-}
-
-/** "127,25 h" vira "127,25": a unidade vai à parte, menor, no número grande. */
-function semUnidade(horas: string): string {
-  return horas.replace(/\s*h$/, '');
+/**
+ * Percentual para a descrição do gráfico, truncado como em toda a tela, mas "menos de 1%"
+ * quando a parte existe e não chega a 1% (0% diria que não há nada).
+ */
+function pctDescrito(parte: string, total: string): string {
+  const p = percentualInteiro(parte, total);
+  return p === 0 && paraMicro(parte) > 0n && paraMicro(total) > 0n ? 'menos de 1%' : `${p}%`;
 }
 
 function inteiro(n: number): string {
   return n.toLocaleString('pt-BR');
-}
-
-function razao(parte: string, total: string): number {
-  const t = Number(total);
-  return t > 0 ? (Number(parte) / t) * 100 : 0;
 }
 
 /** Uma linha da tabela "Parte desta OS": um item do contrato (em horas) ou a ESP (em reais). */
@@ -97,21 +89,19 @@ function linhaParte(
   valores: { total: string; esta: string; outras: string; livre: string },
   formatar: (v: string) => string,
 ): LinhaParte {
-  const esta = razao(valores.esta, valores.total);
-  const outras = razao(valores.outras, valores.total);
-  const livre = razao(valores.livre, valores.total);
+  const { total, esta, outras, livre } = valores;
   return {
     chave,
     nome,
     detalhe,
-    total: formatar(valores.total),
-    esta: formatar(valores.esta),
-    outras: formatar(valores.outras),
-    livre: formatar(valores.livre),
+    total: formatar(total),
+    esta: formatar(esta),
+    outras: formatar(outras),
+    livre: formatar(livre),
     // Parte zerada não é desenhada (a barra mínima de 2px diria que existe).
-    larguraEsta: esta > 0 ? largura(esta) : null,
-    larguraOutras: outras > 0 ? largura(outras) : null,
-    descricao: `Esta OS ${pctDescrito(esta)}, outras OS ${pctDescrito(outras)}, livre ${pctDescrito(livre)}`,
+    larguraEsta: paraMicro(esta) > 0n ? larguraDaParte(esta, total) : null,
+    larguraOutras: paraMicro(outras) > 0n ? larguraDaParte(outras, total) : null,
+    descricao: `Esta OS ${pctDescrito(esta, total)}, outras OS ${pctDescrito(outras, total)}, livre ${pctDescrito(livre, total)}`,
   };
 }
 
@@ -126,8 +116,8 @@ export class DetalheDaOs {
   private readonly rota = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  /** Data de hoje (`YYYY-MM-DD`), referência do prazo. */
-  private readonly hoje = inject(HOJE);
+  /** Data de hoje, lida a cada uso: o prazo vira junto com o dia, sem recarregar a página. */
+  private readonly relogio = inject(RELOGIO);
 
   protected readonly formatarData = formatarData;
   protected readonly formatarHoras = formatarHoras;
@@ -157,8 +147,10 @@ export class DetalheDaOs {
 
   protected readonly editavel = computed(() => {
     const situacao = this.os()?.situacao;
-    return situacao === 'ativa' || situacao === 'suspensa';
+    return situacao !== undefined && emAndamento(situacao);
   });
+
+  protected readonly cancelada = computed(() => this.os()?.situacao === 'cancelada');
 
   protected readonly rotuloSituacao = computed(() => {
     const situacao = this.os()?.situacao;
@@ -170,13 +162,14 @@ export class DetalheDaOs {
     return os ? `OS ${os.numero}` : 'Ordem de serviço';
   });
 
-  /** Prazo: dias até o fim da vigência e quanto dela já passou em HOJE. Não gera alerta. */
+  /** Prazo: dias até o fim da vigência e quanto dela já passou hoje. Não gera alerta. */
   protected readonly prazo = computed(() => {
     const os = this.os();
     if (!os) return null;
-    const dias = diasParaOFim(os.vigenciaFim, this.hoje);
-    const decorrido = prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, this.hoje);
-    const comecou = diasParaOFim(os.vigenciaInicio, this.hoje) <= 0;
+    const hoje = this.relogio.hoje();
+    const dias = diasParaOFim(os.vigenciaFim, hoje);
+    const decorrido = prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, hoje);
+    const comecou = diasParaOFim(os.vigenciaInicio, hoje) <= 0;
     const n = Math.abs(dias);
     let rotulo: [string, string];
     if (dias > 0) rotulo = ['para o fim', 'da vigência'];
@@ -189,41 +182,43 @@ export class DetalheDaOs {
       inicio: formatarData(os.vigenciaInicio),
       fim: formatarData(os.vigenciaFim),
       decorrido: `${inteiro(decorrido.dias)} de ${inteiro(decorrido.total)} ${decorrido.total === 1 ? 'dia' : 'dias'}`,
-      percentual: pct(decorrido.percentual),
-      largura: largura(decorrido.percentual),
-      // A marca "hoje" só cabe no eixo enquanto a vigência está em curso.
-      marcaHoje: comecou && dias >= 0 ? largura(decorrido.percentual) : null,
+      percentual: `${decorrido.percentual}%`,
+      largura: decorrido.largura,
+      // A marca "hoje" só cabe no eixo enquanto a vigência está em curso. Hoje já conta como
+      // decorrido, então a marca fica no fim do dia de hoje.
+      marcaHoje: comecou && dias >= 0 ? decorrido.largura : null,
     };
   });
 
-  /** Horas: saldo (pela situação), consumo e alerta de consumo (RN-22). */
+  /** Horas: saldo (pela situação), consumo e alerta de consumo (RN-22, só OS ativa). */
   protected readonly horas = computed(() => {
     const os = this.os();
     if (!os) return null;
     const exibicao = exibicaoDoSaldo(os.situacao, os.saldoHoras, os.horasTotais);
-    const cancelada = os.situacao === 'cancelada';
-    const percentual = percentualConsumo(os.horasConsumidas, os.horasTotais);
+    const percentual = `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`;
     const consumidas = formatarHoras(os.horasConsumidas);
-    const emAndamento = os.situacao === 'ativa' || os.situacao === 'suspensa';
-    const alerta = emAndamento ? alertaDeConsumo(os.horasConsumidas, os.horasTotais) : null;
-    const apoio = exibicao.apoio ?? '';
+    const total = formatarHoras(os.horasTotais);
+    const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
     return {
-      saldo: cancelada ? exibicao.saldo : semUnidade(exibicao.saldo),
-      unidade: cancelada ? '' : 'h',
-      rotulo: cancelada
-        ? ['sem saldo,', apoio.charAt(0).toLocaleLowerCase('pt-BR') + apoio.slice(1)]
-        : ['de saldo,', Number(os.horasConsumidas) > 0 ? `${consumidas} consumidas` : 'nada consumido'],
+      // Cancelada: sem saldo, mas o total devolvido ao contrato fica escrito.
+      saldo: exibicao.devolvidas ? exibicao.saldo : formatarHorasSemUnidade(os.saldoHoras),
+      unidade: exibicao.devolvidas ? '' : 'h',
+      rotulo: exibicao.devolvidas
+        ? ['sem saldo,', `${exibicao.devolvidas} devolvidas ao contrato`]
+        : ['de saldo,', paraMicro(os.horasConsumidas) > 0n ? `${consumidas} consumidas` : 'nada consumido'],
       secundario: exibicao.saldoSecundario,
       alerta,
       textoAlerta:
         alerta === 'critico'
-          ? `Consumo crítico: ${pct(percentual)} das horas já foram usadas.`
-          : `Consumo em atenção: ${pct(percentual)} das horas já foram usadas.`,
+          ? `Consumo crítico: ${percentual} das horas já foram usadas.`
+          : `Consumo em atenção: ${percentual} das horas já foram usadas.`,
       consumidas,
-      percentual: pct(percentual),
-      largura: largura(percentual),
-      descricao: cancelada ? `${exibicao.descricaoRegua}.` : '',
-      total: formatarHoras(os.horasTotais),
+      total,
+      /** "30,00 h de 150,00 h": o total da OS fica visível no gráfico. */
+      consumidasDoTotal: `${consumidas} de ${total}`,
+      percentual,
+      largura: larguraDaParte(os.horasConsumidas, os.horasTotais),
+      descricao: exibicao.devolvidas ? `${exibicao.descricao}.` : '',
     };
   });
 
@@ -241,18 +236,24 @@ export class DetalheDaOs {
       .join(' ');
   });
 
-  /** Horas por item: o trilho é proporcional ao maior item; o preenchido, ao consumo do item. */
+  /**
+   * Horas por item: o trilho é proporcional ao maior item; o preenchido, ao consumo do item.
+   * Na OS cancelada não há saldo: as horas voltaram ao contrato, e o trilho e o rodapé dizem isso.
+   */
   protected readonly horasPorItem = computed(() => {
     const os = this.os();
     if (!os) return [];
+    const cancelada = os.situacao === 'cancelada';
     const maior = Math.max(0, ...os.itens.map((i) => Number(i.horas)));
     return os.itens.map((item) => ({
       id: item.id,
       perfil: item.perfil,
-      horas: semUnidade(formatarHoras(item.horas)),
+      horas: formatarHorasSemUnidade(item.horas),
       trilho: largura(maior > 0 ? (Number(item.horas) / maior) * 100 : 0),
-      consumo: largura(percentualConsumo(item.horasConsumidas, item.horas)),
-      consumidas: `${formatarHoras(item.horasConsumidas)} consumidas`,
+      consumo: cancelada ? null : larguraDaParte(item.horasConsumidas, item.horas),
+      rodape: cancelada
+        ? 'devolvidas ao contrato'
+        : `${formatarHoras(item.horasConsumidas)} consumidas`,
       valor: formatarReais(item.valorTotal),
     }));
   });
@@ -330,7 +331,7 @@ export class DetalheDaOs {
       next: (os) => {
         this.os.set(os);
         this.carregando.set(false);
-        if (os.situacao === 'ativa' || os.situacao === 'suspensa') {
+        if (emAndamento(os.situacao)) {
           this.elegiveisCarregando.set(true);
           this.carga = this.api.pessoasElegiveis(id).subscribe({
             next: (pessoas) => {

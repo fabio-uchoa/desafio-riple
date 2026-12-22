@@ -1,17 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ResumoOs } from '../ordens-servico.api';
-import { HOJE } from '../situacao-os';
-import { ListaOs, escalaDeHoras, percentualInteiro, somarHoras } from './lista-os';
+import { fixarHoje, RELOGIO, Relogio } from '../situacao-os';
+import { ListaOs, escalaDeHoras } from './lista-os';
 
-@Component({ template: 'Nova' })
+@Component({ selector: 'app-nova-stub', template: 'Nova' })
 class NovaStub {}
 
-@Component({ template: 'Detalhe' })
+@Component({ selector: 'app-detalhe-stub', template: 'Detalhe' })
 class DetalheStub {}
 
 const PORTAL = { codigo: 'PRJ-001', nome: 'Portal de Serviços' };
@@ -92,24 +92,6 @@ function textos(raiz: ParentNode, seletor: string): string[] {
   return [...raiz.querySelectorAll(seletor)].map((el) => texto(el));
 }
 
-describe('somarHoras', () => {
-  it('soma strings decimais em micro-horas, sem erro de ponto flutuante', () => {
-    expect(somarHoras(['120.000000', '7.250000'])).toBe('127.250000');
-    expect(somarHoras(['0.1', '0.2'])).toBe('0.300000');
-    expect(somarHoras(['-1.5', '1'])).toBe('-0.500000');
-    expect(somarHoras([])).toBe('0.000000');
-  });
-});
-
-describe('percentualInteiro', () => {
-  it('trunca o percentual sem ponto flutuante, coerente com os limites do RN-22', () => {
-    expect(percentualInteiro('29.000000', '100.000000')).toBe(29);
-    expect(percentualInteiro('169.990000', '200.000000')).toBe(84);
-    expect(percentualInteiro('170.000000', '200.000000')).toBe(85);
-    expect(percentualInteiro('10.000000', '0.000000')).toBe(0);
-  });
-});
-
 describe('escalaDeHoras', () => {
   it('fecha a escala na marca redonda logo acima do maior total', () => {
     const escala = escalaDeHoras(340);
@@ -119,6 +101,12 @@ describe('escalaDeHoras', () => {
     expect(escalaDeHoras(80).fim).toBe(80);
     expect(escalaDeHoras(127.25).fim).toBe(150);
     expect(escalaDeHoras(2400).marcas.at(-1)?.rotulo).toBe('2.500 h');
+    expect(escalaDeHoras(127.25).marcas.map((m) => m.posicao)).toEqual([
+      '0%',
+      '33.33%',
+      '66.67%',
+      '100%',
+    ]);
   });
 });
 
@@ -131,7 +119,8 @@ describe('ListaOs', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: HOJE, useValue: '2026-12-21' },
+        // Vigência de exemplo: 01/02/2026 a 31/12/2026; em 21/12, 324 de 334 dias (97%).
+        fixarHoje('2026-12-21'),
         provideRouter([
           { path: 'ordens-servico', component: ListaOs },
           { path: 'ordens-servico/nova', component: NovaStub },
@@ -245,7 +234,7 @@ describe('ListaOs', () => {
   });
 
   describe('resumo tipográfico', () => {
-    it('conta as OS ativas e suspensas e soma as horas fracionadas delas', async () => {
+    it('conta as OS em andamento (ativas e suspensas) e soma as horas fracionadas delas', async () => {
       const el = await abrir();
       await responder([
         os({
@@ -268,15 +257,23 @@ describe('ListaOs', () => {
         os({ id: 'd', numero: '4/2026', situacao: 'cancelada', horasTotais: '140.000000' }),
       ]);
 
-      const resumo = el.querySelector('dl.resumo') as HTMLElement;
-      expect(resumo.getAttribute('aria-label')).toBe('Resumo das OS ativas e suspensas');
+      // O dl não aceita nome: o grupo em volta leva o rótulo.
+      const resumo = el.querySelector('.resumo') as HTMLElement;
+      expect(resumo.getAttribute('role')).toBe('group');
+      expect(resumo.getAttribute('aria-label')).toBe(
+        'Resumo das OS em andamento: ativas e suspensas',
+      );
+      expect(resumo.querySelector(':scope > dl')).not.toBeNull();
+      expect(el.querySelector('dl[aria-label]')).toBeNull();
       expect(textos(resumo, '.numero-grande__valor')).toEqual(['2', '127,25', '30,75', '96,50']);
+      // "Alocadas", não "reservadas": o servidor também reserva as horas da OS concluída.
       expect(textos(resumo, 'dt')).toEqual([
-        'OS ativas e suspensas',
-        'Horas reservadas',
+        'OS em andamento ativas e suspensas',
+        'Horas alocadas',
         'Horas consumidas',
         'Horas de saldo',
       ]);
+      expect(resumo.textContent).not.toContain('reservadas');
       const itens = [...resumo.querySelectorAll('.numero-grande')];
       expect(itens.map((i) => i.classList.contains('numero-grande--consumo'))).toEqual([
         false,
@@ -312,7 +309,7 @@ describe('ListaOs', () => {
 
       // Escala de 0 a 400 h: o comprimento é proporcional às horas totais.
       const barras = [...secao.querySelectorAll<HTMLElement>('.horas-os__barra')];
-      expect(barras.map((b) => b.style.width)).toEqual(['85%', '20%', '50%', '31.8125%']);
+      expect(barras.map((b) => b.style.width)).toEqual(['85%', '20%', '50%', '31.81%']);
       expect(textos(secao, '.horas-os__eixo span')).toEqual([
         '0 h',
         '100 h',
@@ -323,9 +320,48 @@ describe('ListaOs', () => {
       expect(textos(secao, '.horas-os__percentual')).toEqual(['0%', '0%', '0%', '0%']);
       // Consumo 0 (RN-20): nenhuma barra enche e nenhum aviso aparece.
       expect(
-        barras.map((b) => (b.querySelector('.barra__parte') as HTMLElement).style.width),
+        barras.map(
+          (b) => (b.querySelector('.horas-os__horas .barra__parte') as HTMLElement).style.width,
+        ),
       ).toEqual(['0%', '0%', '0%', '0%']);
       expect(secao.querySelector('.aviso')).toBeNull();
+    });
+
+    it('desenha o prazo decorrido de cada OS num traço grafite sob a barra, sem alerta', async () => {
+      const el = await abrir();
+      await responder(seis());
+
+      const secao = el.querySelector('.horas-os') as HTMLElement;
+      const prazos = [...secao.querySelectorAll<HTMLElement>('.horas-os__barra .horas-os__prazo')];
+      expect(prazos.length).toBe(4);
+      // A variante tempo de .barra: grafite, sem cor de alerta.
+      expect(prazos.every((p) => p.classList.contains('barra--tempo'))).toBe(true);
+      // 6/2026 (01/09/2026 a 31/08/2027): 112 de 365 dias. As outras (01/02 a 31/12/2026):
+      // 324 de 334 dias. O traço mede em % da própria barra da OS.
+      expect(
+        prazos.map((p) => (p.querySelector('.barra__parte') as HTMLElement).style.width),
+      ).toEqual(['30.68%', '97.01%', '97.01%', '97.01%']);
+      expect(textos(secao, '.horas-os__prazo-texto')).toEqual([
+        'prazo 30%',
+        'prazo 97%',
+        'prazo 97%',
+        'prazo 97%',
+      ]);
+      expect(secao.querySelector('.horas-os__prazo-texto')?.className).not.toMatch(
+        /atencao|critico/,
+      );
+      expect(secao.querySelector('.aviso')).toBeNull();
+    });
+
+    it('o prazo decorrido segue o relógio: vigência que ainda não começou fica em 0%', async () => {
+      const el = await abrir();
+      await responder([
+        os({ id: 'a', vigenciaInicio: '2027-01-01', vigenciaFim: '2027-12-31' }),
+        os({ id: 'b', numero: '2/2026', vigenciaInicio: '2026-01-01', vigenciaFim: '2026-12-21' }),
+      ]);
+      const prazos = [...el.querySelectorAll<HTMLElement>('.horas-os__prazo .barra__parte')];
+      expect(prazos.map((p) => p.style.width)).toEqual(['0%', '100%']);
+      expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 0%', 'prazo 100%']);
     });
 
     it('marca a suspensa com o ícone de pausa e não alerta pelo prazo', async () => {
@@ -341,7 +377,7 @@ describe('ListaOs', () => {
       expect(el.querySelector('.horas-os')?.textContent).not.toContain('Termina');
     });
 
-    it('avisa "Restam X h" na cor do estado quando o consumo passa dos limites do RN-22', async () => {
+    it('avisa "Crítico: restam X h" e "Atenção: restam X h", com texto além da cor (RN-22)', async () => {
       const el = await abrir();
       const dados = seis();
       dados[0] = { ...dados[0], horasConsumidas: '255.000000', saldoHoras: '85.000000' }; // 75%
@@ -352,13 +388,13 @@ describe('ListaOs', () => {
       expect(textos(el, '.horas-os__percentual')).toEqual(['75%', '0%', '90%', '0%']);
       expect(
         plots.map(
-          (p) => (p.querySelector('.barra__parte') as HTMLElement | null)?.style.width ?? null,
+          (p) => (p.querySelector('.horas-os__horas .barra__parte') as HTMLElement).style.width,
         ),
       ).toEqual(['75%', '0%', '90%', '0%']);
 
       const critico = plots[2].querySelector('.aviso') as HTMLElement;
       expect(critico.classList).toContain('aviso--critico');
-      expect(texto(critico)).toBe('Restam 20,00 h');
+      expect(texto(critico)).toBe('Crítico: restam 20,00 h');
       expect(critico.querySelector('svg.icone')).not.toBeNull();
       expect(plots[2].querySelector('.horas-os__percentual')?.classList).toContain(
         'horas-os__percentual--critico',
@@ -366,13 +402,52 @@ describe('ListaOs', () => {
 
       const atencao = plots[0].querySelector('.aviso') as HTMLElement;
       expect(atencao.classList).toContain('aviso--atencao');
-      expect(texto(atencao)).toBe('Restam 85,00 h');
+      expect(texto(atencao)).toBe('Atenção: restam 85,00 h');
+      // Mesmo ícone, mas o texto visível diz qual é o estado.
+      expect(atencao.querySelector('svg.icone')).not.toBeNull();
 
       expect(plots[1].querySelector('.aviso')).toBeNull();
       expect(plots[3].querySelector('.aviso')).toBeNull();
     });
 
-    it('resume o gráfico em role="img" com a legenda Consumidas e Saldo', async () => {
+    it('diz "excedeu" quando o consumo passa das horas totais', async () => {
+      const el = await abrir();
+      await responder([
+        os({ horasTotais: '100.000000', horasConsumidas: '110.000000', saldoHoras: '-10.000000' }),
+      ]);
+      expect(texto(el.querySelector('.horas-os .aviso'))).toBe('Crítico: excedeu 10,00 h');
+      expect(textos(el, '.horas-os__percentual')).toEqual(['110%']);
+    });
+
+    it('só a OS ativa alerta: a suspensa com 90% não ganha aviso nem cor', async () => {
+      const el = await abrir();
+      const dados = seis();
+      dados[1] = { ...dados[1], horasConsumidas: '72.000000', saldoHoras: '8.000000' }; // 90%
+      await responder(dados);
+
+      const plot = el.querySelectorAll('.horas-os__plot')[1];
+      expect(texto(plot.querySelector('.horas-os__percentual'))).toBe('90%');
+      expect(plot.querySelector('.aviso')).toBeNull();
+      expect(plot.querySelector('.horas-os__percentual')?.className).not.toMatch(/atencao|critico/);
+      const linha = linhasDaTabela(el)[1];
+      expect(linha.querySelector('.uso__aviso')).toBeNull();
+      expect(linha.querySelector('.saldo--critico')).toBeNull();
+      expect(el.querySelector('.horas-os__grafico')?.getAttribute('aria-label')).not.toContain(
+        'consumo crítico',
+      );
+    });
+
+    it('84,6 de 100 h é 84%, truncado como no detalhe, e ainda em atenção', async () => {
+      const el = await abrir();
+      await responder([
+        os({ horasTotais: '100.000000', horasConsumidas: '84.600000', saldoHoras: '15.400000' }),
+      ]);
+      expect(textos(el, '.horas-os__percentual')).toEqual(['84%']);
+      expect(texto(el.querySelector('.horas-os .aviso'))).toBe('Atenção: restam 15,40 h');
+      expect(texto(linhasDaTabela(el)[0].querySelector('.uso__percentual'))).toBe('84%');
+    });
+
+    it('resume o gráfico em role="img" com a legenda Consumidas, Saldo e Prazo decorrido', async () => {
       const el = await abrir();
       const dados = seis();
       dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' };
@@ -381,15 +456,26 @@ describe('ListaOs', () => {
       const grafico = el.querySelector('.horas-os__grafico');
       expect(grafico?.getAttribute('role')).toBe('img');
       const descricao = grafico?.getAttribute('aria-label') ?? '';
-      expect(descricao).toContain('Horas por OS ativas e suspensas, escala de 0 a 400 h.');
-      expect(descricao).toContain('6/2026: 0,00 h de 340,00 h consumidas, 0%.');
-      expect(descricao).toContain('5/2026, suspensa: 0,00 h de 80,00 h consumidas, 0%.');
       expect(descricao).toContain(
-        '3/2026: 180,00 h de 200,00 h consumidas, 90%, consumo crítico, restam 20,00 h.',
+        'Horas por OS ativas e suspensas, escala de 0 a 400 h, com o prazo decorrido de cada uma.',
+      );
+      expect(descricao).toContain(
+        '6/2026: 0,00 h de 340,00 h consumidas, 0%; prazo decorrido 30%.',
+      );
+      expect(descricao).toContain(
+        '5/2026, suspensa: 0,00 h de 80,00 h consumidas, 0%; prazo decorrido 97%.',
+      );
+      expect(descricao).toContain(
+        '3/2026: 180,00 h de 200,00 h consumidas, 90%, consumo crítico, restam 20,00 h; prazo decorrido 97%.',
       );
       // Os links ficam fora do role="img", para continuarem acessíveis.
       expect(grafico?.querySelector('a')).toBeNull();
-      expect(textos(el, '.visao__horas .chave__item')).toEqual(['Consumidas', 'Saldo']);
+      expect(textos(el, '.visao__horas .chave__item')).toEqual([
+        'Consumidas',
+        'Saldo',
+        'Prazo decorrido',
+      ]);
+      expect(el.querySelector('.visao__horas .chave .amostra--tempo')).not.toBeNull();
     });
 
     it('diz quando não há OS ativa nem suspensa', async () => {
@@ -536,7 +622,7 @@ describe('ListaOs', () => {
       expect(linhas[0].querySelector('.saldo')?.classList).not.toContain('saldo--secundario');
     });
 
-    it('pinta o saldo de crítico e marca o consumo com ícone e texto quando o alerta é crítico', async () => {
+    it('marca o consumo crítico com ícone, cor e a palavra "Crítico" visível', async () => {
       const el = await abrir();
       const dados = seis();
       dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' };
@@ -547,10 +633,32 @@ describe('ListaOs', () => {
       expect(texto(linha[7])).toBe('20,00 h');
       const percentual = linha[4].querySelector('.uso__percentual') as HTMLElement;
       expect(percentual.classList).toContain('uso__percentual--critico');
-      expect(percentual.querySelector('svg.icone')).not.toBeNull();
-      expect(texto(percentual)).toBe('consumo crítico 90%');
+      expect(texto(percentual)).toBe('90%');
+      const aviso = linha[4].querySelector('.uso__aviso') as HTMLElement;
+      expect(aviso.classList).toContain('aviso--critico');
+      expect(aviso.querySelector('svg.icone')).not.toBeNull();
+      // Texto visível, sem depender de texto oculto.
+      expect(aviso.querySelector('.visualmente-oculto')).toBeNull();
+      expect(texto(linha[4])).toBe('90% Crítico');
       expect((linha[4].querySelector('.barra__parte') as HTMLElement).style.width).toBe('90%');
 
+      expect(linhasDaTabela(el)[0].querySelector('.saldo--critico')).toBeNull();
+      expect(linhasDaTabela(el)[0].querySelector('.uso__aviso')).toBeNull();
+    });
+
+    it('marca o consumo em atenção com a palavra "Atenção" visível', async () => {
+      const el = await abrir();
+      const dados = seis();
+      dados[0] = { ...dados[0], horasConsumidas: '255.000000', saldoHoras: '85.000000' }; // 75%
+      await responder(dados);
+
+      const celula = linhasDaTabela(el)[0].querySelectorAll('td')[4];
+      expect(texto(celula)).toBe('75% Atenção');
+      expect(celula.querySelector('.uso__aviso')?.classList).toContain('aviso--atencao');
+      expect(celula.querySelector('.uso__percentual')?.classList).toContain(
+        'uso__percentual--atencao',
+      );
+      // Atenção não pinta o saldo; só o crítico.
       expect(linhasDaTabela(el)[0].querySelector('.saldo--critico')).toBeNull();
     });
 
@@ -595,13 +703,17 @@ describe('ListaOs', () => {
         'Concluídas 1',
         'Canceladas 1',
       ]);
-      expect(aba(el, 'Todas').getAttribute('aria-pressed')).toBe('true');
+      // Abas exclusivas: aria-current no botão ativo, não aria-pressed.
+      expect(el.querySelector('.abas [aria-pressed]')).toBeNull();
+      expect(aba(el, 'Todas').getAttribute('aria-current')).toBe('true');
+      expect(el.querySelectorAll('.abas [aria-current]').length).toBe(1);
 
       aba(el, 'Ativas').click();
       await estabilizar();
       expect(numerosNaTabela(el)).toEqual(['6/2026', '3/2026', '2/2026']);
-      expect(aba(el, 'Ativas').getAttribute('aria-pressed')).toBe('true');
-      expect(aba(el, 'Todas').getAttribute('aria-pressed')).toBe('false');
+      expect(aba(el, 'Ativas').getAttribute('aria-current')).toBe('true');
+      expect(aba(el, 'Todas').hasAttribute('aria-current')).toBe(false);
+      expect(el.querySelectorAll('.abas [aria-current]').length).toBe(1);
       expect(TestBed.inject(Router).url).toBe('/ordens-servico?situacao=ativa');
       expect(texto(el.querySelector('.lista-os__status'))).toBe('3 OS na lista');
 
@@ -655,7 +767,7 @@ describe('ListaOs', () => {
       await estabilizar();
       expect(numerosNaTabela(el).length).toBe(6);
       expect((el.querySelector('select.seletor') as HTMLSelectElement).value).toBe('');
-      expect(aba(el, 'Todas').getAttribute('aria-pressed')).toBe('true');
+      expect(aba(el, 'Todas').getAttribute('aria-current')).toBe('true');
       expect(document.activeElement).toBe(aba(el, 'Todas'));
       expect(TestBed.inject(Router).url).toBe('/ordens-servico');
     });
@@ -664,14 +776,42 @@ describe('ListaOs', () => {
       const el = await abrir('/ordens-servico?situacao=concluida&projeto=PRJ-001');
       await responder(seis());
       expect(numerosNaTabela(el)).toEqual(['4/2026']);
-      expect(aba(el, 'Concluídas').getAttribute('aria-pressed')).toBe('true');
+      expect(aba(el, 'Concluídas').getAttribute('aria-current')).toBe('true');
       expect((el.querySelector('select.seletor') as HTMLSelectElement).value).toBe('PRJ-001');
 
       await harness.navigateByUrl('/ordens-servico?situacao=xyz&projeto=PRJ-999');
       harness.detectChanges();
       // Mesma rota: o componente é reaproveitado e não recarrega.
       expect(numerosNaTabela(el).length).toBe(6);
-      expect(aba(el, 'Todas').getAttribute('aria-pressed')).toBe('true');
+      expect(aba(el, 'Todas').getAttribute('aria-current')).toBe('true');
     });
+  });
+});
+
+describe('ListaOs com o relógio vivo', () => {
+  it('refaz o prazo decorrido quando o dia vira, sem recarregar', async () => {
+    const hoje = signal('2026-12-30');
+    const relogio: Relogio = { hoje };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: RELOGIO, useValue: relogio },
+        provideRouter([{ path: 'ordens-servico', component: ListaOs }]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/ordens-servico');
+    const el = harness.routeNativeElement as HTMLElement;
+    http.expectOne('/api/ordens-servico').flush([os()]);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 99%']);
+
+    hoje.set('2026-12-31');
+    await harness.fixture.whenStable();
+    expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 100%']);
+    http.verify();
   });
 });

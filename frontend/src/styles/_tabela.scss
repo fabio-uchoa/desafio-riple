@@ -1,7 +1,7 @@
 // A folha: o único contêiner branco da tela, o da tabela. Quando há barra de ferramentas
 // (abas de situação, filtro de projeto), ela fica dentro da folha, acima da rolagem.
 // <section class="folha">
-//   <div class="folha__ferramentas"><nav class="abas">...</nav><select class="seletor">...</select></div>
+//   <div class="folha__ferramentas"><div class="abas" role="group">...</div><select class="seletor">...</select></div>
 //   <div class="tabela-rolagem" ...><table class="tabela">...</table></div>
 // </section>
 .folha {
@@ -22,10 +22,10 @@
   border-bottom: 1px solid var(--cor-fio);
 }
 
-// Abas de filtro com contagem. A aba ativa leva aria-current (link) ou aria-pressed (botão).
-// <nav class="abas" aria-label="Filtrar por situação">
-//   <a class="abas__aba" aria-current="page">Todas <span class="abas__contagem">6</span></a>
-// </nav>
+// Abas de filtro com contagem. A aba ativa leva aria-current (botão ou link).
+// <div class="abas" role="group" aria-label="Filtrar por situação">
+//   <button type="button" class="abas__aba" aria-current="true">Todas <span class="abas__contagem">6</span></button>
+// </div>
 .abas {
   display: flex;
   align-self: stretch;
@@ -156,7 +156,7 @@
     background: var(--cor-linha-hover);
   }
 
-  // Segunda linha da célula (fornecedor sob o projeto, "Termina em 10 dias" sob a vigência).
+  // Segunda linha da célula (fornecedor sob o projeto, texto de apoio sob o saldo).
   td small {
     display: block;
     font-size: var(--fonte-xs);
