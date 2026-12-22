@@ -1,8 +1,10 @@
 <div class="cabecalho-pagina">
   <h1>Ordens de serviço</h1>
-  <a class="botao botao--principal" routerLink="/ordens-servico/nova"
-    ><svg appIcone="mais"></svg>Nova OS</a
-  >
+  @if (gerencia()) {
+    <a class="botao botao--principal" routerLink="/ordens-servico/nova"
+      ><svg appIcone="mais"></svg>Nova OS</a
+    >
+  }
 </div>
 
 @if (carregando()) {
@@ -19,13 +21,18 @@
   </div>
 } @else if (linhas().length === 0) {
   <div class="vazio">
-    <p class="vazio__frase">Nenhuma ordem de serviço cadastrada.</p>
-    <p class="vazio__ensina">
-      Crie a primeira OS para acompanhar o saldo de horas e alocar pessoas nos itens.
-    </p>
-    <a class="botao botao--principal" routerLink="/ordens-servico/nova"
-      ><svg appIcone="mais"></svg>Nova OS</a
-    >
+    @if (gerencia()) {
+      <p class="vazio__frase">Nenhuma ordem de serviço cadastrada.</p>
+      <p class="vazio__ensina">
+        Crie a primeira OS para acompanhar o saldo de horas e alocar pessoas nos itens.
+      </p>
+      <a class="botao botao--principal" routerLink="/ordens-servico/nova"
+        ><svg appIcone="mais"></svg>Nova OS</a
+      >
+    } @else {
+      <p class="vazio__frase">Você não está alocado em nenhuma ordem de serviço.</p>
+      <p class="vazio__ensina">Quando alguém alocar você em um item de OS, ela aparece aqui.</p>
+    }
   </div>
 } @else {
   <!-- A conta das OS em andamento (ativas e suspensas), escrita direto no papel: quantas são e,

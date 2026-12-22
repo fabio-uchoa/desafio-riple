@@ -1,6 +1,10 @@
 import { DataSource } from 'typeorm';
+import { abrirSessaoDoAdmin } from './acesso.js';
 
 const TABELAS = [
+  'sessoes',
+  'usuarios_perfis',
+  'usuarios',
   'esp_movimentacoes',
   'alocacoes',
   'itens_os',
@@ -25,4 +29,5 @@ export async function limparBanco(ds: DataSource): Promise<void> {
   await ds.query(
     `TRUNCATE ${TABELAS.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`,
   );
+  await abrirSessaoDoAdmin(ds);
 }

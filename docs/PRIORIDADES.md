@@ -6,8 +6,8 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
-| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | A decidir | | |
-| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Entra simplificado | 2 | Por enquanto os cadastros existem só pelos dados de exemplo; as telas vêm depois da OS (abordagem C) |
+| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Login por e-mail e senha e quatro perfis valendo na OS, na branch `feature/autenticacao`. Sem cadastro de conta |
+| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Entra simplificado | 3 | Por enquanto os cadastros existem só pelos dados de exemplo; as telas vêm depois da OS (abordagem C) |
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. API e telas prontas na branch `feature/ordem-de-servico` |
 | Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | A decidir | | |
 | Aprovação | Valida ou recusa o que foi apontado | A decidir | | |
@@ -24,6 +24,9 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Login com sessão em cookie que o JavaScript não lê, guardada no PostgreSQL, em vez de token JWT no navegador | Sair encerra o acesso na hora, e um script na página não alcança a credencial |
+| 22/12/2026 | Fora do login nesta entrega: cadastro de conta, recuperação de senha, Gov.br, tela de usuários, edição de permissões e recorte do gestor por unidade | O Fabio pediu o login sem cadastro; o resto não é necessário para usar os perfis na OS |
+| 22/12/2026 | Quatro perfis (administrador, gestor, gestor do fornecedor e ATE), com efeito na OS. O gestor do fornecedor entra, mas ainda não tem telas | Escolha do Fabio. As telas do fornecedor vêm com o faturamento |
 | 22/12/2026 | Publicação no Railway com um serviço só: a API entrega o front compilado | Um endereço, sem CORS e sem um segundo serviço para manter |
 | 22/12/2026 | Telas de OS refeitas na organização C2 (conta com sinais de menos e igual, menu em aba com a contagem de OS, barras arredondadas, situação com ponto), mantendo a tipografia Archivo e a paleta grafite e cobalto | Pedido do Fabio depois de ver a versão C1 construída. A troca custou um ciclo de telas, mas só no front: a API ganhou apenas o cliente da ESP no detalhe |
 | 22/12/2026 | Alerta de consumo da OS só na tela (atenção a partir de 70%, crítico a partir de 85%, RN-22), sem notificação nem e-mail | Os números vêm do Riple e cabem nas telas novas sem custo; notificação e e-mail seguem fora |
@@ -43,3 +46,4 @@ O que no Riple depende de sistema externo e aqui foi simulado.
 | Item | Como é no Riple | Como ficou aqui |
 | --- | --- | --- |
 | Processo SEI da OS | Integração com o SEI, o sistema de processos do governo | O número do processo é só um texto com o formato conferido. Não há consulta ao SEI |
+| Login pelo Gov.br | O Riple entra também pelo Gov.br | Só e-mail e senha, com contas de exemplo criadas pelo `npm run seed` |

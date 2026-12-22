@@ -1,13 +1,31 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { Entrar } from './acesso/entrar';
+import { exigePermissao, exigeSessao, soVisitante } from './acesso/guardas';
+import { SemAcesso } from './acesso/sem-acesso';
+import { CONSULTAR_OS, Sessao, telaInicial } from './acesso/sessao';
 import { SituacaoServicos } from './situacao/situacao-servicos';
 import { ListaOs } from './ordens-servico/lista/lista-os';
 import { FormularioOs } from './ordens-servico/formulario/formulario-os';
 import { DetalheDaOs } from './ordens-servico/detalhe/detalhe-os';
 
+const consultaOs = [exigePermissao(...CONSULTAR_OS)];
+const gerenciaOs = [exigePermissao('os:gerenciar')];
+
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', component: SituacaoServicos },
-  { path: 'ordens-servico', component: ListaOs },
-  { path: 'ordens-servico/nova', component: FormularioOs },
-  { path: 'ordens-servico/:id/editar', component: FormularioOs },
-  { path: 'ordens-servico/:id', component: DetalheDaOs },
+  { path: 'entrar', component: Entrar, canActivate: [soVisitante] },
+  { path: 'sem-acesso', component: SemAcesso, canActivate: [exigeSessao] },
+  { path: '', pathMatch: 'full', component: SituacaoServicos, canActivate: [exigeSessao] },
+  { path: 'ordens-servico', component: ListaOs, canActivate: consultaOs },
+  { path: 'ordens-servico/nova', component: FormularioOs, canActivate: gerenciaOs },
+  { path: 'ordens-servico/:id/editar', component: FormularioOs, canActivate: gerenciaOs },
+  { path: 'ordens-servico/:id', component: DetalheDaOs, canActivate: consultaOs },
+  // Endereço que não existe: a tela inicial do perfil, ou a entrada.
+  {
+    path: '**',
+    redirectTo: () => {
+      const conta = inject(Sessao).usuario();
+      return conta ? telaInicial(conta) : '/entrar';
+    },
+  },
 ];

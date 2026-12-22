@@ -3,6 +3,9 @@ import { OrdensServicoService } from '../ordens-servico/ordens-servico.service.j
 import type { EntradaOs } from '../ordens-servico/dto.js';
 
 const TABELAS = [
+  'sessoes',
+  'usuarios_perfis',
+  'usuarios',
   'esp_movimentacoes',
   'alocacoes',
   'itens_os',

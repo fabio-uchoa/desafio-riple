@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { DetalheOs, PessoaElegivel, SituacaoOs } from '../ordens-servico.api';
 import { fixarHoje, RELOGIO, Relogio } from '../situacao-os';
 import { DetalheDaOs as DetalheOsComponent, iniciais } from './detalhe-os';
+import { ADMIN, ATE, comSessao } from '../../acesso/sessao-de-teste';
 
 @Component({ template: 'Lista' })
 class ListaStub {}
@@ -119,6 +120,7 @@ describe('DetalheOs', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        comSessao(ADMIN),
         // Vigência da OS de exemplo: 01/02/2026 a 31/12/2026; em 21/12 faltam 10 dias.
         fixarHoje('2026-12-21'),
         provideRouter([
@@ -1426,6 +1428,7 @@ describe('DetalheOs com o relógio vivo', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        comSessao(ADMIN),
         { provide: RELOGIO, useValue: relogio },
         provideRouter([{ path: 'ordens-servico/:id', component: DetalheOsComponent }]),
       ],
@@ -1446,5 +1449,31 @@ describe('DetalheOs com o relógio vivo', () => {
     await harness.fixture.whenStable();
     expect([valor(), decorrido()]).toEqual(['0', '334 de 334 dias']);
     http.verify();
+  });
+});
+
+describe('DetalheOs para quem só consulta (ATE)', () => {
+  it('mostra a OS e as pessoas, sem ações e sem buscar pessoas elegíveis', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        comSessao(ATE),
+        provideRouter([{ path: 'ordens-servico/:id', component: DetalheOsComponent }]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/ordens-servico/id-1');
+    http.expectOne('/api/ordens-servico/id-1').flush(detalhe());
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+
+    http.verify();
+    expect(el.querySelector('.titulo-os__numero')?.textContent).toContain('1/2026');
+    expect(el.querySelector('.tabela-itens .pessoa')).not.toBeNull();
+    expect(el.querySelectorAll('button, select')).toHaveLength(0);
+    expect(el.querySelector('a[href$="/editar"]')).toBeNull();
   });
 });

@@ -1,18 +1,22 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, Provider, signal } from '@angular/core';
+import { Component, EnvironmentProviders, Provider, signal } from '@angular/core';
 import { App } from './app';
 import { formatarData } from './formatacao';
 import { dataLocalIso, fixarHoje, RELOGIO, Relogio } from './ordens-servico/situacao-os';
+import { Sessao } from './acesso/sessao';
+import { ADMIN, ATE, comSessao, FORNECEDOR } from './acesso/sessao-de-teste';
 
 @Component({ template: '' })
 class Vazia {}
 
 describe('App', () => {
-  async function configurar(extras: Provider[] = []): Promise<void> {
+  async function configurar(
+    extras: (Provider | EnvironmentProviders)[] = [comSessao(ADMIN)],
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -20,6 +24,7 @@ describe('App', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: '', component: Vazia },
+          { path: 'entrar', component: Vazia },
           { path: 'ordens-servico', component: Vazia },
           { path: 'ordens-servico/:id', component: Vazia },
         ]),
@@ -85,7 +90,7 @@ describe('App', () => {
   });
 
   it('mostra "Hoje" com a data fixada pelo relógio, em dd/mm/aaaa, no pé do casco', async () => {
-    await configurar([fixarHoje('2026-12-21')]);
+    await configurar([comSessao(ADMIN), fixarHoje('2026-12-21')]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -109,7 +114,7 @@ describe('App', () => {
   it('a data do casco vira quando o dia vira, sem recarregar a página', async () => {
     const hoje = signal('2026-12-21');
     const relogio: Relogio = { hoje };
-    await configurar([{ provide: RELOGIO, useValue: relogio }]);
+    await configurar([comSessao(ADMIN), { provide: RELOGIO, useValue: relogio }]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const data = (fixture.nativeElement as HTMLElement).querySelector('.casco__hoje time');
@@ -166,5 +171,79 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.casco__contagem')).toBeNull();
+  });
+
+  it('mostra o nome e o perfil da conta, e sair leva à entrada', async () => {
+    await configurar([comSessao(ATE)]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/ordens-servico').flush([]);
+
+    expect(el.querySelector('.casco__conta-nome')?.textContent?.trim()).toBe('Bruno Lima');
+    expect(el.querySelector('.casco__conta-perfil')?.textContent?.trim()).toBe('ATE');
+    el.querySelector<HTMLButtonElement>('.casco__sair')!.click();
+    http.expectOne('/api/auth/sair').flush(null, { status: 204, statusText: 'x' });
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/entrar');
+    expect(el.querySelector('.casco__conta')).toBeNull();
+    // Sem sessão, a contagem de OS não é pedida.
+    http.verify();
+  });
+
+  it('se a saída falhar, a conta continua e o casco avisa', async () => {
+    await configurar();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.casco__sair')!.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/sair')
+      .flush('x', { status: 500, statusText: 'x' });
+    await fixture.whenStable();
+    expect(el.querySelector('.casco__conta [role=alert]')?.textContent?.trim()).toBe(
+      'Não foi possível sair. Tente de novo.',
+    );
+    expect(el.querySelector('.casco__conta-nome')).not.toBeNull();
+  });
+
+  it('o aviso de saída não passa para a conta seguinte', async () => {
+    await configurar();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.casco__sair')!.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/sair')
+      .flush('x', { status: 500, statusText: 'x' });
+    await fixture.whenStable();
+    expect(el.querySelector('.casco__conta [role=alert]')).not.toBeNull();
+
+    TestBed.inject(Sessao).definir(ATE);
+    await fixture.whenStable();
+    expect(el.querySelector('.casco__conta-nome')?.textContent?.trim()).toBe('Bruno Lima');
+    expect(el.querySelector('.casco__conta [role=alert]')).toBeNull();
+  });
+
+  it('sem sessão, o casco fica só com a marca e a data', async () => {
+    await configurar([]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.casco__marca')).not.toBeNull();
+    expect(el.querySelector('.casco__hoje')).not.toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('.casco__conta')).toBeNull();
+    TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('gestor do fornecedor não vê "Ordens de serviço" nem pede a contagem', async () => {
+    await configurar([comSessao(FORNECEDOR)]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.casco__link')];
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Situação dos serviços']);
+    TestBed.inject(HttpTestingController).verify();
   });
 });

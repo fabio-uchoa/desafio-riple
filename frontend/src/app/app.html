@@ -1,34 +1,54 @@
 <!-- Casco: cabeçalho do site (banner), não conteúdo complementar; por isso header e não aside. -->
 <header class="casco">
   <p class="casco__marca">Desafio Riple</p>
-  <nav class="casco__nav" aria-label="Principal">
-    <a
-      class="casco__link"
-      routerLink="/ordens-servico"
-      routerLinkActive
-      ariaCurrentWhenActive="page"
-      >Ordens de serviço
-      @if (totalOs() !== null) {
-        <span class="casco__contagem"
-          ><span class="visualmente-oculto">(</span>{{ totalOs() }}<span class="visualmente-oculto">
-            OS)</span
-          ></span
-        >
+  @if (sessao.usuario()) {
+    <nav class="casco__nav" aria-label="Principal">
+      @if (consultaOs()) {
+        <a
+          class="casco__link"
+          routerLink="/ordens-servico"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          >Ordens de serviço
+          @if (totalOs() !== null) {
+            <span class="casco__contagem"
+              ><span class="visualmente-oculto">(</span>{{ totalOs()
+              }}<span class="visualmente-oculto"> OS)</span></span
+            >
+          }
+        </a>
       }
-    </a>
-    <a
-      class="casco__link"
-      routerLink="/"
-      routerLinkActive
-      ariaCurrentWhenActive="page"
-      [routerLinkActiveOptions]="{ exact: true }"
-      >Situação dos serviços</a
-    >
-  </nav>
+      <a
+        class="casco__link"
+        routerLink="/"
+        routerLinkActive
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        >Situação dos serviços</a
+      >
+    </nav>
+  }
   <p class="casco__hoje">
     <span class="casco__hoje-rotulo">Hoje</span>
     <time class="casco__hoje-data" [attr.datetime]="hoje()">{{ hojeExibido() }}</time>
   </p>
+  @if (sessao.usuario(); as conta) {
+    <div class="casco__conta">
+      <p class="casco__conta-nome">{{ conta.nome }}</p>
+      <p class="casco__conta-perfil">{{ sessao.rotuloPerfis() }}</p>
+      <button
+        type="button"
+        class="casco__sair"
+        [attr.aria-busy]="saindo() ? true : null"
+        (click)="sair()"
+      >
+        Sair
+      </button>
+      @if (erroAoSair()) {
+        <p class="casco__conta-erro" role="alert">Não foi possível sair. Tente de novo.</p>
+      }
+    </div>
+  }
 </header>
 
 <main class="conteudo">
