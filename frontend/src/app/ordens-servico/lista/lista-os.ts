@@ -1,6 +1,7 @@
 import { Component, ElementRef, computed, inject, signal, viewChildren } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Sessao } from '../../acesso/sessao';
 import { mensagemDeErro } from '../../erro-api';
 import {
   deMicro,
@@ -166,6 +167,10 @@ export class ListaOs {
   private readonly router = inject(Router);
   /** Data de hoje, lida a cada uso: o prazo decorrido vira junto com o dia. */
   private readonly relogio = inject(RELOGIO);
+
+  /** Criar OS é só para quem gerencia; o ATE apenas consulta. */
+  private readonly sessao = inject(Sessao);
+  protected readonly gerencia = computed(() => this.sessao.pode('os:gerenciar'));
 
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);

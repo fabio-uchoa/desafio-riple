@@ -1,7 +1,7 @@
-// Casco do app (C2): coluna lateral grafite com a marca, a navegação e a data de hoje (não há
-// login, então não há bloco de usuário). O casco só tem respiro à esquerda: o link ativo vira uma
+// Casco do app (C2): coluna lateral grafite com a marca, a navegação, a data de hoje e a conta.
+// Na entrada, sem sessão, ficam só a marca e a data. O casco só tem respiro à esquerda: o link ativo vira uma
 // aba no papel, presa à borda direita, como se a página saísse dele.
-// Abaixo de 48rem vira uma barra no topo: marca e data na primeira linha, navegação na segunda,
+// Abaixo de 48rem vira uma barra no topo: marca e data na primeira linha, conta e navegação depois,
 // com o link ativo numa pílula de papel.
 .aplicacao {
   display: grid;
@@ -120,6 +120,58 @@
   color: var(--cor-casco-texto);
 }
 
+// A conta, abaixo da data: quem está usando, com que perfil, e a saída.
+.casco__conta {
+  display: grid;
+  gap: 0 var(--esp-3);
+  margin-right: var(--esp-4);
+  padding: 0.875rem 0 0 0.625rem;
+  border-top: 1px solid var(--cor-casco-fio);
+}
+
+.casco__conta-nome {
+  font-size: var(--fonte-md);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.casco__conta-perfil,
+.casco__conta-erro {
+  font-size: var(--fonte-sm);
+  color: var(--cor-casco-texto-2);
+}
+
+.casco__conta-erro {
+  grid-column: 1 / -1;
+  margin-top: var(--esp-2);
+  color: var(--cor-casco-texto);
+}
+
+.casco__sair {
+  justify-self: start;
+  height: var(--altura-controle-compacto);
+  margin-top: var(--esp-3);
+  padding: 0 0.8125rem;
+  border: 1px solid var(--cor-casco-texto-2);
+  border-radius: var(--raio-controle);
+  background: transparent;
+  color: var(--cor-casco-texto);
+  font: inherit;
+  font-size: var(--fonte-sm);
+  font-weight: 560;
+  cursor: pointer;
+  transition: background-color var(--transicao) var(--curva);
+
+  &:hover {
+    background: var(--cor-casco-hover);
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
 @media (max-width: 48rem) {
   .aplicacao {
     grid-template-columns: minmax(0, 1fr);
@@ -133,6 +185,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       'marca hoje'
+      'conta conta'
       'nav nav';
     align-items: center;
     gap: var(--esp-3) var(--esp-4);
@@ -164,6 +217,22 @@
   .casco__hoje-data {
     font-size: 1.125rem;
     line-height: 1;
+  }
+
+  // Nome e perfil à esquerda, "Sair" à direita.
+  .casco__conta {
+    grid-area: conta;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    margin: 0;
+    padding: var(--esp-3) 0 0;
+  }
+
+  .casco__sair {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    height: 2.75rem;
+    margin: 0;
   }
 
   .casco__nav {

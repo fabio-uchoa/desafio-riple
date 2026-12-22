@@ -1,0 +1,59 @@
+<form class="entrada" novalidate aria-labelledby="titulo-entrada" (submit)="enviar($event)">
+  <h1 id="titulo-entrada">Entrar</h1>
+
+  @if (erro(); as mensagem) {
+    <div class="alerta alerta--erro" role="alert">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    </div>
+  } @else if (sessaoTerminou()) {
+    <p class="entrada__motivo" role="status">Sua sessão terminou. Entre de novo para continuar.</p>
+  }
+
+  <div class="campo">
+    <label class="campo__rotulo" for="email">E-mail</label>
+    <input
+      #email
+      class="campo__controle"
+      id="email"
+      name="email"
+      type="email"
+      autocomplete="username"
+      autocapitalize="none"
+      spellcheck="false"
+      required
+      [attr.aria-invalid]="erroEmail() ? true : null"
+      [attr.aria-describedby]="erroEmail() ? 'email-erro' : null"
+    />
+    @if (erroEmail(); as mensagem) {
+      <p class="campo__erro" id="email-erro">{{ mensagem }}</p>
+    }
+  </div>
+
+  <div class="campo">
+    <label class="campo__rotulo" for="senha">Senha</label>
+    <input
+      #senha
+      class="campo__controle"
+      id="senha"
+      name="senha"
+      type="password"
+      autocomplete="current-password"
+      required
+      [attr.aria-invalid]="erroSenha() ? true : null"
+      [attr.aria-describedby]="erroSenha() ? 'senha-erro' : null"
+    />
+    @if (erroSenha(); as mensagem) {
+      <p class="campo__erro" id="senha-erro">{{ mensagem }}</p>
+    }
+  </div>
+
+  <!-- Ocupado, mas não desabilitado: o foco não se perde durante o envio. -->
+  <button
+    type="submit"
+    class="botao botao--principal entrada__enviar"
+    [attr.aria-busy]="enviando() ? true : null"
+    [attr.aria-disabled]="enviando() ? true : null"
+  >
+    {{ enviando() ? 'Entrando...' : 'Entrar' }}
+  </button>
+</form>

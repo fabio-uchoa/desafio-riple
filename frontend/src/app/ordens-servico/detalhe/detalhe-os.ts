@@ -11,6 +11,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Sessao } from '../../acesso/sessao';
 import { Subscription } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import {
@@ -126,6 +127,8 @@ export class DetalheDaOs {
   protected readonly idBotaoRemover = idBotaoRemover;
   protected readonly iniciais = iniciais;
 
+  private readonly sessao = inject(Sessao);
+
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
   /** O GET do detalhe respondeu 404: tentar de novo não adianta, só voltar à lista. */
@@ -146,9 +149,12 @@ export class DetalheDaOs {
   private acoes = new Subscription();
   private idAtual = '';
 
+  /** OS em andamento e conta que gerencia: só aí aparecem as ações e a alocação. */
   protected readonly editavel = computed(() => {
     const situacao = this.os()?.situacao;
-    return situacao !== undefined && emAndamento(situacao);
+    return (
+      situacao !== undefined && emAndamento(situacao) && this.sessao.pode('os:gerenciar')
+    );
   });
 
   protected readonly cancelada = computed(() => this.os()?.situacao === 'cancelada');
@@ -343,7 +349,7 @@ export class DetalheDaOs {
       next: (os) => {
         this.os.set(os);
         this.carregando.set(false);
-        if (emAndamento(os.situacao)) {
+        if (this.editavel()) {
           this.elegiveisCarregando.set(true);
           this.carga = this.api.pessoasElegiveis(id).subscribe({
             next: (pessoas) => {

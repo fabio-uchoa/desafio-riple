@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { ResumoOs } from '../ordens-servico.api';
 import { fixarHoje, RELOGIO, Relogio } from '../situacao-os';
 import { ListaOs, escalaDeHoras } from './lista-os';
+import { ADMIN, ATE, comSessao } from '../../acesso/sessao-de-teste';
 
 @Component({ selector: 'app-nova-stub', template: 'Nova' })
 class NovaStub {}
@@ -136,6 +137,7 @@ describe('ListaOs', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        comSessao(ADMIN),
         // Vigência de exemplo: 01/02/2026 a 31/12/2026; em 21/12, 324 de 334 dias (97%).
         fixarHoje('2026-12-21'),
         provideRouter([
@@ -1063,6 +1065,7 @@ describe('ListaOs com o relógio vivo', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        comSessao(ADMIN),
         { provide: RELOGIO, useValue: relogio },
         provideRouter([{ path: 'ordens-servico', component: ListaOs }]),
       ],
@@ -1080,5 +1083,38 @@ describe('ListaOs com o relógio vivo', () => {
     await harness.fixture.whenStable();
     expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 100%']);
     http.verify();
+  });
+});
+
+describe('ListaOs para quem só consulta (ATE)', () => {
+  async function abrir(): Promise<{ el: HTMLElement; responder: (c: ResumoOs[]) => Promise<void> }> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        comSessao(ATE),
+        provideRouter([{ path: 'ordens-servico', component: ListaOs }]),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/ordens-servico');
+    return {
+      el: harness.routeNativeElement as HTMLElement,
+      responder: async (corpo) => {
+        TestBed.inject(HttpTestingController).expectOne('/api/ordens-servico').flush(corpo);
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+      },
+    };
+  }
+
+  it('não oferece "Nova OS", nem com a lista vazia, e diz que faltam alocações', async () => {
+    const { el, responder } = await abrir();
+    expect(el.querySelector('a[href="/ordens-servico/nova"]')).toBeNull();
+    await responder([]);
+    expect(el.querySelector('a[href="/ordens-servico/nova"]')).toBeNull();
+    expect(texto(el.querySelector('.vazio__frase'))).toBe(
+      'Você não está alocado em nenhuma ordem de serviço.',
+    );
   });
 });
