@@ -98,6 +98,8 @@ export class Aprovacao {
   protected readonly status = signal('');
   /** A conta não está ligada a uma pessoa com unidade: a tela não tem o que pedir. */
   protected readonly semPessoa = signal(false);
+  /** Há conta com pessoa, mas sem a permissão desta tela: nada é pedido, a tela avisa. */
+  protected readonly semPermissao = signal(false);
 
   /** Pede a fila da conta dada; null só cancela o pedido no ar. */
   private readonly pedidos = new Subject<string | null>();
@@ -179,6 +181,7 @@ export class Aprovacao {
       untracked(() => {
         this.trocarConta(id);
         this.semPessoa.set(conta !== null && !ligada);
+        this.semPermissao.set(ligada && id === null);
       });
     });
   }

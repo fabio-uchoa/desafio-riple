@@ -175,6 +175,8 @@ export class Lancamentos {
   private readonly tentou = signal(false);
   /** A conta não está ligada a uma pessoa com unidade: a tela não tem o que pedir. */
   protected readonly semPessoa = signal(false);
+  /** Há conta com pessoa, mas sem a permissão desta tela: nada é pedido, a tela avisa. */
+  protected readonly semPermissao = signal(false);
 
   /** `false` e `null` só cancelam o pedido no ar (a conta saiu). */
   private readonly pedidosItens = new Subject<boolean>();
@@ -299,6 +301,7 @@ export class Lancamentos {
       untracked(() => {
         this.trocarConta(id);
         this.semPessoa.set(conta !== null && !ligada);
+        this.semPermissao.set(ligada && id === null);
       });
     });
     // 5: o erro do servidor era sobre o que estava no formulário; mexeu, ele some.

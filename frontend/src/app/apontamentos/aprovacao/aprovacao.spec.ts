@@ -135,7 +135,9 @@ describe('Aprovacao', () => {
   it('lista os pendentes com o resumo', async () => {
     await montar();
     expect(texto(el.querySelector('h1'))).toBe('Aprovação');
-    expect(texto(el)).toContain('Pendentes das OS da unidade Diretoria de TI e das abaixo dela');
+    expect(texto(el)).toContain(
+      'Pendentes das OS da unidade Diretoria de Tecnologia e das abaixo dela',
+    );
     expect(texto(campo('.aprovacao__resumo'))).toBe('3 lançamentos · 23:30 h');
 
     expect(linhas().length).toBe(3);
@@ -529,7 +531,7 @@ describe('Aprovacao', () => {
   it('o subtítulo mostra a unidade da conta', async () => {
     await montar();
     expect(texto(campo('.aprovacao__sub'))).toBe(
-      'Pendentes das OS da unidade Diretoria de TI e das abaixo dela',
+      'Pendentes das OS da unidade Diretoria de Tecnologia e das abaixo dela',
     );
   });
 
@@ -551,6 +553,31 @@ describe('Aprovacao', () => {
     expect(el.querySelector('.esqueleto')).toBeNull();
     expect(el.querySelector('.aprovacao__sub')).toBeNull();
     expect(texto(el)).toContain('Sua conta não está ligada a uma pessoa dos dados de exemplo.');
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('conta com pessoa mas sem a permissão de aprovar mostra aviso curto no lugar do esqueleto', async () => {
+    TestBed.inject(Sessao).definir(ATE);
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    expect(el.querySelector('.esqueleto')).toBeNull();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Sua conta não tem acesso a esta tela.',
+    );
+    http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  it('encerrar a sessão cancela o pedido de pendentes no ar', async () => {
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    const antigo = pedidoDosPendentes();
+
+    TestBed.inject(Sessao).encerrarPorExpiracao();
+    await atualizar();
+
+    expect(antigo.cancelled).toBe(true);
     http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
   });
 });

@@ -540,6 +540,18 @@ describe('Lancamentos', () => {
     http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
   });
 
+  it('conta com pessoa mas sem a permissão de lançar mostra aviso curto no lugar do esqueleto', async () => {
+    TestBed.inject(Sessao).definir(GESTOR);
+    fixture = TestBed.createComponent(Lancamentos);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    expect(el.querySelector('.esqueleto')).toBeNull();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Sua conta não tem acesso a esta tela.',
+    );
+    http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
+  });
+
   it('o erro do servidor some ao mudar um campo ou trocar de mês', async () => {
     await montar();
     escolher('#campo-item', 'i2');

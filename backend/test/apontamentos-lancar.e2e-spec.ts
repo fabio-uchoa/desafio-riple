@@ -319,23 +319,46 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     }
   });
 
+  const contar = async (): Promise<number> =>
+    Number((await ds.query('SELECT count(*) AS n FROM apontamentos'))[0].n);
+
+  it('conta inativa recebe 401 ao lançar', async () => {
+    await ds.query('UPDATE usuarios SET ativo = false');
+    const antes = await contar();
+    await lancar(entrada()).expect(401);
+    expect(await contar()).toBe(antes);
+  });
+
+  it('depois de sair, o cookie recebe 401 ao lançar', async () => {
+    const antes = await contar();
+    await comoPessoa(carla).post('/api/auth/sair').expect(204);
+    await lancar(entrada()).expect(401);
+    expect(await contar()).toBe(antes);
+  });
+
   it('gestor (Ana) recebe 403', async () => {
+    const antes = await contar();
     for (const r of rotas(() => comoPessoa(ids['Ana Souza']))) {
       expect((await r.expect(403)).body).toEqual(NEGADO);
     }
+    expect(await contar()).toBe(antes);
   });
 
   it('administrador recebe 403: não tem pessoa nem unidade', async () => {
+    const antes = await contar();
     for (const r of rotas(http)) {
       expect((await r.expect(403)).body).toEqual(NEGADO);
     }
+    expect(await contar()).toBe(antes);
   });
 
   it('conta ATE sem pessoa ligada recebe 403', async () => {
     const { cookie } = await abrirSessao(ds, ['ate']);
+    const antes = await contar();
     for (const r of rotas(() => comCookie(app, cookie))) {
       expect((await r.expect(403)).body).toEqual(NEGADO);
     }
+    expect(await contar()).toBe(antes);
   });
 
   it('400 para minutos 0, 1201 e 7.5, atividade "   ", data "2026-13-01" e mes "2026-1"', async () => {

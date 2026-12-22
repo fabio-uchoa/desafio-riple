@@ -218,9 +218,9 @@ export class OrdensServicoService {
         CROSS JOIN LATERAL (
           SELECT COALESCE(sum(io.horas), 0) AS horas,
                  COALESCE(sum(round(io.horas * io.valor_unitario, 2)), 0) AS valor,
-                 COALESCE(sum(c.minutos), 0) / 60.0 AS consumidas
+                 COALESCE(sum(ci.minutos), 0) / 60.0 AS consumidas
             FROM itens_os io
-            LEFT JOIN consumo_itens_os c ON c.item_os_id = io.id
+            LEFT JOIN consumo_itens_os ci ON ci.item_os_id = io.id
            WHERE io.os_id = o.id
         ) t
        WHERE ${noEscopo('$1', '$2')}

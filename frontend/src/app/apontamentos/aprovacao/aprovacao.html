@@ -28,6 +28,10 @@
       <svg appIcone="alerta"></svg>Sua conta não está ligada a uma pessoa dos dados de exemplo.
     </p>
   </div>
+} @else if (semPermissao()) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>Sua conta não tem acesso a esta tela.</p>
+  </div>
 } @else if (erroCarga(); as mensagem) {
   <div class="alerta alerta--erro" role="alert">
     <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>

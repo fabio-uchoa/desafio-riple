@@ -293,4 +293,72 @@ describe('Aprovação pelo gestor (e2e)', () => {
       expect(res.body.codigo).toBe('AP_FORA_DA_UNIDADE');
     });
   });
+  describe('lançamentos da própria conta', () => {
+    let gestoraCarla: string;
+
+    beforeEach(async () => {
+      // Carla com os perfis ATE e gestor, na gerência da OS: a fila dela alcançaria os próprios
+      // lançamentos, se a regra não os tirasse.
+      await ds.query(
+        `UPDATE pessoas SET unidade_id = (SELECT id FROM unidades WHERE nome = 'Gerência de Sistemas')
+          WHERE id = $1`,
+        [carla],
+      );
+      // Cada pessoa tem uma conta só: a da Carla ganha também o perfil de gestor.
+      await ds.query(
+        `INSERT INTO usuarios_perfis (usuario_id, perfil)
+         SELECT id, 'gestor' FROM usuarios WHERE pessoa_id = $1`,
+        [carla],
+      );
+      gestoraCarla = cookies[carla];
+    });
+
+    const como = () => comCookie(app, gestoraCarla);
+
+    it('a fila não traz os próprios lançamentos', async () => {
+      const res = await como().get('/api/aprovacao/pendentes').expect(200);
+      expect(res.body.map((p: { id: string }) => p.id)).toEqual([p2]);
+    });
+
+    it('aprovar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {
+      const res = await como()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p2, p1] })
+        .expect(422);
+      expect(res.body).toEqual({
+        codigo: 'AP_PROPRIO_LANCAMENTO',
+        mensagem: 'Ninguém aprova nem recusa os próprios lançamentos.',
+      });
+      expect((await situacao(p1)).situacao).toBe('pendente');
+      expect((await situacao(p2)).situacao).toBe('pendente');
+    });
+
+    it('recusar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {
+      const res = await como()
+        .post(`/api/aprovacao/${p1}/recusar`)
+        .send({ motivo: 'Motivo' })
+        .expect(422);
+      expect(res.body.codigo).toBe('AP_PROPRIO_LANCAMENTO');
+      expect(await situacao(p1)).toMatchObject({
+        situacao: 'pendente',
+        motivo_recusa: null,
+      });
+    });
+
+    it('o id inexistente vem antes do próprio lançamento no lote', async () => {
+      const res = await como()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p1, INEXISTENTE] })
+        .expect(422);
+      expect(res.body.codigo).toBe('AP_LANCAMENTO_INEXISTENTE');
+    });
+
+    it('o lançamento de outra pessoa continua aprovável', async () => {
+      await como()
+        .post('/api/aprovacao/aprovar')
+        .send({ ids: [p2] })
+        .expect(200);
+      expect((await situacao(p2)).situacao).toBe('aprovado');
+    });
+  });
 });

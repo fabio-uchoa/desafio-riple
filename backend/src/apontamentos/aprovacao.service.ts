@@ -15,6 +15,7 @@ export interface Pendente {
 
 interface LinhaTravada {
   id: string;
+  pessoaId: string;
   situacao: string;
   dentro: boolean;
 }
@@ -48,8 +49,9 @@ export class AprovacaoService {
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
         WHERE a.situacao = 'pendente'
           AND o.unidade_id IN (SELECT id FROM arvore)
+          AND a.pessoa_id <> $2::uuid
         ORDER BY a.data, p.nome, a.criado_em, a.id`,
-      [g.unidadeId],
+      [g.unidadeId, g.id],
     );
   }
 
@@ -62,7 +64,7 @@ export class AprovacaoService {
     return this.ds.transaction(async (m) => {
       const linhas: LinhaTravada[] = await m.query(
         `${ARVORE}
-         SELECT a.id, a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
+         SELECT a.id, a.pessoa_id AS "pessoaId", a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
            FROM apontamentos a
            JOIN itens_os io ON io.id = a.item_os_id
            JOIN ordens_servico o ON o.id = io.os_id
@@ -77,6 +79,7 @@ export class AprovacaoService {
           'Algum lançamento informado não existe mais.',
         );
       }
+      if (linhas.some((l) => l.pessoaId === g.id)) throw proprioLancamento();
       if (linhas.some((l) => !l.dentro)) throw foraDaUnidade();
       if (linhas.some((l) => l.situacao !== 'pendente')) throw naoPendente();
       await m.query(
@@ -111,7 +114,7 @@ export class AprovacaoService {
       }
       const linhas: LinhaTravada[] = await m.query(
         `${ARVORE}
-         SELECT a.id, a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
+         SELECT a.id, a.pessoa_id AS "pessoaId", a.situacao, (o.unidade_id IN (SELECT id FROM arvore)) AS dentro
            FROM apontamentos a
            JOIN itens_os io ON io.id = a.item_os_id
            JOIN ordens_servico o ON o.id = io.os_id
@@ -123,6 +126,7 @@ export class AprovacaoService {
       if (linhas.length === 0) {
         throw new NotFoundException('Lançamento não encontrado.');
       }
+      if (linhas[0].pessoaId === g.id) throw proprioLancamento();
       if (!linhas[0].dentro) throw foraDaUnidade();
       if (linhas[0].situacao !== 'pendente') throw naoPendente();
       await m.query(
@@ -135,6 +139,13 @@ export class AprovacaoService {
       return { id };
     });
   }
+}
+
+function proprioLancamento(): ErroRegra {
+  return new ErroRegra(
+    'AP_PROPRIO_LANCAMENTO',
+    'Ninguém aprova nem recusa os próprios lançamentos.',
+  );
 }
 
 function foraDaUnidade(): ErroRegra {

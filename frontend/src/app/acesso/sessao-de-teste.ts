@@ -17,7 +17,7 @@ export const GESTOR: Conta = {
   email: 'gestor@exemplo.test',
   perfis: ['gestor'],
   permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar'],
-  unidade: { id: 'un-ti', nome: 'Diretoria de TI' },
+  unidade: { id: 'un-ti', nome: 'Diretoria de Tecnologia' },
 };
 
 export const ATE: Conta = {
@@ -26,7 +26,7 @@ export const ATE: Conta = {
   email: 'ate@exemplo.test',
   perfis: ['ate'],
   permissoes: ['apontamento:lancar', 'os:consultar_alocadas'],
-  unidade: { id: 'un-sistemas', nome: 'Coordenação de Sistemas' },
+  unidade: { id: 'un-sistemas', nome: 'Gerência de Sistemas' },
 };
 
 export const FORNECEDOR: Conta = {
