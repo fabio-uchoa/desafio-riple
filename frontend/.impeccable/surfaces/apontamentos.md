@@ -23,6 +23,7 @@ Origem: plano de 22/12/2026 (`docs/especificacoes/2026-12-22-apontamento-e-aprov
 - No pé do casco ficam o nome da conta e o botão de sair. Conta sem pessoa mostra "Sua conta não está ligada a uma pessoa dos dados de exemplo."; conta com pessoa mas sem a permissão mostra "Sua conta não tem acesso a esta tela.".
 - O horário tem coluna própria em Apontamentos. Na Aprovação ele fica sob as horas, na mesma célula: uma coluna a mais faria a tabela rolar para o lado em 1.080 px. Lançamento sem horário mostra "—".
 - Edição e recusa abrem na linha de baixo do lançamento, uma de cada vez. O erro do servidor aparece dentro do formulário e o que foi preenchido fica.
+- Exceção: se o lançamento mudou desde que a tela o mostrou, o formulário fecha, o aviso vai para o alerta do topo com o foco e a fila traz os valores novos. Vale igual para aprovar e recusar.
 - Na aba Aprovados não há caixas nem Aprovar e Recusar: só Editar.
 - Abas e filtros ficam na tela em qualquer estado da lista (carregando, vazia, erro). Data digitada pela metade não filtra, e o campo volta ao filtro que está valendo.
 - Com a área da tela abaixo de 54rem, Editar desce para uma segunda linha de botões: três lado a lado fariam a tabela rolar para o lado em 1.080 px.

@@ -169,12 +169,12 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa da conta está alocada, com o saldo de cada um (`apontamento:lancar`) |
 | `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa da conta, com totais por situação (`apontamento:lancar`) |
 | `POST /api/apontamentos` | Lança horas num item, com `entrada` e `saida` em HH:MM; o servidor calcula os minutos e desconta 1 h de almoço acima de 6 h (`apontamento:lancar`) |
-| `DELETE /api/apontamentos/:id` | Exclui um lançamento recusado (`apontamento:lancar`) |
-| `GET /api/aprovacao?situacao=pendente` | Lançamentos das OS da unidade do gestor e das abaixo dela, na situação `pendente` ou `aprovado`, com os filtros opcionais `os` (N/AAAA), `inicio` e `fim`. Devolve também as OS para o filtro e a contagem de cada situação (`apontamento:aprovar`) |
-| `POST /api/aprovacao/aprovar` | Aprova um lote de lançamentos, tudo ou nada (`apontamento:aprovar`) |
+| `DELETE /api/apontamentos/:id` | Exclui um lançamento recusado: ele some das telas, e o histórico fica no banco (`apontamento:lancar`) |
+| `GET /api/aprovacao?situacao=pendente` | Lançamentos das OS da unidade do gestor e das abaixo dela, na situação `pendente` ou `aprovado`, com os filtros opcionais `os` (N/AAAA), `inicio` e `fim`. Cada lançamento traz a `versao`. Devolve também as OS para o filtro e a contagem de cada situação (`apontamento:aprovar`) |
+| `POST /api/aprovacao/aprovar` | Aprova um lote, tudo ou nada: `{ lancamentos: [{ id, versao }] }`. Se algum mudou desde a `versao` informada, responde `AP_ALTERADO_AGORA` (`apontamento:aprovar`) |
 | `GET /api/aprovacao/:id/itens` | Itens para onde o lançamento pode ir: os da pessoa dona, nas OS ativas que o gestor alcança (`apontamento:aprovar`) |
-| `PUT /api/aprovacao/:id` | Edita um lançamento pendente ou aprovado, com `justificativa` de 20 a 500 caracteres, e registra a alteração (`apontamento:aprovar`) |
-| `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com motivo obrigatório (`apontamento:aprovar`) |
+| `PUT /api/aprovacao/:id` | Edita um lançamento pendente ou aprovado, com `justificativa` de 20 a 500 caracteres e a `versao`, e registra a alteração (`apontamento:aprovar`) |
+| `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com `motivo` obrigatório e a `versao` (`apontamento:aprovar`) |
 
 As rotas de consulta de OS, de apontamento e de aprovação pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` é só do gestor; o administrador não tem nenhuma das duas, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
