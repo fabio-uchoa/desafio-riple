@@ -16,3 +16,16 @@ export type EntradaApontamento = z.infer<typeof entradaApontamentoSchema>;
 export const mesSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use o formato AAAA-MM');
+
+export const aprovarSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(200),
+});
+
+export type EntradaAprovar = z.infer<typeof aprovarSchema>;
+
+// Motivo vazio depois do trim é regra de negócio (422) e fica no serviço.
+export const recusarSchema = z.object({
+  motivo: z.string().max(500),
+});
+
+export type EntradaRecusar = z.infer<typeof recusarSchema>;
