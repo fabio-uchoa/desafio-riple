@@ -25,9 +25,9 @@ import { Icone } from '../../icone';
 import { PerfilAtual } from '../../perfis/perfil-atual';
 import { AprovacaoApi, Pendente } from '../apontamentos.api';
 
-/** O motivo da recusa vai de 1 a 500 caracteres depois do trim, como o servidor confere. */
 /** O servidor aprova até 200 lançamentos por pedido. */
 const LOTE_MAX = 200;
+/** O motivo da recusa vai de 1 a 500 caracteres depois do trim, como o servidor confere. */
 const MOTIVO_MAX = 500;
 const MSG_MOTIVO_OBRIGATORIO = 'Informe o motivo da recusa.';
 const MSG_MOTIVO_LONGO = 'O motivo tem até 500 caracteres.';
