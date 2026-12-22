@@ -82,7 +82,7 @@ export class ApontamentosApi {
   }
 }
 
-/** Lançamento pendente na fila do gestor: das OS da unidade dele e das unidades abaixo. */
+/** Lançamento na tela do gestor: das OS da unidade dele e das unidades abaixo. */
 export interface LancamentoDaFila {
   id: string;
   /** `YYYY-MM-DD`. */
@@ -98,13 +98,32 @@ export interface LancamentoDaFila {
   perfil: string;
 }
 
+/** Filtros da tela do gestor; texto vazio não filtra. */
+export interface FiltrosFila {
+  situacao: 'pendente' | 'aprovado';
+  /** Número da OS, `N/AAAA`. */
+  os: string;
+  /** `YYYY-MM-DD`, inclusivas. */
+  inicio: string;
+  fim: string;
+}
+
+export interface Fila {
+  lancamentos: LancamentoDaFila[];
+  /** As OS com lançamento pendente ou aprovado, para o seletor: não dependem dos filtros. */
+  os: { id: string; numero: string }[];
+  /** Quantos há em cada aba com os mesmos filtros de OS e de data. */
+  contagens: { pendentes: number; aprovados: number };
+}
+
 @Injectable({ providedIn: 'root' })
 export class AprovacaoApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/aprovacao';
 
-  pendentes(): Observable<LancamentoDaFila[]> {
-    return this.http.get<LancamentoDaFila[]>(`${this.base}/pendentes`);
+  fila(f: FiltrosFila): Observable<Fila> {
+    const params = Object.fromEntries(Object.entries(f).filter(([, valor]) => valor !== ''));
+    return this.http.get<Fila>(this.base, { params });
   }
 
   /** Tudo ou nada: se um dos ids não pode ser aprovado, nenhum é (422). */

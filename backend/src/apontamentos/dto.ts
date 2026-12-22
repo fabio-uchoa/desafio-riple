@@ -29,6 +29,17 @@ export const mesSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use o formato AAAA-MM');
 
+/** Filtros da fila do gestor; as datas são inclusivas. */
+export const filtrosFilaSchema = z.object({
+  situacao: z.enum(['pendente', 'aprovado']),
+  /** Número da OS, N/AAAA. */
+  os: z.string().max(20).optional(),
+  inicio: z.iso.date().optional(),
+  fim: z.iso.date().optional(),
+});
+
+export type FiltrosFila = z.infer<typeof filtrosFilaSchema>;
+
 export const aprovarSchema = z.object({
   ids: z.array(z.uuid()).min(1).max(200),
 });

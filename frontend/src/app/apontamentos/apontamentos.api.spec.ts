@@ -64,9 +64,20 @@ describe('AprovacaoApi', () => {
 
   afterEach(() => http.verify());
 
-  it('pendentes: GET /api/aprovacao/pendentes', () => {
-    api.pendentes().subscribe();
-    expect(http.expectOne('/api/aprovacao/pendentes').request.method).toBe('GET');
+  it('fila: GET /api/aprovacao com a situação e só os filtros preenchidos', () => {
+    api.fila({ situacao: 'pendente', os: '', inicio: '', fim: '' }).subscribe();
+    const semFiltro = http.expectOne((r) => r.url === '/api/aprovacao').request;
+    expect(semFiltro.method).toBe('GET');
+    expect(semFiltro.params.toString()).toBe('situacao=pendente');
+
+    api
+      .fila({ situacao: 'aprovado', os: '2/2026', inicio: '2026-12-01', fim: '2026-12-31' })
+      .subscribe();
+    const { params } = http.expectOne((r) => r.url === '/api/aprovacao').request;
+    expect(params.get('situacao')).toBe('aprovado');
+    expect(params.get('os')).toBe('2/2026');
+    expect(params.get('inicio')).toBe('2026-12-01');
+    expect(params.get('fim')).toBe('2026-12-31');
   });
 
   it('aprovar: POST /api/aprovacao/aprovar com { ids }', () => {

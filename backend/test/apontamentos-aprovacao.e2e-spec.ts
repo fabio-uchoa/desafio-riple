@@ -122,8 +122,12 @@ describe('Aprovação pelo gestor (e2e)', () => {
   const http = () => comoAdmin(app);
   const semLogin = () => request(app.getHttpServer());
   const comoPessoa = (pessoa: string) => comCookie(app, cookies[pessoa]);
-  const fila = (pessoa: string) =>
-    comoPessoa(pessoa).get('/api/aprovacao/pendentes');
+  const fila = (pessoa: string, filtros: Record<string, string> = {}) =>
+    comoPessoa(pessoa)
+      .get('/api/aprovacao')
+      .query({ situacao: 'pendente', ...filtros });
+  const ids = (res: request.Response) =>
+    res.body.lancamentos.map((l: { id: string }) => l.id);
   const aprovar = (pessoa: string, ids: string[]) =>
     comoPessoa(pessoa).post('/api/aprovacao/aprovar').send({ ids });
   const recusar = (pessoa: string, id: string, motivo: string) =>
@@ -139,8 +143,8 @@ describe('Aprovação pelo gestor (e2e)', () => {
   describe('fila', () => {
     it('Ana vê os três pendentes em ordem de data', async () => {
       const res = await fila(ana).expect(200);
-      expect(res.body.map((p: { id: string }) => p.id)).toEqual([p2, p3, p1]);
-      expect(res.body[0]).toMatchObject({
+      expect(ids(res)).toEqual([p2, p3, p1]);
+      expect(res.body.lancamentos[0]).toMatchObject({
         data: '2026-12-01',
         entrada: '10:00',
         saida: '12:00',
@@ -151,12 +155,123 @@ describe('Aprovação pelo gestor (e2e)', () => {
         perfil: 'Analista de Sistemas',
       });
       // Lançamento anterior à entrada e saída: sem horário.
-      expect(res.body[1]).toMatchObject({ entrada: null, saida: null });
+      expect(res.body.lancamentos[1]).toMatchObject({
+        entrada: null,
+        saida: null,
+      });
     });
 
     it('Diego vê lista vazia', async () => {
       const res = await fila(diego).expect(200);
-      expect(res.body).toEqual([]);
+      expect(res.body).toEqual({
+        lancamentos: [],
+        os: [],
+        contagens: { pendentes: 0, aprovados: 0 },
+      });
+    });
+  });
+
+  describe('filtros da fila', () => {
+    let os2: string;
+    let itemB: string;
+    let b1: string;
+    let a1: string;
+    let a2: string;
+
+    // OS 1/2026 com p1 a p3 pendentes e a1 aprovado; OS 2/2026 com b1 pendente e a2 aprovado.
+    beforeEach(async () => {
+      [{ id: os2 }] = await ds.query(
+        `INSERT INTO ordens_servico (numero, processo_sei, contrato_id, projeto_id, esp_id, unidade_id, vigencia_inicio, vigencia_fim, situacao)
+         SELECT '2/2026', '359.00000002/2026-02', contrato_id, projeto_id, esp_id, unidade_id, vigencia_inicio, vigencia_fim, situacao
+           FROM ordens_servico WHERE id = $1
+         RETURNING id`,
+        [osId],
+      );
+      [{ id: itemB }] = await ds.query(
+        `INSERT INTO itens_os (os_id, item_contrato_id, horas, valor_unitario)
+         SELECT $2, item_contrato_id, 50, valor_unitario FROM itens_os WHERE id = $1
+         RETURNING id`,
+        [itemA, os2],
+      );
+      const novo = (
+        itemOsId: string,
+        data: string,
+        situacao: 'pendente' | 'aprovado' | 'recusado',
+      ) =>
+        inserirApontamento(ds, {
+          pessoaId: carla,
+          itemOsId,
+          data,
+          minutos: 60,
+          situacao,
+          decididoPor: situacao === 'pendente' ? undefined : ana,
+        });
+      b1 = await novo(itemB, '2026-12-02', 'pendente');
+      a1 = await novo(itemA, '2026-11-30', 'aprovado');
+      a2 = await novo(itemB, '2026-12-04', 'aprovado');
+      await novo(itemA, '2026-12-05', 'recusado');
+    });
+
+    const OPCOES = () => [
+      { id: osId, numero: '1/2026' },
+      { id: os2, numero: '2/2026' },
+    ];
+
+    it('sem filtro traz os pendentes das duas OS, as opções e as contagens', async () => {
+      const res = await fila(ana).expect(200);
+      expect(ids(res).sort()).toEqual([p1, p2, p3, b1].sort());
+      expect(res.body.os).toEqual(OPCOES());
+      expect(res.body.contagens).toEqual({ pendentes: 4, aprovados: 2 });
+    });
+
+    it('os aprovados vêm do mais recente ao mais antigo', async () => {
+      const res = await fila(ana, { situacao: 'aprovado' }).expect(200);
+      expect(ids(res)).toEqual([a2, a1]);
+    });
+
+    it('a OS filtra a lista e as contagens, e o seletor continua com todas', async () => {
+      const res = await fila(ana, { os: '2/2026' }).expect(200);
+      expect(ids(res)).toEqual([b1]);
+      expect(res.body.contagens).toEqual({ pendentes: 1, aprovados: 1 });
+      expect(res.body.os).toEqual(OPCOES());
+    });
+
+    it('as datas são inclusivas e valem sozinhas ou juntas', async () => {
+      expect(
+        ids(await fila(ana, { inicio: '2026-12-03' }).expect(200)),
+      ).toEqual([p1]);
+      expect(ids(await fila(ana, { fim: '2026-12-01' }).expect(200))).toEqual([
+        p2,
+      ]);
+      const res = await fila(ana, {
+        inicio: '2026-12-02',
+        fim: '2026-12-02',
+      }).expect(200);
+      expect(ids(res).sort()).toEqual([p3, b1].sort());
+      expect(res.body.contagens).toEqual({ pendentes: 2, aprovados: 0 });
+    });
+
+    it('aprovar o filtrado não toca nas outras OS', async () => {
+      const res = await fila(ana, { os: '2/2026' }).expect(200);
+      await aprovar(ana, ids(res)).expect(200);
+      expect((await situacao(b1)).situacao).toBe('aprovado');
+      for (const id of [p1, p2, p3]) {
+        expect((await situacao(id)).situacao).toBe('pendente');
+      }
+    });
+
+    it('OS de fora das unidades do gestor não aparece no seletor nem pelo filtro', async () => {
+      const res = await fila(diego, { os: '1/2026' }).expect(200);
+      expect(res.body.lancamentos).toEqual([]);
+      expect(res.body.os).toEqual([]);
+    });
+
+    it('OS que não existe dá lista vazia; formato errado dá 400', async () => {
+      expect(ids(await fila(ana, { os: '99/2026' }).expect(200))).toEqual([]);
+      await fila(ana, { situacao: 'recusado' }).expect(400);
+      await fila(ana, { inicio: '03/12/2026' }).expect(400);
+      await fila(ana, { fim: '2026-02-30' }).expect(400);
+      await comoPessoa(ana).get('/api/aprovacao').expect(400);
     });
   });
 
@@ -165,7 +280,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
 
     // As três rotas da aprovação, com o cliente dado.
     const rotas = (cliente: () => ReturnType<typeof semLogin>) => [
-      cliente().get('/api/aprovacao/pendentes'),
+      cliente().get('/api/aprovacao?situacao=pendente'),
       cliente()
         .post('/api/aprovacao/aprovar')
         .send({ ids: [p1] }),
@@ -323,8 +438,11 @@ describe('Aprovação pelo gestor (e2e)', () => {
     const como = () => comCookie(app, gestoraCarla);
 
     it('a fila não traz os próprios lançamentos', async () => {
-      const res = await como().get('/api/aprovacao/pendentes').expect(200);
-      expect(res.body.map((p: { id: string }) => p.id)).toEqual([p2]);
+      const res = await como()
+        .get('/api/aprovacao?situacao=pendente')
+        .expect(200);
+      expect(ids(res)).toEqual([p2]);
+      expect(res.body.contagens).toEqual({ pendentes: 1, aprovados: 0 });
     });
 
     it('aprovar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {

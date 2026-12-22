@@ -54,6 +54,41 @@
   }
 }
 
+// ---- a barra de abas e filtros ----
+
+.aprovacao__campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  padding: var(--esp-2) 0;
+}
+
+.aprovacao__filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+// O .seletor é o desenho do select; a data não leva a seta dele.
+.aprovacao__data {
+  width: 9.25rem;
+  background-image: none;
+  padding-right: var(--esp-2);
+}
+
+// Dentro da folha, os estados não repetem a borda dela.
+.esqueleto,
+.vazio {
+  border: 0;
+}
+
+.aprovacao__erro-carga {
+  margin: var(--esp-4);
+}
+
 // ---- a fila ----
 
 .aprovacao__ferramentas {
@@ -201,6 +236,31 @@
 @media (max-width: 48rem) {
   .aprovacao__selecionar-texto {
     display: inline;
+  }
+
+  // Os filtros em grade: cada campo com o rótulo em cima e a largura da coluna.
+  .aprovacao__filtros {
+    padding-bottom: var(--esp-3);
+  }
+
+  .aprovacao__campos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .aprovacao__filtro {
+    display: grid;
+    gap: var(--esp-1);
+
+    &:first-child {
+      grid-column: 1 / -1;
+    }
+
+    .seletor {
+      width: 100%;
+      min-width: 0;
+    }
   }
 
   .tabela td.aprovacao__marca {

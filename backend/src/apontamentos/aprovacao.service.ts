@@ -2,9 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { ARVORE, foraDaUnidade, proprioLancamento } from './alcance.js';
+import type { FiltrosFila } from './dto.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 
-export interface Pendente {
+export interface LancamentoDaFila {
   id: string;
   data: string;
   /** HH:MM; nulos nos lançamentos anteriores à entrada e saída (DN-26). */
@@ -18,6 +19,24 @@ export interface Pendente {
   perfil: string;
 }
 
+export interface Fila {
+  lancamentos: LancamentoDaFila[];
+  /** OS para o seletor: as que têm lançamento pendente ou aprovado ao alcance do gestor. */
+  os: { id: string; numero: string }[];
+  /** Quantos há em cada aba com os mesmos filtros de OS e de data. */
+  contagens: { pendentes: number; aprovados: number };
+}
+
+/** Dentro das unidades do gestor e nunca os próprios (RN-28, DN-23). $1 e $2 vêm do gestor. */
+const AO_ALCANCE = `a.situacao IN ('pendente', 'aprovado')
+          AND o.unidade_id IN (SELECT id FROM arvore)
+          AND a.pessoa_id <> $2::uuid`;
+
+/** Filtros da tela; o que vem nulo não filtra. */
+const FILTRADO = `($3::text IS NULL OR o.numero = $3)
+          AND ($4::date IS NULL OR a.data >= $4)
+          AND ($5::date IS NULL OR a.data <= $5)`;
+
 interface LinhaTravada {
   id: string;
   pessoaId: string;
@@ -29,10 +48,17 @@ interface LinhaTravada {
 export class AprovacaoService {
   constructor(private readonly ds: DataSource) {}
 
-  /** Pendentes das OS da unidade do gestor e das abaixo dela. */
-  pendentes(g: PessoaAgindo): Promise<Pendente[]> {
-    return this.ds.query(
-      `${ARVORE}
+  /**
+   * Lançamentos das OS da unidade do gestor e das abaixo dela, na situação pedida. O pendente mais
+   * antigo vem primeiro, para ser decidido antes; o aprovado, do mais recente ao mais antigo (DN-33).
+   */
+  async fila(g: PessoaAgindo, f: FiltrosFila): Promise<Fila> {
+    const gestor = [g.unidadeId, g.id];
+    const filtros = [f.os ?? null, f.inicio ?? null, f.fim ?? null];
+    const ordem = f.situacao === 'pendente' ? 'ASC' : 'DESC';
+    const [lancamentos, os, contagens] = await Promise.all([
+      this.ds.query<LancamentoDaFila[]>(
+        `${ARVORE}
        SELECT a.id,
               to_char(a.data, 'YYYY-MM-DD') AS data,
               to_char(a.hora_entrada, 'HH24:MI') AS entrada,
@@ -48,12 +74,35 @@ export class AprovacaoService {
          JOIN itens_os io ON io.id = a.item_os_id
          JOIN ordens_servico o ON o.id = io.os_id
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
-        WHERE a.situacao = 'pendente'
-          AND o.unidade_id IN (SELECT id FROM arvore)
-          AND a.pessoa_id <> $2::uuid
-        ORDER BY a.data, p.nome, a.criado_em, a.id`,
-      [g.unidadeId, g.id],
-    );
+        WHERE ${AO_ALCANCE}
+          AND ${FILTRADO}
+          AND a.situacao = $6
+        ORDER BY a.data ${ordem}, p.nome, a.criado_em, a.id`,
+        [...gestor, ...filtros, f.situacao],
+      ),
+      this.ds.query<Fila['os']>(
+        `${ARVORE}
+       SELECT o.id, o.numero
+         FROM ordens_servico o
+        WHERE EXISTS (SELECT 1 FROM apontamentos a
+                        JOIN itens_os io ON io.id = a.item_os_id
+                       WHERE io.os_id = o.id AND ${AO_ALCANCE})
+        ORDER BY split_part(o.numero, '/', 2) DESC, split_part(o.numero, '/', 1)::numeric`,
+        gestor,
+      ),
+      this.ds.query<Fila['contagens'][]>(
+        `${ARVORE}
+       SELECT count(*) FILTER (WHERE a.situacao = 'pendente')::int AS pendentes,
+              count(*) FILTER (WHERE a.situacao = 'aprovado')::int AS aprovados
+         FROM apontamentos a
+         JOIN itens_os io ON io.id = a.item_os_id
+         JOIN ordens_servico o ON o.id = io.os_id
+        WHERE ${AO_ALCANCE}
+          AND ${FILTRADO}`,
+        [...gestor, ...filtros],
+      ),
+    ]);
+    return { lancamentos, os, contagens: contagens[0] };
   }
 
   /** Tudo ou nada. Aprovar não muda o consumo, então só os lançamentos são travados. */

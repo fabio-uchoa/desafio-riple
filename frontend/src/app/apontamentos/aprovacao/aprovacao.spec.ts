@@ -5,9 +5,10 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
+import { Router, provideRouter } from '@angular/router';
 import { Conta, Sessao } from '../../acesso/sessao';
 import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
-import { LancamentoDaFila } from '../apontamentos.api';
+import { Fila, LancamentoDaFila } from '../apontamentos.api';
 import { fixarHoje } from '../../ordens-servico/situacao-os';
 import { Aprovacao } from './aprovacao';
 
@@ -62,6 +63,16 @@ const DIEGO: Conta = {
 /** Conta gestora sem pessoa ligada: a API não teria unidade para devolver. */
 const GESTOR_SEM_PESSOA: Conta = { ...GESTOR, id: 'u-sem-pessoa', unidade: null };
 
+/** A resposta da API para a aba de pendentes, com as duas OS no seletor. */
+const filaDe = (lancamentos: LancamentoDaFila[]): Fila => ({
+  lancamentos,
+  os: [
+    { id: 'os2', numero: '2/2026' },
+    { id: 'os3', numero: '3/2026' },
+  ],
+  contagens: { pendentes: lancamentos.length, aprovados: 11 },
+});
+
 const ERRO_422 = { status: 422, statusText: 'Unprocessable Entity' };
 
 describe('Aprovacao', () => {
@@ -72,6 +83,7 @@ describe('Aprovacao', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         comSessao(GESTOR),
@@ -86,7 +98,7 @@ describe('Aprovacao', () => {
   });
 
   function pedidoDosPendentes(): TestRequest {
-    return http.expectOne((r) => r.url === '/api/aprovacao/pendentes' && r.method === 'GET');
+    return http.expectOne((r) => r.url === '/api/aprovacao' && r.method === 'GET');
   }
 
   function pedidoDeAprovar(): TestRequest {
@@ -107,7 +119,7 @@ describe('Aprovacao', () => {
     fixture = TestBed.createComponent(Aprovacao);
     el = fixture.nativeElement as HTMLElement;
     await atualizar();
-    pedidoDosPendentes().flush(pendentes);
+    pedidoDosPendentes().flush(filaDe(pendentes));
     await atualizar();
   }
 
@@ -164,7 +176,7 @@ describe('Aprovacao', () => {
     await montar();
     expect(texto(el.querySelector('h1'))).toBe('Aprovação');
     expect(texto(el)).toContain(
-      'Pendentes das OS da unidade Diretoria de Tecnologia e das abaixo dela',
+      'Lançamentos das OS da unidade Diretoria de Tecnologia e das abaixo dela',
     );
     expect(texto(campo('.aprovacao__resumo'))).toBe('3 lançamentos · 23:30 h');
 
@@ -197,7 +209,7 @@ describe('Aprovacao', () => {
     req.flush({ aprovados: 1 });
     await atualizar();
 
-    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[0], PENDENTES[2]]));
     await atualizar();
     expect(linhas().length).toBe(2);
     expect(texto(campo('[role="status"].aprovacao__status'))).toBe('1 lançamento aprovado.');
@@ -219,7 +231,7 @@ describe('Aprovacao', () => {
     req.flush({ aprovados: 2 });
     await atualizar();
 
-    pedidoDosPendentes().flush([PENDENTES[1]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[1]]));
     await atualizar();
     expect(texto(campo('.aprovacao__status'))).toBe('2 lançamentos aprovados.');
     // A seleção recomeça depois da recarga.
@@ -346,7 +358,7 @@ describe('Aprovacao', () => {
     req.flush({ id: 'a1' });
     await atualizar();
 
-    pedidoDosPendentes().flush([PENDENTES[1], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[1], PENDENTES[2]]));
     await atualizar();
     expect(linhas().length).toBe(2);
     expect(el.querySelector('#campo-motivo')).toBeNull();
@@ -369,7 +381,7 @@ describe('Aprovacao', () => {
     await atualizar();
 
     // A fila recarrega: o lançamento recusado em outra aba sai, os outros continuam pendentes.
-    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[0], PENDENTES[2]]));
     await atualizar();
     expect(linhas().length).toBe(2);
     const alerta = campo('.aprovacao__erro[role="alert"]');
@@ -383,7 +395,7 @@ describe('Aprovacao', () => {
     expect(el.querySelector('.aprovacao__erro')).toBeNull();
     pedidoDeAprovar().flush({ aprovados: 1 });
     await atualizar();
-    pedidoDosPendentes().flush([PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[2]]));
     await atualizar();
   });
 
@@ -399,7 +411,7 @@ describe('Aprovacao', () => {
       ERRO_422,
     );
     await atualizar();
-    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[0], PENDENTES[2]]));
     await atualizar();
     expect(texto(campo('.aprovacao__erro'))).toContain('O lançamento já foi aprovado.');
     // A linha saiu da fila: o campo de motivo dela fecha.
@@ -426,7 +438,7 @@ describe('Aprovacao', () => {
 
     req.flush({ aprovados: 1 });
     await atualizar();
-    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[0], PENDENTES[2]]));
     await atualizar();
     expect(botao('Aprovar', linhas()[0]).disabled).toBe(false);
   });
@@ -442,7 +454,7 @@ describe('Aprovacao', () => {
       ERRO_422,
     );
     await atualizar();
-    pedidoDosPendentes().flush([PENDENTES[0], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[0], PENDENTES[2]]));
     await atualizar();
     const alerta = campo<HTMLElement>('.aprovacao__erro');
     expect(alerta.getAttribute('tabindex')).toBe('-1');
@@ -476,7 +488,7 @@ describe('Aprovacao', () => {
     expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBeNull();
     pedidoDeAprovar().flush({ aprovados: 1 });
     await atualizar();
-    pedidoDosPendentes().flush([PENDENTES[1], PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[1], PENDENTES[2]]));
     await atualizar();
 
     marcar(caixaDa(linhas()[0]));
@@ -487,7 +499,7 @@ describe('Aprovacao', () => {
     pedidoDeAprovar().flush({ aprovados: 1 });
     await atualizar();
     expect(botao('Aprovar selecionados').getAttribute('aria-busy')).toBeNull();
-    pedidoDosPendentes().flush([PENDENTES[2]]);
+    pedidoDosPendentes().flush(filaDe([PENDENTES[2]]));
     await atualizar();
   });
 
@@ -517,9 +529,184 @@ describe('Aprovacao', () => {
     expect(texto(el)).toContain('Não foi possível falar com o servidor.');
     botao('Tentar de novo').click();
     await atualizar();
-    pedidoDosPendentes().flush(PENDENTES);
+    pedidoDosPendentes().flush(filaDe(PENDENTES));
     await atualizar();
     expect(linhas().length).toBe(3);
+  });
+
+  // ---- abas e filtros (DN-33) ----
+
+  /** Monta a tela já no endereço dado; devolve os parâmetros pedidos à API. */
+  async function montarEm(url: string, fila = filaDe(PENDENTES)): Promise<string> {
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture = TestBed.createComponent(Aprovacao);
+    el = fixture.nativeElement as HTMLElement;
+    await atualizar();
+    return responder(fila);
+  }
+
+  async function responder(fila: Fila): Promise<string> {
+    const pedido = pedidoDosPendentes();
+    pedido.flush(fila);
+    await atualizar();
+    return decodeURIComponent(pedido.request.params.toString());
+  }
+
+  const aba = (nome: string) => botao(nome, campo('.abas'));
+  const url = () => decodeURIComponent(TestBed.inject(Router).url);
+
+  function mudar(seletor: string, valor: string): void {
+    const c = campo<HTMLInputElement | HTMLSelectElement>(seletor);
+    c.value = valor;
+    c.dispatchEvent(new Event('change'));
+  }
+
+  it('abre em Pendentes, com a contagem das duas abas', async () => {
+    expect(await montarEm('/')).toBe('situacao=pendente');
+    expect(texto(aba('Pendentes'))).toBe('Pendentes 3');
+    expect(texto(aba('Aprovados'))).toBe('Aprovados 11');
+    expect(aba('Pendentes').getAttribute('aria-current')).toBe('true');
+    expect(aba('Aprovados').hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('a aba Aprovados vai para o endereço e só permite editar', async () => {
+    await montarEm('/');
+    aba('Aprovados').click();
+    await atualizar();
+    // Enquanto carrega, as linhas da outra aba já saíram e a barra continua.
+    expect(linhas().length).toBe(0);
+    expect(el.querySelector('.esqueleto')).not.toBeNull();
+    expect(await responder(filaDe(PENDENTES))).toBe('situacao=aprovado');
+    expect(url()).toBe('/?situacao=aprovado');
+    expect(aba('Aprovados').getAttribute('aria-current')).toBe('true');
+    expect(linhas().length).toBe(3);
+    expect(el.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(
+      Array.from(linhas()[0].querySelectorAll('button')).map((b) => texto(b).split(' ')[0]),
+    ).toEqual(['Editar']);
+    expect(() => botao('Aprovar selecionados')).toThrow();
+
+    aba('Pendentes').click();
+    await atualizar();
+    expect(await responder(filaDe(PENDENTES))).toBe('situacao=pendente');
+    expect(url()).toBe('/');
+  });
+
+  it('os filtros do endereço vão no pedido e aparecem nos campos', async () => {
+    const pedido = await montarEm('/?situacao=aprovado&os=2/2026&inicio=2026-12-01&fim=2026-12-31');
+    expect(pedido).toBe('situacao=aprovado&os=2/2026&inicio=2026-12-01&fim=2026-12-31');
+    expect(campo<HTMLSelectElement>('#filtro-os').value).toBe('2/2026');
+    expect(campo<HTMLInputElement>('#filtro-inicio').value).toBe('2026-12-01');
+    expect(campo<HTMLInputElement>('#filtro-fim').value).toBe('2026-12-31');
+  });
+
+  it('valor inválido no endereço é ignorado', async () => {
+    expect(await montarEm('/?situacao=recusado&os=abc&inicio=2026-02-30&fim=ontem')).toBe(
+      'situacao=pendente',
+    );
+    expect(() => botao('Limpar filtros')).toThrow();
+  });
+
+  it('a OS do endereço que não está na lista continua escolhida no seletor', async () => {
+    await montarEm('/?os=9/2026', filaDe([]));
+    expect(campo<HTMLSelectElement>('#filtro-os').value).toBe('9/2026');
+    expect(texto(el)).toContain('Nenhum lançamento pendente com esses filtros.');
+  });
+
+  it('mudar o filtro limpa a seleção, e "Selecionar todos" marca só o filtrado', async () => {
+    await montarEm('/');
+    marcar(campo<HTMLInputElement>('.aprovacao__todos input'));
+    await atualizar();
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (3)');
+
+    mudar('#filtro-os', '2/2026');
+    await atualizar();
+    expect(await responder(filaDe([PENDENTES[0], PENDENTES[2]]))).toBe(
+      'situacao=pendente&os=2/2026',
+    );
+    expect(url()).toBe('/?os=2/2026');
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (0)');
+
+    marcar(campo<HTMLInputElement>('.aprovacao__todos input'));
+    await atualizar();
+    botao('Aprovar selecionados').click();
+    await atualizar();
+    const aprovar = pedidoDeAprovar();
+    expect(aprovar.request.body).toEqual({ ids: ['a1', 'a3'] });
+    aprovar.flush({ aprovados: 2 });
+    await atualizar();
+    // A recarga depois da ação mantém o filtro.
+    expect(await responder(filaDe([]))).toBe('situacao=pendente&os=2/2026');
+  });
+
+  it('as datas filtram; a data digitada pela metade espera', async () => {
+    await montarEm('/');
+    mudar('#filtro-inicio', '0002-12-01');
+    await atualizar();
+    http.expectNone((r) => r.url === '/api/aprovacao');
+    mudar('#filtro-inicio', '2026-12-20');
+    await atualizar();
+    expect(await responder(filaDe([PENDENTES[0]]))).toBe('situacao=pendente&inicio=2026-12-20');
+    mudar('#filtro-fim', '2026-12-31');
+    await atualizar();
+    expect(await responder(filaDe([PENDENTES[0]]))).toBe(
+      'situacao=pendente&inicio=2026-12-20&fim=2026-12-31',
+    );
+  });
+
+  it('Limpar filtros tira OS e datas, mantém a aba e leva o foco para ela', async () => {
+    await montarEm('/?situacao=aprovado&os=2/2026&fim=2026-12-31');
+    botao('Limpar filtros').click();
+    await atualizar();
+    expect(await responder(filaDe(PENDENTES))).toBe('situacao=aprovado');
+    expect(url()).toBe('/?situacao=aprovado');
+    expect(() => botao('Limpar filtros')).toThrow();
+    expect(document.activeElement).toBe(aba('Aprovados'));
+  });
+
+  it('mudar o filtro fecha a recusa e a edição abertas', async () => {
+    await montarEm('/');
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    mudar('#filtro-os', '3/2026');
+    await atualizar();
+    await responder(filaDe(PENDENTES));
+    expect(el.querySelector('#campo-motivo')).toBeNull();
+    await abrirEdicao(0);
+    pedidoDosItens('a1').flush([]);
+    mudar('#filtro-os', '');
+    await atualizar();
+    await responder(filaDe(PENDENTES));
+    expect(el.querySelector('.linha-edicao')).toBeNull();
+  });
+
+  it('filtrar com um pedido no ar cancela o anterior', async () => {
+    await montarEm('/');
+    mudar('#filtro-os', '2/2026');
+    await atualizar();
+    const antigo = pedidoDosPendentes();
+    mudar('#filtro-os', '3/2026');
+    await atualizar();
+    expect(antigo.cancelled).toBe(true);
+    expect(await responder(filaDe([PENDENTES[1]]))).toBe('situacao=pendente&os=3/2026');
+    expect(linhas().length).toBe(1);
+  });
+
+  it('com uma ação no ar, as abas e os filtros esperam', async () => {
+    await montarEm('/');
+    botao('Aprovar', linhas()[0]).click();
+    await atualizar();
+    expect(aba('Aprovados').disabled).toBe(true);
+    expect(campo<HTMLSelectElement>('#filtro-os').disabled).toBe(true);
+    pedidoDeAprovar().flush({ aprovados: 1 });
+    await atualizar();
+    await responder(filaDe(PENDENTES));
+    expect(aba('Aprovados').disabled).toBe(false);
+  });
+
+  it('sem aprovados, a aba diz isso', async () => {
+    await montarEm('/?situacao=aprovado', filaDe([]));
+    expect(texto(el)).toContain('Nenhum lançamento aprovado nas OS das suas unidades.');
   });
 
   it('trocar de conta recarrega', async () => {
@@ -536,13 +723,13 @@ describe('Aprovacao', () => {
     await atualizar();
     const novo = pedidoDosPendentes();
     expect(texto(el)).toContain(
-      'Pendentes das OS da unidade Diretoria Administrativa e das abaixo dela',
+      'Lançamentos das OS da unidade Diretoria Administrativa e das abaixo dela',
     );
 
     // A resposta atrasada da conta anterior não mexe na tela nem pede outra recarga.
     antigo.flush({ aprovados: 1 });
     await atualizar();
-    novo.flush([]);
+    novo.flush(filaDe([]));
     await atualizar();
     expect(texto(el)).toContain('Nenhum lançamento pendente nas OS das suas unidades.');
     expect(texto(campo('.aprovacao__status'))).toBe('');
@@ -559,7 +746,7 @@ describe('Aprovacao', () => {
   it('o subtítulo mostra a unidade da conta', async () => {
     await montar();
     expect(texto(campo('.aprovacao__sub'))).toBe(
-      'Pendentes das OS da unidade Diretoria de Tecnologia e das abaixo dela',
+      'Lançamentos das OS da unidade Diretoria de Tecnologia e das abaixo dela',
     );
   });
 
@@ -665,7 +852,7 @@ describe('Aprovacao', () => {
     expect(botao('Aprovar', linhas()[1]).disabled).toBe(true);
     put.flush({ id: 'a1' });
     await atualizar();
-    pedidoDosPendentes().flush(PENDENTES);
+    pedidoDosPendentes().flush(filaDe(PENDENTES));
     await atualizar();
     expect(el.querySelector('.linha-edicao')).toBeNull();
     expect(texto(campo('.aprovacao__status'))).toBe('Lançamento alterado.');

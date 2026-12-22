@@ -177,10 +177,11 @@ describe('Dados de exemplo (e2e)', () => {
   it('Ana vê 5 pendentes e Diego nenhum', async () => {
     await semearComOrdens(ds);
     const servico = new AprovacaoService(ds);
-    expect(await servico.pendentes(await pessoa('Ana Souza'))).toHaveLength(5);
-    expect(await servico.pendentes(await pessoa('Diego Alves'))).toHaveLength(
-      0,
-    );
+    const fila = async (nome: string) =>
+      (await servico.fila(await pessoa(nome), { situacao: 'pendente' }))
+        .lancamentos;
+    expect(await fila('Ana Souza')).toHaveLength(5);
+    expect(await fila('Diego Alves')).toHaveLength(0);
   });
 
   it('o seed roda duas vezes seguidas sem erro', async () => {

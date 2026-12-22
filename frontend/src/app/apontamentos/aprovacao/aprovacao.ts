@@ -11,13 +11,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
   ReactiveFormsModule,
   ValidationErrors,
 } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
@@ -25,7 +26,7 @@ import { formatarHorario } from '../jornada';
 import { Icone } from '../../icone';
 import { Sessao } from '../../acesso/sessao';
 import { ROTULOS_SITUACAO } from '../../ordens-servico/situacao-os';
-import { AprovacaoApi, LancamentoDaFila } from '../apontamentos.api';
+import { AprovacaoApi, Fila, FiltrosFila, LancamentoDaFila } from '../apontamentos.api';
 import { EdicaoLancamento } from './edicao-lancamento';
 
 /** O servidor aprova até 200 lançamentos por pedido. */
@@ -41,7 +42,20 @@ function motivoValido(c: AbstractControl): ValidationErrors | null {
   return texto.length > MOTIVO_MAX ? { longo: true } : null;
 }
 
-interface LinhaPendente {
+/** A primeira data que os filtros aceitam: segura o ano digitado pela metade ("0202"). */
+const DATA_MIN = '2000-01-01';
+
+/** Data `YYYY-MM-DD` que existe no calendário; qualquer outra coisa vira "". */
+function lerData(texto: string | null): string {
+  if (!texto || !/^\d{4}-\d{2}-\d{2}$/.test(texto) || texto < DATA_MIN) return '';
+  const data = new Date(`${texto}T00:00:00Z`);
+  return !Number.isNaN(data.getTime()) && data.toISOString().startsWith(texto) ? texto : '';
+}
+
+const mesmosFiltros = (a: FiltrosFila, b: FiltrosFila): boolean =>
+  a.situacao === b.situacao && a.os === b.os && a.inicio === b.inicio && a.fim === b.fim;
+
+interface LinhaFila {
   p: LancamentoDaFila;
   dia: string;
   item: string;
@@ -54,10 +68,10 @@ interface LinhaPendente {
 }
 
 /**
- * Tela "Aprovação" do gestor: a fila de lançamentos pendentes das OS da unidade dele e das
- * unidades abaixo, para aprovar um, vários de uma vez, recusar com motivo ou
- * corrigir com justificativa. Quem pode e o que
- * ainda está pendente quem decide é o servidor; depois de cada ação a fila é pedida de novo.
+ * Tela "Aprovação" do gestor: os lançamentos das OS da unidade dele e das unidades abaixo. Na aba
+ * Pendentes ele aprova um, vários de uma vez, recusa com motivo ou corrige com justificativa; na
+ * Aprovados, só corrige. A aba e os filtros moram no endereço, e quem filtra e decide o que pode é
+ * o servidor: depois de cada ação, ou de cada filtro, a fila é pedida de novo.
  */
 @Component({
   selector: 'app-aprovacao',
@@ -72,20 +86,46 @@ export class Aprovacao {
   private readonly injector = inject(Injector);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly rota = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly motivo = new FormControl('', {
     nonNullable: true,
     validators: [motivoValido],
   });
 
+  // ---- filtros: na query string (?situacao=aprovado&os=2/2026&inicio=...&fim=...) ----
+
+  private readonly parametros = toSignal(this.rota.queryParamMap, { requireSync: true });
+
+  /** O que não faz sentido no endereço é ignorado, como se não estivesse lá. */
+  protected readonly filtros = computed<FiltrosFila>(
+    () => {
+      const p = this.parametros();
+      const os = p.get('os') ?? '';
+      return {
+        situacao: p.get('situacao') === 'aprovado' ? 'aprovado' : 'pendente',
+        os: /^\d{1,9}\/\d{4}$/.test(os) ? os : '',
+        inicio: lerData(p.get('inicio')),
+        fim: lerData(p.get('fim')),
+      };
+    },
+    { equal: mesmosFiltros },
+  );
+  protected readonly dataMin = DATA_MIN;
+
   // ---- estado ----
 
-  /** Conta do gestor para quem a fila na tela foi pedida. */
+  /** Conta do gestor para quem a fila na tela foi pedida, e os filtros do pedido. */
   private contaId: string | null = null;
+  private filtrosPedidos: FiltrosFila | null = null;
   /** Muda a cada troca de conta: respostas de aprovar e recusar da anterior são ignoradas. */
   private geracao = 0;
 
-  protected readonly pendentes = signal<readonly LancamentoDaFila[] | null>(null);
+  protected readonly lancamentos = signal<readonly LancamentoDaFila[] | null>(null);
+  /** O seletor de OS e as contagens das abas; ficam na tela enquanto a lista nova carrega. */
+  private readonly osDaFila = signal<Fila['os']>([]);
+  protected readonly contagens = signal<Fila['contagens'] | null>(null);
   protected readonly erroCarga = signal<string | null>(null);
   /** Uma recarga da fila está no ar: as linhas na tela podem já ter mudado no servidor. */
   protected readonly recarregando = signal(false);
@@ -112,8 +152,8 @@ export class Aprovacao {
   /** Há conta com pessoa, mas sem a permissão desta tela: nada é pedido, a tela avisa. */
   protected readonly semPermissao = signal(false);
 
-  /** Pede a fila da conta dada; null só cancela o pedido no ar. */
-  private readonly pedidos = new Subject<string | null>();
+  /** Pede a fila com os filtros dados; null só cancela o pedido no ar. */
+  private readonly pedidos = new Subject<FiltrosFila | null>();
 
   // ---- derivados ----
 
@@ -124,8 +164,33 @@ export class Aprovacao {
     () => this.enviando() || this.recarregando() || this.gravandoEdicao(),
   );
 
-  protected readonly linhas = computed<LinhaPendente[]>(() =>
-    (this.pendentes() ?? []).map((p) => {
+  protected readonly emPendentes = computed(() => this.filtros().situacao === 'pendente');
+  protected readonly temFiltro = computed(() => {
+    const { os, inicio, fim } = this.filtros();
+    return Boolean(os || inicio || fim);
+  });
+  /** As abas e os filtros esperam uma ação no ar, mas não uma recarga: filtrar de novo a cancela. */
+  protected readonly filtrosPresos = computed(() => this.enviando() || this.gravandoEdicao());
+
+  protected readonly abas = computed(() => [
+    { valor: 'pendente' as const, rotulo: 'Pendentes', contagem: this.contagens()?.pendentes },
+    { valor: 'aprovado' as const, rotulo: 'Aprovados', contagem: this.contagens()?.aprovados },
+  ]);
+
+  /** A OS do endereço entra no seletor mesmo sem lançamento para mostrar. */
+  protected readonly opcoesOs = computed(() => {
+    const numeros = this.osDaFila().map((o) => o.numero);
+    const { os } = this.filtros();
+    return !os || numeros.includes(os) ? numeros : [os, ...numeros];
+  });
+
+  protected readonly fraseVazia = computed(() => {
+    const quais = `Nenhum lançamento ${this.filtros().situacao}`;
+    return this.temFiltro() ? `${quais} com esses filtros.` : `${quais} nas OS das suas unidades.`;
+  });
+
+  protected readonly linhas = computed<LinhaFila[]>(() =>
+    (this.lancamentos() ?? []).map((p) => {
       const dia = formatarData(p.data).slice(0, 5);
       const horas = formatarMinutos(p.minutos);
       return {
@@ -145,7 +210,7 @@ export class Aprovacao {
 
   /** "N lançamentos · H:MM h". Minutos inteiros: a soma não tem erro de arredondamento. */
   protected readonly resumo = computed(() => {
-    const lista = this.pendentes();
+    const lista = this.lancamentos();
     if (!lista?.length) return null;
     return {
       quantidade: lista.length,
@@ -155,10 +220,10 @@ export class Aprovacao {
   });
 
   protected readonly quantosSelecionados = computed(() => this.selecionados().size);
-  protected readonly passaDoLote = computed(() => (this.pendentes()?.length ?? 0) > LOTE_MAX);
+  protected readonly passaDoLote = computed(() => (this.lancamentos()?.length ?? 0) > LOTE_MAX);
   protected readonly loteCheio = computed(() => this.selecionados().size >= LOTE_MAX);
   protected readonly todosMarcados = computed(() => {
-    const n = Math.min(this.pendentes()?.length ?? 0, LOTE_MAX);
+    const n = Math.min(this.lancamentos()?.length ?? 0, LOTE_MAX);
     return n > 0 && this.selecionados().size === n;
   });
   protected readonly algunsMarcados = computed(
@@ -166,38 +231,39 @@ export class Aprovacao {
   );
 
   constructor() {
-    // Uma carga por vez: o pedido novo cancela o anterior (troca de conta, recarga), então a
+    // Uma carga por vez: o pedido novo cancela o anterior (troca de conta, de filtro, recarga), então a
     // resposta atrasada da conta anterior nunca chega à tela.
     this.pedidos
       .pipe(
-        switchMap((id) =>
-          id === null
+        switchMap((filtros) =>
+          filtros === null
             ? EMPTY
-            : this.api.pendentes().pipe(
-                map((lista) => ({ lista, erro: null })),
-                catchError((e: unknown) => of({ lista: null, erro: mensagemDeErro(e) })),
+            : this.api.fila(filtros).pipe(
+                map((fila) => ({ fila, erro: null })),
+                catchError((e: unknown) => of({ fila: null, erro: mensagemDeErro(e) })),
               ),
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(({ lista, erro }) => {
+      .subscribe(({ fila, erro }) => {
         this.recarregando.set(false);
         this.erroCarga.set(erro);
-        if (lista) this.receber(lista);
+        if (fila) this.receber(fila);
         if (this.focarErroNaRecarga) {
           this.focarErroNaRecarga = false;
           this.focarDepois(['.aprovacao__erro', '#titulo-aprovacao']);
         }
       });
 
-    // A tela segue a conta: outra conta recarrega a fila, e sem conta (sessão encerrada) o estado
-    // some. Sem a permissão, nada é pedido (seria 403): a guarda já leva a pessoa para outra tela.
+    // A tela segue a conta e os filtros do endereço: mudou um deles, a fila é pedida de novo. Sem
+    // conta (sessão encerrada) o estado some. Sem a permissão, nada é pedido (seria 403): a guarda já leva a pessoa para outra tela.
     effect(() => {
       const conta = this.sessao.usuario();
       const ligada = conta !== null && conta.unidade !== null;
       const id = ligada && conta.permissoes.includes('apontamento:aprovar') ? conta.id : null;
+      const filtros = this.filtros();
       untracked(() => {
-        this.trocarConta(id);
+        this.trocarConta(id, filtros);
         this.semPessoa.set(conta !== null && !ligada);
         this.semPermissao.set(ligada && id === null);
       });
@@ -206,42 +272,82 @@ export class Aprovacao {
 
   // ---- carga ----
 
-  private trocarConta(id: string | null): void {
-    if (id === this.contaId) return;
-    this.contaId = id;
-    this.geracao++;
-    this.pendentes.set(null);
+  /** Só pede a fila se a conta ou os filtros mudaram; a mesma conta lida de novo não recarrega. */
+  private trocarConta(id: string | null, filtros: FiltrosFila): void {
+    if (id !== this.contaId) {
+      this.contaId = id;
+      this.geracao++;
+      this.osDaFila.set([]);
+      this.contagens.set(null);
+      this.enviando.set(false);
+      this.aprovandoLote.set(false);
+    } else if (filtros === this.filtrosPedidos) return;
+    this.filtrosPedidos = filtros;
+    this.lancamentos.set(null);
     this.erroCarga.set(null);
     this.selecionados.set(new Set());
     this.fecharRecusa();
     this.fecharEdicao();
-    this.enviando.set(false);
-    this.aprovandoLote.set(false);
     this.focarErroNaRecarga = false;
     this.erroAcao.set(null);
     this.status.set('');
     this.recarregando.set(id !== null);
-    this.pedidos.next(id);
+    this.pedidos.next(id === null ? null : filtros);
   }
 
   /** A fila nova: a seleção recomeça, e a recusa ou a edição fecha se a linha dela saiu. */
-  private receber(lista: readonly LancamentoDaFila[]): void {
-    this.pendentes.set(lista);
+  private receber({ lancamentos, os, contagens }: Fila): void {
+    this.lancamentos.set(lancamentos);
+    this.osDaFila.set(os);
+    this.contagens.set(contagens);
     this.selecionados.set(new Set());
-    const aberto = this.recusando();
-    if (aberto && !lista.some((p) => p.id === aberto)) this.fecharRecusa();
-    const editando = this.editando();
-    if (editando && !lista.some((p) => p.id === editando)) this.fecharEdicao();
+    const saiu = (id: string | null) => id !== null && !lancamentos.some((p) => p.id === id);
+    if (saiu(this.recusando())) this.fecharRecusa();
+    if (saiu(this.editando())) this.fecharEdicao();
   }
 
   private recarregar(): void {
+    if (this.contaId === null) return;
     this.recarregando.set(true);
-    this.pedidos.next(this.contaId);
+    this.pedidos.next(this.filtros());
   }
 
   protected tentarDeNovo(): void {
     this.erroCarga.set(null);
     this.recarregar();
+  }
+
+  // ---- abas e filtros ----
+
+  protected filtrarSituacao(situacao: FiltrosFila['situacao']): void {
+    this.navegar({ situacao: situacao === 'pendente' ? null : situacao });
+  }
+
+  protected filtrarOs(evento: Event): void {
+    this.navegar({ os: (evento.target as HTMLSelectElement).value || null });
+  }
+
+  /** Enquanto a data está pela metade, o campo avisa mudança a cada tecla: espera ela ficar inteira. */
+  protected filtrarData(nome: 'inicio' | 'fim', evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    if (campo.validity.badInput) return;
+    if (campo.value && !lerData(campo.value)) return;
+    this.navegar({ [nome]: campo.value || null });
+  }
+
+  protected limparFiltros(): void {
+    this.navegar({ os: null, inicio: null, fim: null });
+    // O botão some com os filtros; o foco vai para a aba em que a pessoa está.
+    this.focarDepois(['.abas__aba[aria-current]']);
+  }
+
+  private navegar(parametros: Record<string, string | null>): void {
+    void this.router.navigate([], {
+      relativeTo: this.rota,
+      queryParams: parametros,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ---- seleção ----
@@ -257,7 +363,7 @@ export class Aprovacao {
     this.selecionados.set(
       this.todosMarcados()
         ? new Set()
-        : new Set((this.pendentes() ?? []).slice(0, LOTE_MAX).map((p) => p.id)),
+        : new Set((this.lancamentos() ?? []).slice(0, LOTE_MAX).map((p) => p.id)),
     );
   }
 
@@ -270,7 +376,7 @@ export class Aprovacao {
   protected aprovarSelecionados(): void {
     const marcados = this.selecionados();
     // Na ordem da fila, não na ordem dos cliques.
-    const ids = (this.pendentes() ?? []).filter((p) => marcados.has(p.id)).map((p) => p.id);
+    const ids = (this.lancamentos() ?? []).filter((p) => marcados.has(p.id)).map((p) => p.id);
     this.aprovar(ids, true);
   }
 

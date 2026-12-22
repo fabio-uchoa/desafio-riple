@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -19,10 +20,12 @@ import { AprovacaoService } from './aprovacao.service.js';
 import {
   aprovarSchema,
   edicaoGestorSchema,
+  filtrosFilaSchema,
   recusarSchema,
   type EdicaoGestor,
   type EntradaAprovar,
   type EntradaRecusar,
+  type FiltrosFila,
 } from './dto.js';
 import { pessoaDaConta } from './pessoa-agindo.js';
 
@@ -36,9 +39,12 @@ export class AprovacaoController {
     @InjectDataSource() private readonly ds: DataSource,
   ) {}
 
-  @Get('pendentes')
-  async pendentes(@CurrentUser() usuario: Usuario) {
-    return this.aprovacao.pendentes(await pessoaDaConta(this.ds, usuario));
+  @Get()
+  async fila(
+    @CurrentUser() usuario: Usuario,
+    @Query({ schema: filtrosFilaSchema }) filtros: FiltrosFila,
+  ) {
+    return this.aprovacao.fila(await pessoaDaConta(this.ds, usuario), filtros);
   }
 
   @Post('aprovar')
