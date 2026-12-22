@@ -1,0 +1,485 @@
+<!-- Volta para a página de cima (C2 .voltar): a lista na criação, o detalhe da OS na edição. -->
+<a class="voltar" [routerLink]="voltarPara()"><svg appIcone="voltar"></svg>{{ textoVoltar() }}</a>
+
+<div class="cabecalho-pagina">
+  <div class="titulo">
+    <h1>
+      @if (osId) {
+        Editar OS
+        @if (original(); as os) {
+          <span class="titulo__numero">{{ os.numero }}</span>
+        }
+      } @else {
+        Nova ordem de serviço
+      }
+    </h1>
+    @if (original(); as os) {
+      <span [class]="'situacao situacao--' + os.situacao">{{ rotulosSituacao[os.situacao] }}</span>
+    }
+  </div>
+</div>
+
+@if (carregando()) {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3, 4, 5]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+} @else if (erroCarga(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="carregar()">Tentar de novo</button>
+  </div>
+} @else if (estadoEdicao(); as situacao) {
+  <div class="alerta" role="alert">
+    <p class="alerta__texto">Esta OS está {{ situacao }} e não pode mais ser editada.</p>
+    <a class="botao" [routerLink]="voltarPara()">Ver a OS</a>
+  </div>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <fieldset class="grupo">
+      <legend>Identificação</legend>
+      <div class="grupo__corpo">
+        <div class="grupo__campos">
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-numero"
+              >Número da OS<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <input
+              id="campo-numero"
+              class="campo__controle"
+              type="text"
+              formControlName="numero"
+              autocomplete="off"
+              required
+              [attr.aria-invalid]="invalido('numero') ? 'true' : null"
+              [attr.aria-describedby]="descricao('numero', true)"
+            />
+            <p class="campo__ajuda" id="ajuda-numero">Exemplo: 12/2026.</p>
+            @if (erroDe('numero'); as msg) {
+              <p class="campo__erro" id="erro-numero">{{ msg }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-processoSei"
+              >Processo SEI<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <input
+              id="campo-processoSei"
+              class="campo__controle"
+              type="text"
+              formControlName="processoSei"
+              autocomplete="off"
+              required
+              [attr.aria-invalid]="invalido('processoSei') ? 'true' : null"
+              [attr.aria-describedby]="descricao('processoSei', true)"
+            />
+            <p class="campo__ajuda" id="ajuda-processoSei">Exemplo: 359.00000001/2026-01.</p>
+            @if (erroDe('processoSei'); as msg) {
+              <p class="campo__erro" id="erro-processoSei">{{ msg }}</p>
+            }
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="grupo">
+      <legend>Vínculos</legend>
+      @if (travado()) {
+        <!-- DN-07: o motivo da trava fica ao lado dos campos travados e entra na descrição deles. -->
+        <p class="grupo__descricao" id="ajuda-alocados">
+          Há pessoas alocadas nesta OS. Para trocar contrato, projeto ou ESP, remova as alocações
+          antes.
+        </p>
+      }
+      <div class="grupo__corpo">
+        <div class="grupo__campos">
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-contratoId"
+              >Contrato<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <select
+              id="campo-contratoId"
+              class="campo__controle"
+              formControlName="contratoId"
+              required
+              [attr.aria-invalid]="invalido('contratoId') ? 'true' : null"
+              [attr.aria-describedby]="descricao('contratoId')"
+            >
+              <option value="">Selecione o contrato</option>
+              @for (c of contratos(); track c.id) {
+                <option [value]="c.id" [disabled]="contratoDesabilitado(c)">
+                  {{ c.numero }} · {{ c.fornecedor.razaoSocial
+                  }}{{ c.fornecedor.ativo ? '' : ' (fornecedor inativo)' }}
+                </option>
+              }
+            </select>
+            @if (erroDe('contratoId'); as msg) {
+              <p class="campo__erro" id="erro-contratoId">{{ msg }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-projetoId"
+              >Projeto<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <select
+              id="campo-projetoId"
+              class="campo__controle"
+              formControlName="projetoId"
+              required
+              [attr.aria-invalid]="invalido('projetoId') ? 'true' : null"
+              [attr.aria-describedby]="descricao('projetoId')"
+            >
+              <option value="">Selecione o projeto</option>
+              @for (p of projetos(); track p.id) {
+                <option [value]="p.id">{{ p.codigo }} · {{ p.nome }}</option>
+              }
+            </select>
+            @if (erroDe('projetoId'); as msg) {
+              <p class="campo__erro" id="erro-projetoId">{{ msg }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-espId"
+              >ESP<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <select
+              id="campo-espId"
+              class="campo__controle"
+              formControlName="espId"
+              required
+              [attr.aria-invalid]="invalido('espId') ? 'true' : null"
+              [attr.aria-describedby]="descricao('espId')"
+            >
+              <option value="">
+                {{ projetoEscolhido() ? 'Selecione a ESP' : 'Escolha antes o projeto' }}
+              </option>
+              @for (e of esps(); track e.id) {
+                <option [value]="e.id">{{ e.numero }} · {{ e.cliente }}</option>
+              }
+            </select>
+            @if (erroDe('espId'); as msg) {
+              <p class="campo__erro" id="erro-espId">{{ msg }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-unidadeId"
+              >Unidade<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <select
+              id="campo-unidadeId"
+              class="campo__controle"
+              formControlName="unidadeId"
+              required
+              [attr.aria-invalid]="invalido('unidadeId') ? 'true' : null"
+              [attr.aria-describedby]="descricao('unidadeId')"
+            >
+              <option value="">Selecione a unidade</option>
+              @for (u of unidades(); track u.id) {
+                <option [value]="u.id">{{ u.nome }}</option>
+              }
+            </select>
+            @if (erroDe('unidadeId'); as msg) {
+              <p class="campo__erro" id="erro-unidadeId">{{ msg }}</p>
+            }
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="grupo">
+      <legend>Vigência</legend>
+      <div class="grupo__corpo">
+        <div class="grupo__campos">
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-vigenciaInicio"
+              >Início<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <input
+              id="campo-vigenciaInicio"
+              class="campo__controle"
+              type="date"
+              formControlName="vigenciaInicio"
+              [attr.min]="vigenciaContrato()?.inicio ?? null"
+              [attr.max]="vigenciaContrato()?.fim ?? null"
+              required
+              [attr.aria-invalid]="invalido('vigenciaInicio') ? 'true' : null"
+              [attr.aria-describedby]="descricao('vigenciaInicio')"
+            />
+            @if (erroDe('vigenciaInicio'); as msg) {
+              <p class="campo__erro" id="erro-vigenciaInicio">{{ msg }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="campo-vigenciaFim"
+              >Fim<span class="campo__obrigatorio" aria-hidden="true">*</span></label
+            >
+            <input
+              id="campo-vigenciaFim"
+              class="campo__controle"
+              type="date"
+              formControlName="vigenciaFim"
+              [attr.min]="vigenciaContrato()?.inicio ?? null"
+              [attr.max]="vigenciaContrato()?.fim ?? null"
+              required
+              [attr.aria-invalid]="invalido('vigenciaFim') ? 'true' : null"
+              [attr.aria-describedby]="descricao('vigenciaFim')"
+            />
+            @if (erroDe('vigenciaFim'); as msg) {
+              <p class="campo__erro" id="erro-vigenciaFim">{{ msg }}</p>
+            }
+          </div>
+        </div>
+        @if (vigenciaContrato(); as vigencia) {
+          <p class="campo__ajuda ajuda-vigencia" id="ajuda-vigencia">{{ vigencia.texto }}</p>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="grupo">
+      <legend>Itens</legend>
+      @if (!contratoEscolhido()) {
+        <p class="grupo__descricao">Escolha o contrato para ver os itens que ele oferece.</p>
+      }
+      <div class="grupo__corpo">
+        @if (contratoEscolhido()) {
+          <!-- Chave da barra fina de "Disponível no contrato": cobalto é o que esta OS pede, o
+               claro contornado é o que continua livre no item, como o "Livre" do detalhe. Fica
+               fora da tabela para valer também no celular, onde o cabeçalho some. Cada barra já
+               diz o mesmo em texto no aria-label. -->
+          <ul class="chave chave-itens" aria-label="Legenda da barra de disponível">
+            <li class="chave__item"><i class="amostra amostra--consumo"></i>Esta OS</li>
+            <li class="chave__item"><i class="amostra amostra--livre"></i>Disponível</li>
+          </ul>
+        }
+        <div class="folha">
+          <div class="tabela-rolagem" role="region" aria-label="Itens da OS" tabindex="0">
+            <table class="tabela tabela--empilhada tabela-itens" role="table">
+              <caption class="visualmente-oculto">
+                Itens do contrato e horas pedidas nesta OS
+              </caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Item do contrato</th>
+                  <th role="columnheader" scope="col" class="numero">Horas</th>
+                  <th role="columnheader" scope="col" class="numero coluna-disponivel">
+                    Disponível no contrato
+                  </th>
+                  <th role="columnheader" scope="col" class="numero coluna-valor">Valor do item</th>
+                  <th role="columnheader" scope="col">
+                    <span class="visualmente-oculto">Ações</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (linha of linhas(); track linha.grupo; let i = $index) {
+                  <tr class="linha-item" role="row" [formGroup]="linha.grupo">
+                    <td class="coluna-item" role="cell">
+                      <!-- No celular o cabeçalho da tabela some: o rótulo do select aparece aqui.
+                           Em tela larga quem rotula é o <th>, e este fica escondido. -->
+                      <label class="rotulo-celular" [for]="'item-' + i + '-itemContratoId'"
+                        >Item do contrato</label
+                      >
+                      <select
+                        class="campo__controle"
+                        [id]="'item-' + i + '-itemContratoId'"
+                        formControlName="itemContratoId"
+                        required
+                        [attr.aria-label]="'Item do contrato, linha ' + (i + 1)"
+                        [attr.aria-invalid]="
+                          invalidoItem(linha.grupo, 'itemContratoId') ? 'true' : null
+                        "
+                        [attr.aria-describedby]="descricaoItem(linha, i)"
+                      >
+                        <option value="">Selecione o item</option>
+                        @for (it of itensDoContrato(); track it.id) {
+                          <option [value]="it.id" [disabled]="escolhidoEmOutra(linha.grupo, it.id)">
+                            {{ it.perfil }}
+                          </option>
+                        }
+                      </select>
+                      @if (linha.textoAlocados; as texto) {
+                        <p class="campo__ajuda" [id]="'alocados-item-' + i">{{ texto }}</p>
+                      }
+                      @if (erroDoItem(linha.grupo, 'itemContratoId'); as msg) {
+                        <p class="campo__erro" [id]="'erro-item-' + i + '-itemContratoId'">
+                          {{ msg }}
+                        </p>
+                      }
+                    </td>
+                    <td class="numero coluna-horas" role="cell" data-rotulo="Horas">
+                      <input
+                        [id]="'item-' + i + '-horas'"
+                        class="campo__controle campo__controle--numero"
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        formControlName="horas"
+                        aria-required="true"
+                        [attr.aria-label]="'Horas, linha ' + (i + 1)"
+                        [attr.aria-invalid]="invalidoItem(linha.grupo, 'horas') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          invalidoItem(linha.grupo, 'horas') ? 'erro-item-' + i + '-horas' : null
+                        "
+                      />
+                      @if (erroDoItem(linha.grupo, 'horas'); as msg) {
+                        <p class="campo__erro" [id]="'erro-item-' + i + '-horas'">{{ msg }}</p>
+                      }
+                    </td>
+                    <td
+                      class="numero coluna-texto coluna-disponivel"
+                      role="cell"
+                      data-rotulo="Disponível no contrato"
+                    >
+                      <span class="disponivel">
+                        <span>{{ linha.disponivel }}</span>
+                        @if (linha.pedido; as pedido) {
+                          <!-- Barra fina de distribuição: a parte do disponível que esta linha
+                               pede e, depois dela, o livre (o resto da .barra--partes, claro e
+                               contornado, que é a amostra "Disponível"). O texto vai no aria-label. -->
+                          <span
+                            class="barra barra--partes barra--fina"
+                            role="img"
+                            [attr.aria-label]="pedido.texto"
+                          >
+                            <!-- Pedido pequeno (7,25 h de 1.840 h) continua visível: 2px, como no
+                                 esboço. Sem pedido, a parte sai do fluxo para o vão de 2px entre
+                                 as partes não sobrar na ponta do livre. -->
+                            <span
+                              class="barra__parte"
+                              [style.width.%]="pedido.largura"
+                              [style.min-width.px]="pedido.largura > 0 ? 2 : null"
+                              [hidden]="pedido.largura === 0"
+                            ></span>
+                          </span>
+                        }
+                      </span>
+                    </td>
+                    <td
+                      class="numero coluna-texto coluna-valor"
+                      role="cell"
+                      data-rotulo="Valor do item"
+                    >
+                      {{ linha.valor }}
+                    </td>
+                    <!-- Sem data-rotulo: no celular o botão diz o que faz, não precisa de "Ações". -->
+                    <td class="coluna-acao" role="cell">
+                      <button
+                        type="button"
+                        class="botao"
+                        [id]="'remover-item-' + i"
+                        (click)="removerItem(i)"
+                      >
+                        Remover<span class="visualmente-oculto"> item da linha {{ i + 1 }}</span>
+                      </button>
+                    </td>
+                  </tr>
+                  @if (pendencia(); as p) {
+                    @if (p.grupo === linha.grupo) {
+                      <tr class="linha-confirmacao" role="row">
+                        <td colspan="5" role="cell">
+                          <div
+                            class="confirmacao confirmacao--perigo"
+                            role="group"
+                            aria-labelledby="confirmacao-item"
+                            tabindex="-1"
+                          >
+                            <p id="confirmacao-item">{{ textoPendencia(p) }}</p>
+                            <div class="confirmacao__acoes">
+                              <button
+                                type="button"
+                                class="botao botao--perigo-cheio"
+                                (click)="confirmarPendencia()"
+                              >
+                                {{
+                                  p.acao === 'remover'
+                                    ? 'Sim, remover o item'
+                                    : 'Sim, trocar o item'
+                                }}
+                              </button>
+                              <button type="button" class="botao" (click)="voltarDaPendencia()">
+                                Voltar
+                              </button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  }
+                }
+              </tbody>
+              <tfoot role="rowgroup">
+                <tr class="linha-adicionar" role="row">
+                  <td colspan="5" role="cell">
+                    <button
+                      type="button"
+                      id="adicionar-item"
+                      class="botao"
+                      [disabled]="!contratoEscolhido()"
+                      (click)="adicionarItem()"
+                    >
+                      <svg appIcone="mais"></svg>Adicionar item
+                    </button>
+                  </td>
+                </tr>
+                <tr class="linha-total" role="row">
+                  <th role="rowheader" scope="row">Total da OS</th>
+                  <td class="numero coluna-horas" role="cell">
+                    <span class="numero-grande numero-grande--pequeno" id="horas-total-os"
+                      ><span class="numero-grande__valor">{{ totais().horas }}</span
+                      >&ngsp;<span class="numero-grande__unidade">h</span></span
+                    >
+                  </td>
+                  <td class="coluna-vazia" role="cell"></td>
+                  <td class="numero" role="cell">
+                    <span class="numero-grande numero-grande--pequeno" id="valor-total-os"
+                      ><span class="numero-grande__unidade">R$</span>&ngsp;<span
+                        class="numero-grande__valor"
+                        >{{ totais().valor }}</span
+                      ></span
+                    >
+                  </td>
+                  <td class="coluna-vazia" role="cell"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+        <p class="saldo-esp">
+          Saldo disponível da ESP <strong id="saldo-esp">{{ saldoEsp() }}</strong>
+        </p>
+        @if (avisoReservado(); as aviso) {
+          <p class="campo__ajuda">{{ aviso }}</p>
+        }
+      </div>
+    </fieldset>
+
+    <div class="formulario__fim">
+      <!-- O 422 fica junto do Salvar, que é onde o gestor está olhando quando ele chega. -->
+      @if (erroServidor(); as mensagem) {
+        <div class="alerta alerta--erro" role="alert">
+          <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+        </div>
+      }
+      <div class="formulario__acoes">
+        <button
+          type="submit"
+          class="botao botao--principal"
+          [disabled]="salvando()"
+          [attr.aria-busy]="salvando() ? 'true' : null"
+        >
+          {{ salvando() ? 'Salvando...' : 'Salvar OS' }}
+        </button>
+        <a
+          class="botao"
+          [routerLink]="salvando() ? null : voltarPara()"
+          [attr.aria-disabled]="salvando() ? 'true' : null"
+          [attr.tabindex]="salvando() ? -1 : null"
+          [attr.role]="salvando() ? 'link' : null"
+          >Voltar sem salvar</a
+        >
+      </div>
+    </div>
+  </form>
+}

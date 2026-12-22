@@ -1,0 +1,72 @@
+// Barra arredondada (C2): trilho cinza preenchido, sem contorno, com raio de 3px; o overflow
+// recorta as partes nas pontas. A barra é desenho: o número vai sempre em texto ao lado, ou a
+// barra leva role="img" e aria-label.
+//
+// Consumo simples (trilho cinza): o cobalto é o consumido.
+// <span class="barra" role="img" aria-label="36% consumido">
+//   <span class="barra__parte" style="width: 36%"></span>
+// </span>
+//
+// Saldo das horas (--saldo): a barra mede as horas totais, o cobalto é o consumido e o azul
+// claro do fundo é o saldo. A largura da barra pode ser proporcional às horas da OS.
+// <span class="barra barra--saldo barra--grossa" style="width: 64%" role="img" aria-label="...">
+//   <span class="barra__parte" style="width: 36%"></span>
+// </span>
+//
+// Distribuição (--partes): esta OS, outras OS e o livre, separados por 2px. O resto da barra,
+// depois das partes, é o livre (claro, contorno leve); não precisa de parte para ele.
+// <span class="barra barra--partes barra--grossa" role="img" aria-label="Esta OS 12%, outras OS 8%, livre 80%">
+//   <span class="barra__parte" style="width: 12%"></span>
+//   <span class="barra__parte barra__parte--outras" style="width: 8%"></span>
+// </span>
+//
+// Prazo decorrido: <span class="barra barra--tempo">...</span> (parte em grafite).
+.barra {
+  display: flex;
+  width: 100%;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: var(--raio-barra);
+  background: var(--cor-trilho);
+}
+
+.barra__parte {
+  flex: none;
+  max-width: 100%;
+  height: 100%;
+  background: var(--cor-serie-consumo);
+}
+
+.barra__parte--outras {
+  background: var(--cor-serie-outras);
+}
+
+.barra--tempo .barra__parte {
+  background: var(--cor-serie-tempo);
+}
+
+.barra--saldo {
+  background: var(--cor-saldo);
+}
+
+.barra--partes {
+  gap: 2px;
+  background: none;
+
+  // O que sobra depois das partes: o livre.
+  &::after {
+    content: '';
+    flex: 1 0 0;
+    min-width: 0;
+    background: var(--cor-livre);
+    box-shadow: inset 0 0 0 1px var(--cor-livre-borda);
+  }
+}
+
+.barra--fina {
+  height: 6px;
+}
+
+.barra--grossa {
+  height: 1rem;
+}

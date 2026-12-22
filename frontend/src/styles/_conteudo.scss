@@ -1,0 +1,49 @@
+// Área de trabalho: o papel branco frio ao lado do casco (C2 .area).
+.conteudo {
+  min-width: 0;
+  width: 100%;
+  max-width: 100rem;
+  padding: 1.875rem var(--esp-12) var(--esp-8);
+}
+
+// Título da página (h1) com as ações à direita (ex.: "Nova OS").
+.cabecalho-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4) var(--esp-6);
+  margin-bottom: var(--esp-5);
+}
+
+.cabecalho-pagina__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+// Volta para a página de cima, acima do título (C2 .voltar). O ícone "voltar" é a seta
+// para a esquerda; a margem negativa alinha a ponta dela com a borda do texto abaixo.
+// <a class="voltar" routerLink="/ordens-servico"><svg appIcone="voltar"></svg>Ordens de serviço</a>
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  margin: 0 0 0.875rem -3px;
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--cor-texto);
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 48rem) {
+  .conteudo {
+    padding: var(--esp-5) var(--esp-4) var(--esp-8);
+  }
+}

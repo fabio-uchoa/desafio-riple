@@ -1,0 +1,45 @@
+// Situação da OS (C2 .est): ponto redondo de 8px mais o texto em peso 500, na cor do estado.
+// O texto diz a situação; a cor só reforça. Cancelada: ponto cinza claro e texto secundário.
+// <span class="situacao situacao--ativa">Ativa</span>
+//
+// Duas variáveis para modificadores locais (ex.: a tela de situação dos serviços):
+//   --situacao-ponto: cor do ponto (sem ela, --cor-texto-3);
+//   --situacao-texto: cor do texto (sem ela, a cor herdada).
+// .situacao--respondendo { --situacao-ponto: var(--cor-ativa-ponto); --situacao-texto: var(--cor-ativa-texto); }
+.situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+  color: var(--situacao-texto, currentColor);
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--situacao-ponto, var(--cor-texto-3));
+  }
+}
+
+.situacao--ativa {
+  --situacao-ponto: var(--cor-ativa-ponto);
+  --situacao-texto: var(--cor-ativa-texto);
+}
+
+.situacao--suspensa {
+  --situacao-ponto: var(--cor-suspensa-ponto);
+  --situacao-texto: var(--cor-suspensa-texto);
+}
+
+.situacao--concluida {
+  --situacao-ponto: var(--cor-concluida-ponto);
+  --situacao-texto: var(--cor-concluida-texto);
+}
+
+.situacao--cancelada {
+  --situacao-ponto: var(--cor-cancelada-ponto);
+  --situacao-texto: var(--cor-texto-2);
+}

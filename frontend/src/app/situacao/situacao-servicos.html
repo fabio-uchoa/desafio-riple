@@ -1,0 +1,35 @@
+<div class="cabecalho-pagina">
+  <h1>Situação dos serviços</h1>
+</div>
+
+<section class="servicos" aria-label="Situação dos serviços">
+  @if (servicos(); as lista) {
+    <dl class="servicos__lista">
+      @for (s of lista; track s.nome) {
+        <div class="servico">
+          <dt class="servico__nome">{{ s.nome }}</dt>
+          <dd class="servico__estado">
+            <!-- Ponto de cor e o texto na cor do estado: a cor só reforça o que o texto diz. -->
+            <span
+              class="situacao"
+              [class.situacao--respondendo]="s.situacao === 'ok'"
+              [class.situacao--fora]="s.situacao === 'indisponivel'"
+              [class.situacao--desconhecido]="s.situacao === 'desconhecido'"
+              >{{ rotulo(s.situacao) }}</span
+            >
+          </dd>
+        </div>
+      }
+    </dl>
+    @if (bancoDesconhecido()) {
+      <p class="servicos__nota">Sem resposta da API, não há como saber se o banco está no ar.</p>
+    }
+    @if (consultadoEm(); as c) {
+      <p class="servicos__consulta">
+        Consultado às <time [attr.datetime]="c.iso">{{ c.hora }}</time>
+      </p>
+    }
+  } @else {
+    <p class="servicos__consultando" aria-busy="true">Consultando...</p>
+  }
+</section>

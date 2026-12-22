@@ -1,0 +1,71 @@
+// Situação dos serviços (C2): o h1 da página e uma linha por serviço, separadas por fios, sem
+// caixa. O nome fica à esquerda, na voz dos títulos de seção, e a situação à direita: ponto mais
+// texto na cor do estado, como a da OS. O desenho vem do .situacao global; as três situações de
+// serviço só trocam as variáveis --situacao-ponto e --situacao-texto.
+
+.servicos {
+  max-width: 40rem;
+}
+
+// Fio de cima e de baixo no tom das seções; entre os serviços, o fio claro das linhas da tabela.
+.servicos__lista {
+  border-block: 1px solid var(--cor-fio);
+}
+
+.servico {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-6);
+  padding: var(--esp-4) 0;
+}
+
+.servico + .servico {
+  border-top: 1px solid var(--cor-fio-2);
+}
+
+.servico__nome {
+  font-size: var(--fonte-lg);
+  font-stretch: var(--largura-secao);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.006em;
+}
+
+.servico__estado {
+  font-size: 0.9375rem;
+}
+
+// Respondendo: o verde da OS ativa, no ponto e no texto.
+.situacao--respondendo {
+  --situacao-ponto: var(--cor-ativa-ponto);
+  --situacao-texto: var(--cor-ativa-texto);
+}
+
+// Fora do ar: o vermelho de estado crítico, no ponto e no texto.
+.situacao--fora {
+  --situacao-ponto: var(--cor-critico);
+  --situacao-texto: var(--cor-critico-texto);
+}
+
+// Desconhecido (o banco quando a API não responde): sem cor de estado, como a OS cancelada,
+// ponto cinza claro e texto secundário. Não é "fora do ar", é "não sei".
+.situacao--desconhecido {
+  --situacao-ponto: var(--cor-cancelada-ponto);
+  --situacao-texto: var(--cor-texto-2);
+}
+
+.servicos__nota,
+.servicos__consulta,
+.servicos__consultando {
+  margin-top: var(--esp-3);
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+}
+
+.servicos__consulta time {
+  font-weight: var(--peso-medio);
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto);
+}

@@ -1,0 +1,987 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T05:17:08Z",
+  "title": "Design System: Desafio Riple",
+  "extensions": {
+    "colorMeta": {
+      "casco": {
+        "role": "secondary",
+        "displayName": "Grafite do Casco",
+        "canonical": "#161a20",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222428",
+          "#3c4046",
+          "#595e65",
+          "#797e85",
+          "#9a9fa6",
+          "#c1c4ca",
+          "#eceff2"
+        ]
+      },
+      "casco-hover": {
+        "role": "secondary",
+        "displayName": "Grafite Aceso",
+        "canonical": "#252b34",
+        "tonalRamp": [
+          "#090b0e",
+          "#21242a",
+          "#3b4048",
+          "#575e68",
+          "#777e88",
+          "#989fa9",
+          "#bfc4cc",
+          "#eceff3"
+        ]
+      },
+      "casco-fio": {
+        "role": "secondary",
+        "displayName": "Fio do Casco",
+        "canonical": "#2c333d",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242a",
+          "#3a4049",
+          "#575e69",
+          "#767e89",
+          "#989faa",
+          "#bfc5cd",
+          "#ebeff3"
+        ]
+      },
+      "casco-texto": {
+        "role": "secondary",
+        "displayName": "Branco do Casco",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#7d7d7d",
+          "#9e9e9e",
+          "#c4c4c4",
+          "#eeeeee"
+        ]
+      },
+      "casco-texto-2": {
+        "role": "secondary",
+        "displayName": "Névoa do Casco",
+        "canonical": "#a9b1bd",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242a",
+          "#3a4049",
+          "#575e69",
+          "#767e89",
+          "#989fa9",
+          "#bfc4cc",
+          "#eceff3"
+        ]
+      },
+      "acao": {
+        "role": "primary",
+        "displayName": "Cobalto",
+        "canonical": "#1652c8",
+        "tonalRamp": [
+          "#000827",
+          "#001c5d",
+          "#033495",
+          "#1853c6",
+          "#3976ec",
+          "#679cff",
+          "#a5c5fe",
+          "#e6efff"
+        ]
+      },
+      "acao-escura": {
+        "role": "primary",
+        "displayName": "Cobalto Fundo",
+        "canonical": "#0f43a8",
+        "tonalRamp": [
+          "#010924",
+          "#031e57",
+          "#0d388b",
+          "#2356bb",
+          "#4278e0",
+          "#6b9cf9",
+          "#a5c5fe",
+          "#e7effe"
+        ]
+      },
+      "acao-texto": {
+        "role": "primary",
+        "displayName": "Branco sobre Cobalto",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#7d7d7d",
+          "#9e9e9e",
+          "#c4c4c4",
+          "#eeeeee"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Papel Frio",
+        "canonical": "#f4f5f7",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3f4041",
+          "#5d5e5f",
+          "#7c7d7f",
+          "#9d9ea0",
+          "#c3c4c5",
+          "#eeeeef"
+        ]
+      },
+      "folha": {
+        "role": "neutral",
+        "displayName": "Folha Branca",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#7d7d7d",
+          "#9e9e9e",
+          "#c4c4c4",
+          "#eeeeee"
+        ]
+      },
+      "th": {
+        "role": "neutral",
+        "displayName": "Cabeçalho de Tabela",
+        "canonical": "#f9fafb",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#3f4040",
+          "#5d5e5e",
+          "#7c7d7e",
+          "#9e9e9f",
+          "#c3c4c5",
+          "#eeeeef"
+        ]
+      },
+      "texto": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#14181f",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#212429",
+          "#3c4047",
+          "#595e66",
+          "#787d86",
+          "#9a9fa7",
+          "#c1c4ca",
+          "#eceef2"
+        ]
+      },
+      "texto-2": {
+        "role": "neutral",
+        "displayName": "Tinta de Apoio",
+        "canonical": "#4a525e",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242b",
+          "#3a404a",
+          "#565e6a",
+          "#757e8b",
+          "#979fab",
+          "#bfc5cd",
+          "#ebeff4"
+        ]
+      },
+      "texto-3": {
+        "role": "neutral",
+        "displayName": "Tinta Apagada",
+        "canonical": "#626a76",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242b",
+          "#3a404a",
+          "#565e6a",
+          "#767e8a",
+          "#989faa",
+          "#bfc4cd",
+          "#ebeff4"
+        ]
+      },
+      "fio": {
+        "role": "neutral",
+        "displayName": "Fio",
+        "canonical": "#dadde3",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232427",
+          "#3e4044",
+          "#5b5e63",
+          "#7b7d83",
+          "#9c9ea3",
+          "#c2c4c8",
+          "#edeef0"
+        ]
+      },
+      "fio-2": {
+        "role": "neutral",
+        "displayName": "Fio Claro",
+        "canonical": "#e8eaee",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232426",
+          "#3e4042",
+          "#5c5e61",
+          "#7b7d81",
+          "#9d9ea2",
+          "#c3c4c6",
+          "#eeeef0"
+        ]
+      },
+      "sublinhado": {
+        "role": "neutral",
+        "displayName": "Sublinhado",
+        "canonical": "#b3bac5",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#212429",
+          "#3b4048",
+          "#585e68",
+          "#777e88",
+          "#999fa8",
+          "#c0c4cb",
+          "#eceff3"
+        ]
+      },
+      "botao-borda": {
+        "role": "neutral",
+        "displayName": "Borda de Botão",
+        "canonical": "#c5cad2",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222428",
+          "#3c4046",
+          "#5a5e65",
+          "#797e85",
+          "#9b9fa5",
+          "#c1c4c9",
+          "#edeef1"
+        ]
+      },
+      "botao-borda-hover": {
+        "role": "neutral",
+        "displayName": "Borda de Botão em Hover",
+        "canonical": "#a6aeb9",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242a",
+          "#3a4048",
+          "#575e68",
+          "#767e88",
+          "#989fa8",
+          "#bfc5cc",
+          "#eceff3"
+        ]
+      },
+      "botao-hover": {
+        "role": "neutral",
+        "displayName": "Hover de Botão",
+        "canonical": "#eef0f3",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3e4042",
+          "#5c5e60",
+          "#7c7d80",
+          "#9d9ea1",
+          "#c3c4c6",
+          "#eeeeef"
+        ]
+      },
+      "campo-borda": {
+        "role": "neutral",
+        "displayName": "Borda de Campo",
+        "canonical": "#858c97",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#21242a",
+          "#3b4048",
+          "#585e68",
+          "#777e88",
+          "#999fa8",
+          "#c0c4cc",
+          "#eceff3"
+        ]
+      },
+      "campo-borda-hover": {
+        "role": "neutral",
+        "displayName": "Borda de Campo em Hover",
+        "canonical": "#626a76",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242b",
+          "#3a404a",
+          "#565e6a",
+          "#767e8a",
+          "#989faa",
+          "#bfc4cd",
+          "#ebeff4"
+        ]
+      },
+      "linha-hover": {
+        "role": "neutral",
+        "displayName": "Hover de Linha",
+        "canonical": "#f8f9fb",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3f4041",
+          "#5d5e5f",
+          "#7c7d7f",
+          "#9d9ea0",
+          "#c3c4c5",
+          "#eeeeef"
+        ]
+      },
+      "serie-outras": {
+        "role": "serie",
+        "displayName": "Cinza de Outras OS",
+        "canonical": "#7d8694",
+        "tonalRamp": [
+          "#090b0f",
+          "#20242b",
+          "#39404b",
+          "#565e6b",
+          "#757e8b",
+          "#979fab",
+          "#bec5ce",
+          "#ebeff4"
+        ]
+      },
+      "serie-tempo": {
+        "role": "serie",
+        "displayName": "Grafite do Tempo",
+        "canonical": "#2a3038",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#212429",
+          "#3b4047",
+          "#585e67",
+          "#777e87",
+          "#999fa7",
+          "#c0c4cb",
+          "#eceff2"
+        ]
+      },
+      "trilho": {
+        "role": "serie",
+        "displayName": "Trilho",
+        "canonical": "#e6e8ec",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232426",
+          "#3e4042",
+          "#5c5e61",
+          "#7b7d81",
+          "#9d9ea2",
+          "#c3c4c6",
+          "#eeeef0"
+        ]
+      },
+      "saldo": {
+        "role": "serie",
+        "displayName": "Saldo Azul-Claro",
+        "canonical": "#cddaf0",
+        "tonalRamp": [
+          "#080b10",
+          "#1e242e",
+          "#37404f",
+          "#535e71",
+          "#727e91",
+          "#959fb1",
+          "#bcc5d2",
+          "#eaeff7"
+        ]
+      },
+      "saldo-borda": {
+        "role": "serie",
+        "displayName": "Contorno do Saldo",
+        "canonical": "#aebfe0",
+        "tonalRamp": [
+          "#070b13",
+          "#1c2434",
+          "#344057",
+          "#4f5e7a",
+          "#6e7d9c",
+          "#919fba",
+          "#bac4d9",
+          "#e8effb"
+        ]
+      },
+      "livre": {
+        "role": "serie",
+        "displayName": "Livre",
+        "canonical": "#eef0f3",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3e4042",
+          "#5c5e60",
+          "#7c7d80",
+          "#9d9ea1",
+          "#c3c4c6",
+          "#eeeeef"
+        ]
+      },
+      "livre-borda": {
+        "role": "serie",
+        "displayName": "Contorno do Livre",
+        "canonical": "#b6bdc8",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#212429",
+          "#3b4048",
+          "#585e68",
+          "#777e88",
+          "#999fa8",
+          "#c0c4cb",
+          "#eceff3"
+        ]
+      },
+      "ativa-ponto": {
+        "role": "estado",
+        "displayName": "Verde Ativa",
+        "canonical": "#2e9e55",
+        "tonalRamp": [
+          "#001003",
+          "#012d11",
+          "#034e22",
+          "#037134",
+          "#24944d",
+          "#5db475",
+          "#98d6a5",
+          "#d7f9dd"
+        ]
+      },
+      "ativa-texto": {
+        "role": "estado",
+        "displayName": "Texto Ativa",
+        "canonical": "#1d6b38",
+        "tonalRamp": [
+          "#000f04",
+          "#002d11",
+          "#084d24",
+          "#236e3c",
+          "#478f5b",
+          "#71af80",
+          "#a4d2ad",
+          "#ddf6e1"
+        ]
+      },
+      "suspensa-ponto": {
+        "role": "estado",
+        "displayName": "Âmbar Suspensa",
+        "canonical": "#c27c00",
+        "tonalRamp": [
+          "#140800",
+          "#351e00",
+          "#5a3701",
+          "#825202",
+          "#ac6e02",
+          "#cd9042",
+          "#e9bb85",
+          "#ffebd5"
+        ]
+      },
+      "suspensa-texto": {
+        "role": "estado",
+        "displayName": "Texto Suspensa",
+        "canonical": "#8a5300",
+        "tonalRamp": [
+          "#150800",
+          "#361e00",
+          "#5c3600",
+          "#845002",
+          "#a86f2e",
+          "#c6935d",
+          "#e3bc95",
+          "#ffebd7"
+        ]
+      },
+      "concluida-ponto": {
+        "role": "estado",
+        "displayName": "Grafite Concluída",
+        "canonical": "#3a414b",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242a",
+          "#3a4049",
+          "#575e69",
+          "#767e89",
+          "#989fa9",
+          "#bfc5cc",
+          "#eceff3"
+        ]
+      },
+      "concluida-texto": {
+        "role": "estado",
+        "displayName": "Texto Concluída",
+        "canonical": "#3a414b",
+        "tonalRamp": [
+          "#090b0e",
+          "#20242a",
+          "#3a4049",
+          "#575e69",
+          "#767e89",
+          "#989fa9",
+          "#bfc5cc",
+          "#eceff3"
+        ]
+      },
+      "cancelada-ponto": {
+        "role": "estado",
+        "displayName": "Cinza Cancelada",
+        "canonical": "#b6bdc8",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#212429",
+          "#3b4048",
+          "#585e68",
+          "#777e88",
+          "#999fa8",
+          "#c0c4cb",
+          "#eceff3"
+        ]
+      },
+      "atencao-texto": {
+        "role": "estado",
+        "displayName": "Atenção",
+        "canonical": "#8a5300",
+        "tonalRamp": [
+          "#150800",
+          "#361e00",
+          "#5c3600",
+          "#845002",
+          "#a86f2e",
+          "#c6935d",
+          "#e3bc95",
+          "#ffebd7"
+        ]
+      },
+      "critico": {
+        "role": "estado",
+        "displayName": "Crítico",
+        "canonical": "#c8281c",
+        "tonalRamp": [
+          "#1f0000",
+          "#4b0000",
+          "#7d0100",
+          "#b10802",
+          "#d83e2f",
+          "#f56f5d",
+          "#ffab9e",
+          "#ffe9e5"
+        ]
+      },
+      "critico-texto": {
+        "role": "estado",
+        "displayName": "Texto Crítico",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "#1f0000",
+          "#4b0100",
+          "#7c0200",
+          "#ac1d12",
+          "#d24637",
+          "#f07463",
+          "#ffab9e",
+          "#fee9e5"
+        ]
+      },
+      "critico-escuro": {
+        "role": "estado",
+        "displayName": "Crítico Fundo",
+        "canonical": "#8f1c13",
+        "tonalRamp": [
+          "#1d0201",
+          "#480704",
+          "#76170f",
+          "#a13126",
+          "#c65446",
+          "#e47d6e",
+          "#fcada0",
+          "#fee9e6"
+        ]
+      },
+      "critico-fundo": {
+        "role": "estado",
+        "displayName": "Faixa de Erro",
+        "canonical": "#fdf3f2",
+        "tonalRamp": [
+          "#0d0b0a",
+          "#272322",
+          "#453e3d",
+          "#645b5b",
+          "#847b7a",
+          "#a49c9b",
+          "#c8c2c2",
+          "#f1eded"
+        ]
+      },
+      "critico-borda": {
+        "role": "estado",
+        "displayName": "Borda da Faixa de Erro",
+        "canonical": "#e3aaa4",
+        "tonalRamp": [
+          "#140706",
+          "#361b19",
+          "#5b3330",
+          "#7f4e4a",
+          "#a26e69",
+          "#c0918c",
+          "#dfbab6",
+          "#fee9e6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "titulo-os": {
+        "displayName": "Display",
+        "purpose": "Título do detalhe, \"OS 2/2026\": \"OS\" em peso 300 e o número estreito e pesado; 3.5rem abaixo de 48rem."
+      },
+      "conta-valor": {
+        "displayName": "Conta",
+        "purpose": "Termos da conta da lista (quantidade de OS, alocadas, consumidas, saldo); 3.5rem até 86rem e 2.75rem até 72rem."
+      },
+      "conta-valor-media": {
+        "displayName": "Conta média",
+        "purpose": "Termos da conta do detalhe (alocadas, consumidas, saldo, dias); 3.25rem até 86rem e 2.5rem até 72rem."
+      },
+      "conta-unidade": {
+        "displayName": "Unidade da conta",
+        "purpose": "\"h\" ou \"dias\" ao lado do valor, em tinta de apoio; 1.625rem na conta média."
+      },
+      "conta-operador": {
+        "displayName": "Sinais da conta",
+        "purpose": "Os sinais − e = entre os termos, leves e em tinta apagada; somem abaixo de 72rem."
+      },
+      "titulo": {
+        "displayName": "Headline",
+        "purpose": "O h1 de cada página."
+      },
+      "numero-sm": {
+        "displayName": "Número médio",
+        "purpose": "Horas por item, percentual do prazo x consumo, contagem por situação e total do formulário."
+      },
+      "marca": {
+        "displayName": "Marca",
+        "purpose": "\"Desafio Riple\" no topo do casco."
+      },
+      "numero-curto": {
+        "displayName": "Número curto",
+        "purpose": "Número da OS na tabela e no gráfico; a mesma voz escreve data do casco e contagens."
+      },
+      "secao": {
+        "displayName": "Title",
+        "purpose": "h2 de seção, legend de grupo e nome de serviço."
+      },
+      "navegacao": {
+        "displayName": "Navegação",
+        "purpose": "Links do casco; o ativo em peso 600."
+      },
+      "corpo": {
+        "displayName": "Body",
+        "purpose": "Texto, células, abas e rótulo da conta."
+      },
+      "dado": {
+        "displayName": "Dado",
+        "purpose": "Células numéricas de tabela, alinhadas à direita."
+      },
+      "botao": {
+        "displayName": "Botão",
+        "purpose": "Texto de botão; o principal em peso 600."
+      },
+      "rotulo": {
+        "displayName": "Label",
+        "purpose": "Rótulo de campo."
+      },
+      "cabecalho-tabela": {
+        "displayName": "Cabeçalho de tabela",
+        "purpose": "O th em caixa normal sobre #f9fafb e o rótulo da tabela empilhada."
+      },
+      "apoio": {
+        "displayName": "Apoio",
+        "purpose": "small, ajuda de campo, legendas, chave e segunda linha de célula."
+      }
+    },
+    "shadows": [
+      {
+        "name": "contorno-saldo",
+        "value": "inset 0 0 0 1px var(--cor-saldo-borda)",
+        "purpose": "Contorno interno (não elevação) da amostra de saldo e das barras de horas por item, para o azul-claro não sumir no papel."
+      },
+      {
+        "name": "contorno-livre",
+        "value": "inset 0 0 0 1px var(--cor-livre-borda)",
+        "purpose": "Contorno interno do livre na barra de partes e das amostras de livre e de trilho vazio."
+      },
+      {
+        "name": "contorno-devolvida",
+        "value": "inset 0 0 0 1px var(--cor-fio)",
+        "purpose": "Contorno interno da hachura de horas devolvidas (OS cancelada)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transicao",
+        "value": "140ms",
+        "purpose": "Duração única das transições de cor, fundo e borda (botões, links, abas, campos, linhas de tabela, links do casco)."
+      },
+      {
+        "name": "curva",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Saída exponencial de todas as transições."
+      },
+      {
+        "name": "esqueleto-pulso",
+        "value": "1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate, até opacity 0.45",
+        "purpose": "Linhas do esqueleto enquanto a tabela carrega."
+      },
+      {
+        "name": "movimento-reduzido",
+        "value": "prefers-reduced-motion: reduce -> transition: none; animation: none",
+        "purpose": "Desliga toda transição e animação."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "celular",
+        "value": "48rem",
+        "purpose": "max-width: casco vira barra no topo com pílulas, tabelas empilham ou viram cartão, grupos em uma coluna."
+      },
+      {
+        "name": "conta-grade",
+        "value": "72rem",
+        "purpose": "max-width: a conta perde sinais e divisor e vira grade de termos."
+      },
+      {
+        "name": "conta-compacta",
+        "value": "86rem",
+        "purpose": "max-width: a conta encolhe (3.5rem e 3.25rem) e continua em linha; células da lista com 10px de respiro."
+      },
+      {
+        "name": "detalhe-uma-coluna",
+        "value": "75rem",
+        "purpose": "max-width: prazo x consumo e horas por item empilham; vínculos em duas colunas."
+      },
+      {
+        "name": "lista-visao",
+        "value": "52rem",
+        "purpose": "container max-width: \"Horas por OS\" e \"Por situação\" empilham."
+      },
+      {
+        "name": "detalhe-cabecalho",
+        "value": "53rem",
+        "purpose": "container max-width: título, meta e ações do detalhe na ordem do DOM."
+      },
+      {
+        "name": "parte-empilhada",
+        "value": "52rem",
+        "purpose": "container max-width: a tabela de partes empilha e a chave sobe para o cabeçalho da seção."
+      },
+      {
+        "name": "prazo-estreito",
+        "value": "26rem",
+        "purpose": "container max-width: prazo x consumo com coluna de nome de 5.5rem e percentual de 1.375rem."
+      },
+      {
+        "name": "formulario-rotulo",
+        "value": "60rem",
+        "purpose": "container min-width: legenda do grupo numa coluna de 12rem à esquerda."
+      },
+      {
+        "name": "formulario-cabecalhos",
+        "value": "66rem",
+        "purpose": "container min-width: cabeçalhos das colunas de número em uma linha."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "botao-principal",
+      "description": "Ação principal em cobalto (Nova OS, Salvar OS, Concluir), com ícone de traço antes do texto quando cria.",
+      "html": "<button type=\"button\" class=\"ds-botao ds-botao--principal\"><svg class=\"ds-icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Nova OS</button>",
+      "css": ".ds-botao { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 2.5rem; padding: 0 1rem; border: 1px solid var(--cor-botao-borda, #c5cad2); border-radius: 6px; background: var(--cor-folha, #ffffff); color: var(--cor-texto, #14181f); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.875rem; font-stretch: 100%; font-weight: 560; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-botao:hover:not(:disabled) { background: var(--cor-botao-hover, #eef0f3); border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:focus-visible { outline: 2px solid var(--cor-acao, #1652c8); outline-offset: 2px; } .ds-botao:active:not(:disabled) { border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:disabled { opacity: 0.5; cursor: not-allowed; } .ds-botao--principal { background: var(--cor-acao, #1652c8); border-color: var(--cor-acao, #1652c8); color: var(--cor-acao-texto, #ffffff); font-weight: 600; } .ds-botao--principal:hover:not(:disabled), .ds-botao--principal:active:not(:disabled) { background: var(--cor-acao-escura, #0f43a8); border-color: var(--cor-acao-escura, #0f43a8); } .ds-icone { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }"
+    },
+    {
+      "name": "Botão normal",
+      "kind": "button",
+      "refersTo": "botao",
+      "description": "Ação secundária em folha branca com borda (Editar, Suspender, Tentar de novo).",
+      "html": "<button type=\"button\" class=\"ds-botao\">Editar</button>",
+      "css": ".ds-botao { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 2.5rem; padding: 0 1rem; border: 1px solid var(--cor-botao-borda, #c5cad2); border-radius: 6px; background: var(--cor-folha, #ffffff); color: var(--cor-texto, #14181f); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.875rem; font-stretch: 100%; font-weight: 560; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-botao:hover:not(:disabled) { background: var(--cor-botao-hover, #eef0f3); border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:focus-visible { outline: 2px solid var(--cor-acao, #1652c8); outline-offset: 2px; } .ds-botao:active:not(:disabled) { border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Botão de perigo",
+      "kind": "button",
+      "refersTo": "botao-perigo",
+      "description": "Ação destrutiva (Cancelar a OS) com texto e borda vermelhos; o cheio só dentro da confirmação.",
+      "html": "<button type=\"button\" class=\"ds-botao ds-botao--perigo\">Cancelar</button> <button type=\"button\" class=\"ds-botao ds-botao--perigo-cheio\">Sim, cancelar a OS</button>",
+      "css": ".ds-botao { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 2.5rem; padding: 0 1rem; border: 1px solid var(--cor-botao-borda, #c5cad2); border-radius: 6px; background: var(--cor-folha, #ffffff); color: var(--cor-texto, #14181f); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.875rem; font-stretch: 100%; font-weight: 560; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-botao:hover:not(:disabled) { background: var(--cor-botao-hover, #eef0f3); border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:focus-visible { outline: 2px solid var(--cor-acao, #1652c8); outline-offset: 2px; } .ds-botao:active:not(:disabled) { border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:disabled { opacity: 0.5; cursor: not-allowed; } .ds-botao--perigo { border-color: var(--cor-critico-borda, #e3aaa4); color: var(--cor-critico-texto, #b42318); } .ds-botao--perigo:hover:not(:disabled), .ds-botao--perigo:active:not(:disabled) { background: var(--cor-critico-fundo, #fdf3f2); border-color: var(--cor-critico, #c8281c); } .ds-botao--perigo-cheio { background: var(--cor-critico-texto, #b42318); border-color: var(--cor-critico-texto, #b42318); color: var(--cor-acao-texto, #ffffff); } .ds-botao--perigo-cheio:hover:not(:disabled), .ds-botao--perigo-cheio:active:not(:disabled) { background: var(--cor-critico-escuro, #8f1c13); border-color: var(--cor-critico-escuro, #8f1c13); }"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "campo",
+      "description": "Rótulo visível em cima, controle de 40px com raio de 6px, ajuda e erro embaixo.",
+      "html": "<div class=\"ds-campo\"><label class=\"ds-campo__rotulo\" for=\"ds-numero\">Número da OS<span class=\"ds-campo__obrigatorio\" aria-hidden=\"true\">*</span></label><input id=\"ds-numero\" class=\"ds-campo__controle\" type=\"text\" placeholder=\"12/2026\" aria-describedby=\"ds-ajuda\"><p class=\"ds-campo__ajuda\" id=\"ds-ajuda\">Exemplo: 12/2026.</p></div>",
+      "css": ".ds-campo { display: grid; gap: 0.375rem; font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; color: var(--cor-texto, #14181f); } .ds-campo__rotulo { font-size: 0.8125rem; font-weight: 600; } .ds-campo__obrigatorio { margin-left: 0.25rem; color: var(--cor-critico-texto, #b42318); } .ds-campo__controle { height: 2.5rem; padding: 0 0.75rem; border: 1px solid var(--cor-campo-borda, #858c97); border-radius: 6px; background: var(--cor-folha, #ffffff); color: inherit; font: inherit; font-size: 0.875rem; transition: border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-campo__controle::placeholder { color: var(--cor-texto-3, #626a76); opacity: 1; } .ds-campo__controle:hover:not(:disabled) { border-color: var(--cor-campo-borda-hover, #626a76); } .ds-campo__controle:focus-visible { border-color: var(--cor-acao, #1652c8); outline: 2px solid var(--cor-acao, #1652c8); outline-offset: 1px; } .ds-campo__controle:active { border-color: var(--cor-campo-borda-hover, #626a76); } .ds-campo__controle[aria-invalid='true'] { border-color: var(--cor-critico, #c8281c); } .ds-campo__controle:disabled { background: var(--cor-papel, #f4f5f7); border-color: var(--cor-botao-borda, #c5cad2); color: var(--cor-texto-3, #626a76); cursor: not-allowed; } .ds-campo__ajuda { margin: 0; font-size: 0.78125rem; color: var(--cor-texto-2, #4a525e); }"
+    },
+    {
+      "name": "Casco com aba",
+      "kind": "nav",
+      "refersTo": "casco",
+      "description": "Coluna lateral grafite: a marca, os links com a página atual numa aba de papel presa à borda direita, a contagem de OS e a data de hoje no pé.",
+      "html": "<header class=\"ds-casco\"><p class=\"ds-casco__marca\">Desafio Riple</p><nav class=\"ds-casco__nav\" aria-label=\"Principal\"><a class=\"ds-casco__link\" href=\"#\" aria-current=\"page\">Ordens de serviço <span class=\"ds-casco__contagem\">6</span></a><a class=\"ds-casco__link\" href=\"#\">Situação dos serviços</a></nav><p class=\"ds-casco__hoje\"><span class=\"ds-casco__hoje-rotulo\">Hoje</span><time class=\"ds-casco__hoje-data\">22/12/2026</time></p></header>",
+      "css": ".ds-casco { display: flex; flex-direction: column; width: 14.5rem; min-height: 22rem; padding: 1.625rem 0 1.375rem 1rem; background: var(--cor-casco, #161a20); color: var(--cor-casco-texto, #ffffff); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; } .ds-casco__marca { margin: 0 0 2.125rem; padding: 0 1rem 0 0.625rem; font-size: 1.25rem; font-stretch: 122%; font-weight: 780; line-height: 1; letter-spacing: -0.012em; } .ds-casco__nav { display: flex; flex-direction: column; gap: 2px; } .ds-casco__link { display: flex; align-items: center; gap: 10px; min-height: 2.625rem; padding: 0 1.125rem 0 0.75rem; border-radius: 7px 0 0 7px; font-size: 0.9375rem; font-weight: 500; color: var(--cor-casco-texto-2, #a9b1bd); text-decoration: none; transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-casco__link:hover:not([aria-current='page']), .ds-casco__link:active:not([aria-current='page']) { background: var(--cor-casco-hover, #252b34); color: var(--cor-casco-texto, #ffffff); } .ds-casco__link:focus-visible { outline: 2px solid var(--cor-casco-texto, #ffffff); outline-offset: -2px; } .ds-casco__link[aria-current='page'] { background: var(--cor-papel, #f4f5f7); color: var(--cor-casco, #161a20); font-weight: 600; } .ds-casco__link[aria-current='page']:focus-visible { outline-color: var(--cor-acao, #1652c8); } .ds-casco__contagem { margin-left: auto; font-size: 0.875rem; font-stretch: 66%; font-weight: 700; color: var(--cor-casco-texto-2, #a9b1bd); } [aria-current='page'] > .ds-casco__contagem { color: var(--cor-acao, #1652c8); } .ds-casco__hoje { display: flex; flex-direction: column; margin: auto 0 0; padding: 0 1.625rem 0.875rem 0.625rem; } .ds-casco__hoje-rotulo { font-size: 0.8125rem; color: var(--cor-casco-texto-2, #a9b1bd); } .ds-casco__hoje-data { font-size: 1.375rem; font-stretch: 66%; font-weight: 780; line-height: 1.3; }"
+    },
+    {
+      "name": "Abas de situação",
+      "kind": "nav",
+      "refersTo": "aba",
+      "description": "Filtros de situação na barra da folha, com contagem em número estreito; a ativa com traço cobalto de 2px.",
+      "html": "<div class=\"ds-abas\" role=\"group\" aria-label=\"Filtrar por situação\"><button type=\"button\" class=\"ds-abas__aba\" aria-current=\"true\">Todas <span class=\"ds-abas__contagem\">6</span></button><button type=\"button\" class=\"ds-abas__aba\">Ativas <span class=\"ds-abas__contagem\">3</span></button><button type=\"button\" class=\"ds-abas__aba\">Suspensas <span class=\"ds-abas__contagem\">1</span></button></div>",
+      "css": ".ds-abas { display: flex; flex-wrap: wrap; column-gap: 1.125rem; padding: 0 1rem; background: var(--cor-folha, #ffffff); border-bottom: 1px solid var(--cor-fio, #dadde3); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; } .ds-abas__aba { position: relative; display: flex; align-items: center; gap: 7px; min-height: 3.375rem; margin-bottom: -1px; padding: 2px 0.25rem 0; border: 0; background: none; font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--cor-texto-2, #4a525e); white-space: nowrap; cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-abas__aba:hover, .ds-abas__aba:active { color: var(--cor-texto, #14181f); } .ds-abas__aba:focus-visible { outline: 2px solid var(--cor-acao, #1652c8); outline-offset: -2px; } .ds-abas__contagem { font-size: 1rem; font-stretch: 66%; font-weight: 760; line-height: 1; color: var(--cor-texto-3, #626a76); } .ds-abas__aba[aria-current='true'] { color: var(--cor-texto, #14181f); font-weight: 600; } .ds-abas__aba[aria-current='true'] .ds-abas__contagem { color: var(--cor-acao, #1652c8); font-weight: 600; } .ds-abas__aba[aria-current='true']::after { content: ''; position: absolute; right: 0.25rem; bottom: 0; left: 0.25rem; height: 2px; background: var(--cor-acao, #1652c8); }"
+    },
+    {
+      "name": "Situação",
+      "kind": "chip",
+      "refersTo": "situacao-ativa",
+      "description": "Ponto redondo de 8px mais o nome na cor do estado; nunca selo. Cancelada: ponto cinza claro e texto secundário.",
+      "html": "<p class=\"ds-situacoes\"><span class=\"ds-situacao ds-situacao--ativa\">Ativa</span> <span class=\"ds-situacao ds-situacao--suspensa\">Suspensa</span> <span class=\"ds-situacao ds-situacao--concluida\">Concluída</span> <span class=\"ds-situacao ds-situacao--cancelada\">Cancelada</span></p>",
+      "css": ".ds-situacoes { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0; font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.875rem; color: var(--cor-texto, #14181f); } .ds-situacao { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; color: var(--situacao-texto, currentColor); white-space: nowrap; } .ds-situacao::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--situacao-ponto, var(--cor-texto-3, #626a76)); } .ds-situacao--ativa { --situacao-ponto: var(--cor-ativa-ponto, #2e9e55); --situacao-texto: var(--cor-ativa-texto, #1d6b38); } .ds-situacao--suspensa { --situacao-ponto: var(--cor-suspensa-ponto, #c27c00); --situacao-texto: var(--cor-suspensa-texto, #8a5300); } .ds-situacao--concluida { --situacao-ponto: var(--cor-concluida-ponto, #3a414b); --situacao-texto: var(--cor-concluida-texto, #3a414b); } .ds-situacao--cancelada { --situacao-ponto: var(--cor-cancelada-ponto, #b6bdc8); --situacao-texto: var(--cor-texto-2, #4a525e); }"
+    },
+    {
+      "name": "A conta",
+      "kind": "custom",
+      "refersTo": "conta-termo",
+      "description": "Assinatura do sistema: o resumo das horas escrito com sinais, alocadas − consumidas = saldo, em numerais estreitos e pesados direto no papel, com fio vertical antes da quantidade de OS.",
+      "html": "<div class=\"ds-conta\" role=\"group\" aria-label=\"Resumo das OS em andamento\"><div class=\"ds-conta__termo\"><span class=\"ds-conta__valor\">4</span><span class=\"ds-conta__rotulo\">OS ativas e suspensas</span></div><span class=\"ds-conta__divisor\" aria-hidden=\"true\"></span><div class=\"ds-conta__termo\"><span class=\"ds-conta__valor\">747,25<span class=\"ds-conta__unidade\">h</span></span><span class=\"ds-conta__rotulo\">alocadas</span></div><span class=\"ds-conta__operador\" aria-hidden=\"true\">−</span><div class=\"ds-conta__termo ds-conta__termo--consumo\"><span class=\"ds-conta__valor\">382,50<span class=\"ds-conta__unidade\">h</span></span><span class=\"ds-conta__rotulo\"><span class=\"ds-amostra\" aria-hidden=\"true\"></span>consumidas</span></div><span class=\"ds-conta__operador\" aria-hidden=\"true\">=</span><div class=\"ds-conta__termo ds-conta__termo--saldo\"><span class=\"ds-conta__valor\">364,75<span class=\"ds-conta__unidade\">h</span></span><span class=\"ds-conta__rotulo\"><span class=\"ds-amostra ds-amostra--saldo\" aria-hidden=\"true\"></span>de saldo</span></div></div>",
+      "css": ".ds-conta { --conta-valor: 3.5rem; display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 1.25rem; padding: 1rem 0; background: var(--cor-papel, #f4f5f7); color: var(--cor-texto, #14181f); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; } .ds-conta__termo { display: flex; flex: none; flex-direction: column; align-items: flex-start; } .ds-conta__valor { font-size: var(--conta-valor); font-stretch: 64%; font-weight: 800; line-height: 0.86; letter-spacing: -0.005em; white-space: nowrap; } .ds-conta__unidade { margin-left: 5px; font-size: 1.5rem; font-stretch: 70%; font-weight: 640; line-height: 1; letter-spacing: 0; color: var(--cor-texto-2, #4a525e); } .ds-conta__rotulo { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 0.875rem; line-height: 1.3; color: var(--cor-texto-2, #4a525e); } .ds-conta__operador { flex: none; padding: 0 1rem; font-size: 2.25rem; font-stretch: 100%; font-weight: 300; line-height: calc(var(--conta-valor) * 0.8); color: var(--cor-texto-3, #626a76); } .ds-conta__divisor { flex: none; align-self: stretch; width: 1px; margin-inline: 2rem 1.75rem; background: var(--cor-fio, #dadde3); } .ds-conta__termo--consumo .ds-conta__valor, .ds-conta__termo--consumo .ds-conta__unidade { color: var(--cor-acao, #1652c8); } .ds-conta__termo--saldo .ds-conta__valor { color: var(--cor-casco, #161a20); } .ds-amostra { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--cor-acao, #1652c8); } .ds-amostra--saldo { background: var(--cor-saldo, #cddaf0); box-shadow: inset 0 0 0 1px var(--cor-saldo-borda, #aebfe0); }"
+    },
+    {
+      "name": "Barras arredondadas",
+      "kind": "custom",
+      "refersTo": "barra",
+      "description": "Trilho cinza com raio de 3px: saldo (cobalto consumido sobre azul-claro), partes (esta OS, outras OS, livre) e prazo (grafite), com a chave embaixo.",
+      "html": "<div class=\"ds-barras\"><span class=\"ds-barra ds-barra--saldo ds-barra--grossa\" role=\"img\" aria-label=\"36% consumido\"><span class=\"ds-barra__parte\" style=\"width: 36%\"></span></span><span class=\"ds-barra ds-barra--partes ds-barra--grossa\" role=\"img\" aria-label=\"Esta OS 12%, outras OS 8%, livre 80%\"><span class=\"ds-barra__parte\" style=\"width: 12%\"></span><span class=\"ds-barra__parte ds-barra__parte--outras\" style=\"width: 8%\"></span></span><span class=\"ds-barra ds-barra--tempo\" role=\"img\" aria-label=\"Prazo 72% decorrido\"><span class=\"ds-barra__parte\" style=\"width: 72%\"></span></span><span class=\"ds-barra ds-barra--fina\" role=\"img\" aria-label=\"18% consumido\"><span class=\"ds-barra__parte\" style=\"width: 18%\"></span></span></div>",
+      "css": ".ds-barras { display: grid; gap: 0.875rem; max-width: 24rem; padding: 1rem; background: var(--cor-papel, #f4f5f7); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; } .ds-barra { display: flex; width: 100%; height: 0.75rem; overflow: hidden; border-radius: 3px; background: var(--cor-trilho, #e6e8ec); } .ds-barra__parte { flex: none; max-width: 100%; height: 100%; background: var(--cor-acao, #1652c8); } .ds-barra__parte--outras { background: var(--cor-serie-outras, #7d8694); } .ds-barra--tempo .ds-barra__parte { background: var(--cor-serie-tempo, #2a3038); } .ds-barra--saldo { background: var(--cor-saldo, #cddaf0); } .ds-barra--partes { gap: 2px; background: none; } .ds-barra--partes::after { content: ''; flex: 1 0 0; min-width: 0; background: var(--cor-livre, #eef0f3); box-shadow: inset 0 0 0 1px var(--cor-livre-borda, #b6bdc8); } .ds-barra--fina { height: 6px; } .ds-barra--grossa { height: 1rem; }"
+    },
+    {
+      "name": "Faixa de erro",
+      "kind": "custom",
+      "refersTo": "alerta-erro",
+      "description": "Erro de rede ou recusa 422: faixa tingida com borda inteira, ícone, a mensagem da API e a ação de recuperação.",
+      "html": "<div class=\"ds-alerta ds-alerta--erro\" role=\"alert\"><p class=\"ds-alerta__texto\"><svg class=\"ds-icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3.5 2.5 20h19z\"/><path d=\"M12 10v4.5M12 17.4v.1\"/></svg>Não foi possível carregar as OS.</p><button type=\"button\" class=\"ds-botao\">Tentar de novo</button></div>",
+      "css": ".ds-alerta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.75rem 1rem; border: 1px solid var(--cor-fio, #dadde3); border-radius: 6px; font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.875rem; font-weight: 540; } .ds-alerta--erro { background: var(--cor-critico-fundo, #fdf3f2); border-color: var(--cor-critico-borda, #e3aaa4); color: var(--cor-critico-texto, #b42318); } .ds-alerta__texto { display: flex; flex: 1 1 20rem; align-items: flex-start; gap: 0.5rem; max-width: 70ch; margin: 0; } .ds-alerta__texto .ds-icone { margin-top: 0.12em; } .ds-icone { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .ds-botao { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 2.5rem; padding: 0 1rem; border: 1px solid var(--cor-botao-borda, #c5cad2); border-radius: 6px; background: var(--cor-folha, #ffffff); color: var(--cor-texto, #14181f); font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.875rem; font-stretch: 100%; font-weight: 560; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-botao:hover:not(:disabled) { background: var(--cor-botao-hover, #eef0f3); border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:focus-visible { outline: 2px solid var(--cor-acao, #1652c8); outline-offset: 2px; } .ds-botao:active:not(:disabled) { border-color: var(--cor-botao-borda-hover, #a6aeb9); } .ds-botao:disabled { opacity: 0.5; cursor: not-allowed; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Conta no Papel",
+    "overview": "A OS se lê como uma conta: horas alocadas menos consumidas é igual ao saldo, e ao lado, quanto do prazo ainda resta. A conta vem escrita com os sinais. Os termos são numerais grandes de Archivo estreita e pesada, a unidade fica menor ao lado e o rótulo vai embaixo. Entre eles ficam um − e um = leves, e um fio vertical separa uma conta da outra. Tudo direto no papel branco frio, sem caixa, sem ícone e sem fundo. Em volta fica uma ferramenta de trabalho comum e densa. O casco lateral é grafite, e o link ativo dele vira uma aba da cor do papel, como se a página saísse do casco. Há uma única folha branca, a da tabela, e fios finos no lugar de caixas. As barras arredondadas correm sobre trilho cinza, e o cobalto aparece só onde a conta manda.\n\nA primeira versão (petróleo, fonte do sistema, selos de situação) foi, nas palavras do Fabio, \"sem graça, sem sal\". Ele escolheu a direção prática e pediu tipografia mais ousada, sem os \"'retângulos' com cara de IA nas métricas das OS\". Depois de ver a variação C1 construída, pediu em 22/12/2026: \"na realidade eu quero que você faça C2 Archivo na mesma paleta de cores\". Vale então a organização do esboço C2 (a conta com sinais, o menu com aba, barras arredondadas, situação com ponto e texto colorido, voltar com seta), com a tipografia Archivo e a paleta grafite e cobalto. O ousado mora na tipografia, não no layout: o eixo de largura da Archivo faz o trabalho de hierarquia que outros sistemas fazem com cartões, cores e ícones.\n\nRejeições confirmadas: cartões de métrica e a cara de painel genérico de IA; rosa (\"não gostei desse rosa\"); a identidade anterior em petróleo, com fonte do sistema e selos. O tema é claro, pela cena de uso descrita no `PRODUCT.md`.",
+    "keyCharacteristics": [
+      "Uma família só, Archivo variável, com a largura (`font-stretch`) como eixo de hierarquia.",
+      "A conta escrita: termos em numeral estreito e pesado, unidade menor ao lado, rótulo embaixo, sinais − e = leves entre os termos e um fio vertical entre contas diferentes.",
+      "Casco lateral grafite com o link ativo virando uma aba de papel presa à borda direita; papel branco frio; uma folha branca só, a da tabela.",
+      "Cobalto só na ação principal, na seleção, no consumido e no que é \"esta OS\".",
+      "Barras com raio de 3px sobre trilho cinza preenchido, consumido em cobalto e saldo em azul-claro.",
+      "Situação como ponto redondo de 8px mais o nome na cor do estado; tudo plano, sem sombra de elevação."
+    ],
+    "rules": [
+      {
+        "name": "The Cobalto Contado Rule",
+        "body": "O cobalto tem quatro papéis e nenhum outro: ação principal; seleção, foco e hover de link; o que foi consumido; e o que é \"esta OS\". Teste: um elemento azul que não é a ação principal, não está selecionado, focado ou sob o ponteiro e não mede consumo nem \"esta OS\" está errado.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cor Só Reforça Rule",
+        "body": "Situação, alerta e estado de serviço sempre têm texto. A cor entra como marca pequena (ponto de 8px, amostra de 10px, ícone) ou tingindo o próprio texto, nunca como fundo, exceto na faixa de erro. Barras e faixas coloridas levam `role=\"img\"` com `aria-label` completo ou o número escrito ao lado.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hex Só no Token Rule",
+        "body": "Nenhuma cor hexadecimal fora de `src/styles/_tokens.scss`: o resto usa `var(--cor-...)`. A seta do select é a exceção técnica: um data-URI em `_campo.scss`, que não lê variáveis e repete a tinta de apoio (`%234a525e`).",
+        "section": "colors"
+      },
+      {
+        "name": "The Largura É a Voz Rule",
+        "body": "A hierarquia sai do eixo de largura antes da cor: conta e título da OS a 64%, números curtos a 66%, unidades a 70%, dados a 92%, interface a 100%, seções a 110%, `h1` a 112%, marca a 122%. A largura vai sempre por `font-stretch`, nunca por `font-variation-settings` nem por outra família.",
+        "section": "typography"
+      },
+      {
+        "name": "The Conta Escrita Rule",
+        "body": "Resumo de horas se escreve como conta, na ordem alocadas − consumidas = saldo, com cada termo inteiro (valor, unidade e rótulo) e os sinais entre eles. Uma conta diferente na mesma linha (a quantidade de OS na lista, os dias até o fim da vigência no detalhe) vem depois de um fio vertical. Os sinais e o fio são desenho (`aria-hidden`): cada termo se lê sozinho.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Sempre Rule",
+        "body": "`font-variant-numeric: tabular-nums` está no `body` e vale para tudo, inclusive campos. Coluna de número alinha à direita.",
+        "section": "typography"
+      },
+      {
+        "name": "The Uma Folha Rule",
+        "body": "Só a tabela ganha folha branca contornada (`.folha`, `.tabela-rolagem`), junto com os estados que tomam o lugar dela (esqueleto e vazio). A conta, os gráficos, a tabela de partes e os vínculos ficam no papel.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Fio no Lugar da Caixa Rule",
+        "body": "Blocos e grupos se separam por espaço e por fios de 1px que cortam a largura toda; colunas lado a lado, por uma divisória vertical de altura inteira. Nunca por cartão.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Barra Arredondada Rule",
+        "body": "Barra de dado tem raio de 3px e trilho cinza preenchido (#e6e8ec) sem contorno. O consumido vai em cobalto; o saldo, em azul-claro no fundo; o livre, claro com contorno interno. Só o trilho fino de prazo em \"Horas por OS\" fica reto.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Aba Presa Rule",
+        "body": "O link ativo do casco é um pedaço do papel: fundo #f4f5f7, texto grafite, raio de 7px só do lado do casco e encostado na borda direita, sem respiro. No celular, onde não há borda para prender, ele vira pílula de papel.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** escrever o resumo de horas como conta, alocadas − consumidas = saldo. Os termos vão em Archivo a 64% de largura e peso 800, a unidade em 70% e peso 640 em tinta de apoio (#4a525e) e o rótulo embaixo. Os sinais vão em peso 300 e tinta apagada (#626a76), e um fio vertical (#dadde3) separa contas diferentes.",
+      "**Do** escrever os números de destaque fora da conta (horas por item, percentual do prazo x consumo, número da OS, contagem por situação, data do casco) em Archivo a 66% de largura e peso 780, direto no papel. Dentro de célula de tabela, o número é dado: 92% de largura e peso 460.",
+      "**Do** usar cobalto (#1652c8) só na ação principal; na seleção, no foco e no hover de link; no consumido; e no que é \"esta OS\".",
+      "**Do** dizer a situação com o ponto redondo de 8px mais o nome por extenso, em peso 500 e na cor de texto do estado (em \"Por situação\", só o ponto leva a cor), e o alerta com ícone mais texto que dá o motivo.",
+      "**Do** desenhar barras com raio de 3px sobre trilho cinza preenchido (#e6e8ec), consumido em cobalto e saldo em azul-claro (#cddaf0), com o número escrito ao lado ou `role=\"img\"` com `aria-label` completo.",
+      "**Do** marcar a página atual no casco como aba de papel (#f4f5f7) presa à borda direita, com raio de 7px só do lado do casco, e como pílula de papel abaixo de 48rem.",
+      "**Do** abrir cada bloco com espaço e um fio de 1px (#dadde3), e separar colunas lado a lado com uma divisória vertical de altura inteira.",
+      "**Do** confirmar mudança de situação e remoção no lugar, com `.confirmacao` e o foco indo para a faixa.",
+      "**Do** manter `tabular-nums` e alinhar à direita toda coluna numérica. Abaixo de 48rem, empilhar tabelas de dados com `.tabela--empilhada` ou compor o cartão com `.tabela--cartao`.",
+      "**Do** desenhar ícones no componente `Icone` (grade de 24, traço de 1,8, `currentColor`), sempre com texto ao lado, e voltar à página de cima com `.voltar` e a seta \"voltar\"."
+    ],
+    "donts": [
+      "**Don't** pôr métrica em cartão: nada dos \"'retângulos' com cara de IA nas métricas das OS\". A conta não ganha caixa, fundo, ícone nem seta de tendência.",
+      "**Don't** usar rosa, nem trazer de volta o petróleo, a fonte do sistema e os selos da primeira versão, \"sem graça, sem sal\".",
+      "**Don't** abrir uma segunda folha branca: a conta, os gráficos, as partes e os vínculos ficam no papel (#f4f5f7).",
+      "**Don't** usar sombra de elevação; o único `box-shadow` é o contorno interno de 1px das marcas claras.",
+      "**Don't** contornar o trilho vazio de branco nem pintar barra de canto vivo; só o trilho fino de 3px do prazo em \"Horas por OS\" fica reto.",
+      "**Don't** pintar o prazo com cor de alerta: o prazo decorrido é grafite (#2a3038) e os dias até o fim da vigência são informação neutra.",
+      "**Don't** usar caixa alta: o cabeçalho de tabela vai em caixa normal (0.78125rem, peso 500), e não há rótulo pequeno acima de título.",
+      "**Don't** pôr tarja colorida num lado de caixa arredondada. As linhas verticais do sistema são divisórias de coluna no papel, de altura inteira, em #dadde3, e a aba do casco é o próprio papel.",
+      "**Don't** usar gradiente como cor ou brilho. Os dois do build são estrutura (o fundo de parada dura da coluna do casco) e padrão (a hachura de horas devolvidas).",
+      "**Don't** usar modal nem `confirm()` para confirmar.",
+      "**Don't** usar glifo Unicode ou emoji como ícone, nem uma segunda família tipográfica ou monoespaçada; os sinais − e = da conta são tipografia, não ícone.",
+      "**Don't** escrever cor hexadecimal fora de `src/styles/_tokens.scss`."
+    ]
+  }
+}

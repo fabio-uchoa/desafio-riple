@@ -1,0 +1,101 @@
+// Botões (C2 .btn): 40px de altura, raio de 6px, peso 560. Normal (folha com fio),
+// principal (cobalto, peso 600) e perigo (texto e fio vermelhos); compacto com 34px.
+// Serve em <button> e em <a>. Ícone: <svg appIcone="mais"></svg> antes do texto.
+// Desabilitado (disabled ou aria-disabled) fica a meia opacidade e não reage ao hover.
+$habilitado: ":not(:disabled, [aria-disabled='true'])";
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--altura-controle);
+  padding: 0 var(--esp-4);
+  border: 1px solid var(--cor-botao-borda);
+  border-radius: var(--raio-controle);
+  background: var(--cor-folha);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--fonte-md);
+  font-stretch: var(--largura-normal);
+  font-weight: 560;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--transicao) var(--curva),
+    border-color var(--transicao) var(--curva),
+    color var(--transicao) var(--curva);
+
+  &:hover {
+    color: var(--cor-texto);
+  }
+
+  &:hover#{$habilitado} {
+    background: var(--cor-botao-hover);
+    border-color: var(--cor-botao-borda-hover);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
+.botao--principal {
+  background: var(--cor-acao);
+  border-color: var(--cor-acao);
+  color: var(--cor-acao-texto);
+  font-weight: 600;
+
+  &:hover {
+    color: var(--cor-acao-texto);
+  }
+
+  &:hover#{$habilitado} {
+    background: var(--cor-acao-escura);
+    border-color: var(--cor-acao-escura);
+  }
+}
+
+.botao--perigo {
+  border-color: var(--cor-critico-borda);
+  color: var(--cor-critico-texto);
+
+  &:hover {
+    color: var(--cor-critico-texto);
+  }
+
+  &:hover#{$habilitado} {
+    background: var(--cor-critico-fundo);
+    border-color: var(--cor-critico);
+  }
+}
+
+// Confirmação de ação destrutiva (ex.: "Cancelar OS" dentro da .confirmacao).
+.botao--perigo-cheio {
+  background: var(--cor-critico-texto);
+  border-color: var(--cor-critico-texto);
+  color: var(--cor-acao-texto);
+
+  &:hover {
+    color: var(--cor-acao-texto);
+  }
+
+  &:hover#{$habilitado} {
+    background: var(--cor-critico-escuro);
+    border-color: var(--cor-critico-escuro);
+  }
+}
+
+.botao--compacto {
+  height: var(--altura-controle-compacto);
+  padding: 0 0.8125rem;
+  font-size: 0.84375rem;
+}

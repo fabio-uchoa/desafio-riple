@@ -1,0 +1,75 @@
+import {
+  deMicro,
+  formatarData,
+  formatarHoras,
+  formatarHorasSemUnidade,
+  formatarReais,
+  paraMicro,
+  somarHoras,
+} from './formatacao';
+
+describe('formatacao', () => {
+  it('formata horas com duas casas e vírgula', () => {
+    expect(formatarHoras('150.000000')).toBe('150,00 h');
+    expect(formatarHoras('0.500000')).toBe('0,50 h');
+    expect(formatarHoras('1234.567000')).toBe('1.234,57 h');
+    expect(formatarHoras('7.254999')).toBe('7,25 h');
+    expect(formatarHoras('0.000000')).toBe('0,00 h');
+  });
+
+  it('formata horas sem a unidade, para o número grande', () => {
+    expect(formatarHorasSemUnidade('747.250000')).toBe('747,25');
+    expect(formatarHorasSemUnidade('1234.567000')).toBe('1.234,57');
+    expect(formatarHorasSemUnidade('-15.000000')).toBe('-15,00');
+    expect(formatarHorasSemUnidade('0.000000')).toBe('0,00');
+  });
+
+  it('formata reais com espaço normal depois de R$', () => {
+    expect(formatarReais('14000.00')).toBe('R$ 14.000,00');
+    expect(formatarReais('1234567.8')).toBe('R$ 1.234.567,80');
+    expect(formatarReais('0.00')).toBe('R$ 0,00');
+    expect(formatarReais('14000.00')).not.toContain('\u00a0');
+  });
+
+  it('arredonda só para exibir, sem perder precisão em valores grandes', () => {
+    expect(formatarReais('99999999999999.995')).toBe('R$ 100.000.000.000.000,00');
+    expect(formatarHoras('100000000.000000')).toBe('100.000.000,00 h');
+  });
+
+  it('formata data ISO como dia/mês/ano', () => {
+    expect(formatarData('2026-01-31')).toBe('31/01/2026');
+  });
+});
+
+describe('micro-horas', () => {
+  it('paraMicro lê a string decimal da API em micro-horas inteiras', () => {
+    expect(paraMicro('127.250000')).toBe(127_250_000n);
+    expect(paraMicro('0.1')).toBe(100_000n);
+    expect(paraMicro('-1.5')).toBe(-1_500_000n);
+    expect(paraMicro('12')).toBe(12_000_000n);
+    expect(paraMicro('.5')).toBe(500_000n);
+    // Casas além da sexta são descartadas.
+    expect(paraMicro('1.0000009')).toBe(1_000_000n);
+  });
+
+  it('paraMicro vale 0 para texto inválido ou vazio', () => {
+    expect(paraMicro('')).toBe(0n);
+    expect(paraMicro('abc')).toBe(0n);
+    expect(paraMicro('-')).toBe(0n);
+    expect(paraMicro('.')).toBe(0n);
+  });
+
+  it('deMicro escreve a string decimal com seis casas', () => {
+    expect(deMicro(127_250_000n)).toBe('127.250000');
+    expect(deMicro(5n)).toBe('0.000005');
+    expect(deMicro(-500_000n)).toBe('-0.500000');
+    expect(deMicro(0n)).toBe('0.000000');
+  });
+
+  it('somarHoras soma strings decimais sem erro de ponto flutuante', () => {
+    expect(somarHoras(['120.000000', '7.250000'])).toBe('127.250000');
+    expect(somarHoras(['0.1', '0.2'])).toBe('0.300000');
+    expect(somarHoras(['-1.5', '1'])).toBe('-0.500000');
+    expect(somarHoras([])).toBe('0.000000');
+  });
+});

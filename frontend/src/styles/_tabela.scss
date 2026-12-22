@@ -1,0 +1,314 @@
+// A folha (C2 .tabela): o contêiner branco da tabela, com raio de 8px e fio. Quando há barra de
+// ferramentas (abas de situação, filtro de projeto), ela fica dentro da folha, acima da rolagem.
+// A folha não recorta o conteúdo (o foco dos links e das abas não é cortado): quem arredonda os
+// cantos de dentro é a .tabela-rolagem, que já recorta por causa da rolagem horizontal.
+// <section class="folha">
+//   <div class="folha__ferramentas"><div class="abas" role="group">...</div><select class="seletor">...</select></div>
+//   <div class="tabela-rolagem" ...><table class="tabela">...</table></div>
+// </section>
+.folha {
+  min-width: 0;
+  background: var(--cor-folha);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-folha);
+}
+
+.folha__ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  min-height: 3.375rem;
+  padding: 0 var(--esp-4);
+  border-bottom: 1px solid var(--cor-fio);
+}
+
+// Abas de filtro com contagem (C2 .abas): 26px entre os textos, a ativa em peso 600 com um fio
+// cobalto de 2px embaixo, sobre o fio da folha. A contagem é um numeral estreito.
+// A aba ativa leva aria-current (botão ou link), aria-pressed ou aria-selected.
+// Sem espaço para todas numa linha (celular, área estreita), as abas quebram em mais linhas em
+// vez de rolar:
+// nenhuma fica escondida, e o fio da ativa continua sob o texto dela.
+// <div class="abas" role="group" aria-label="Filtrar por situação">
+//   <button type="button" class="abas__aba" aria-current="true">Todas <span class="abas__contagem">6</span></button>
+// </div>
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  column-gap: 1.125rem;
+  min-width: 0;
+  // Desce 1px para o fio da aba ativa cobrir o fio de baixo da barra de ferramentas.
+  margin-bottom: -1px;
+}
+
+// 4px de respiro dos lados (o foco fica dentro da aba): com o vão de 18px, são os 26px do C2.
+.abas__aba {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 3.375rem;
+  padding: 2px var(--esp-1) 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fonte-md);
+  font-weight: 500;
+  color: var(--cor-texto-2);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transicao) var(--curva);
+
+  &:hover {
+    color: var(--cor-texto);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:is([aria-current]:not([aria-current='false']), [aria-pressed='true'], [aria-selected='true']) {
+    color: var(--cor-texto);
+    font-weight: 600;
+
+    .abas__contagem {
+      color: var(--cor-acao);
+      font-weight: 600;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      right: var(--esp-1);
+      bottom: 0;
+      left: var(--esp-1);
+      height: 2px;
+      background: var(--cor-acao);
+    }
+  }
+
+  // No celular as abas podem ocupar duas linhas: cada uma fica com 44px (alvo de toque).
+  @media (max-width: 48rem) {
+    min-height: 2.75rem;
+  }
+}
+
+.abas__contagem {
+  font-size: 1rem;
+  font-stretch: var(--largura-estreita);
+  font-style: normal;
+  font-weight: var(--peso-titulo);
+  line-height: 1;
+  color: var(--cor-texto-3);
+}
+
+.tabela-rolagem {
+  // Posicionado para conter o texto visualmente oculto (position: absolute) das células;
+  // sem isso ele escapa da rolagem e alarga a página no celular.
+  position: relative;
+  overflow-x: auto;
+  background: var(--cor-folha);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-folha);
+}
+
+// Dentro da folha, a rolagem não repete a borda e arredonda só os cantos que tocam a folha
+// (raio de dentro: o da folha menos o fio).
+.folha > .tabela-rolagem {
+  border: 0;
+  border-radius: 0 0 calc(var(--raio-folha) - 1px) calc(var(--raio-folha) - 1px);
+}
+
+.folha > .tabela-rolagem:first-child {
+  border-radius: calc(var(--raio-folha) - 1px);
+}
+
+// Tabela (C2): cabeçalho em caixa normal, 12,5px, fundo levemente cinza e 38px de altura;
+// linhas de 48px; a primeira e a última coluna com 20px de respiro.
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fonte-md);
+
+  th,
+  td {
+    padding: 0 var(--esp-3);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: var(--esp-5);
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: var(--esp-5);
+  }
+
+  th {
+    height: var(--altura-cabecalho-tabela);
+    font-size: var(--fonte-xs);
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--cor-texto-2);
+    background: var(--cor-th);
+    border-bottom: 1px solid var(--cor-fio);
+  }
+
+  td {
+    height: var(--altura-linha-tabela);
+    border-bottom: 1px solid var(--cor-fio-2);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody td {
+    transition: background-color var(--transicao) var(--curva);
+  }
+
+  tbody tr:hover td {
+    background: var(--cor-linha-hover);
+  }
+
+  // Segunda linha da célula (fornecedor sob o projeto, texto de apoio sob o saldo).
+  td small {
+    display: block;
+    font-size: var(--fonte-xs);
+    line-height: 1.3;
+    color: var(--cor-texto-2);
+  }
+
+  // Colunas numéricas: à direita, algarismos tabulares e um pouco estreitos.
+  .numero {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.numero {
+    font-stretch: var(--largura-dado);
+    font-weight: 460;
+    white-space: nowrap;
+  }
+}
+
+// Tabela de dados que empilha em tela estreita: cada linha vira um bloco e cada
+// célula, um par rótulo/valor (o rótulo vem de data-rotulo, igual ao <th> da coluna).
+// As tabelas levam role explícito porque display diferente de table-* faz alguns
+// leitores de tela perderem a semântica de tabela.
+.tabela-rolagem:has(.tabela--empilhada) {
+  @media (max-width: 48rem) {
+    overflow-x: visible;
+  }
+}
+
+@media (max-width: 48rem) {
+  .tabela.tabela--empilhada {
+    &,
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    // Mesmo recorte do .visualmente-oculto; nunca display: none.
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    tbody tr {
+      padding: var(--esp-3) var(--esp-4);
+      border-bottom: 1px solid var(--cor-fio-2);
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    tbody tr:hover td {
+      background: none;
+    }
+
+    tbody td {
+      display: grid;
+      grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr);
+      gap: var(--esp-3);
+      height: auto;
+      padding: var(--esp-1) 0;
+      border-bottom: 0;
+      text-align: left;
+      white-space: normal;
+    }
+
+    // Rótulo da célula: como o <th> no computador (e o <dt> do C2), 12,5px secundário.
+    tbody td[data-rotulo]::before {
+      content: attr(data-rotulo);
+      align-self: center;
+      font-size: var(--fonte-xs);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--cor-texto-2);
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    // Conteúdo da célula (campo, mensagem de erro) sempre na coluna de valor.
+    tbody td[data-rotulo] > * {
+      grid-column: 2;
+      min-width: 0;
+    }
+
+    // Primeira célula: identificador da linha, como título, em largura total.
+    tbody td:first-child:not([data-rotulo]) {
+      display: block;
+      padding-top: 0;
+      font-size: var(--fonte-lg);
+      font-weight: var(--peso-forte);
+    }
+
+    tbody td.numero {
+      text-align: left;
+    }
+  }
+
+  // Variante cartão (.tabela--empilhada.tabela--cartao): em vez de pares rótulo/valor, a linha
+  // vira um cartão que a tela compõe (flex com quebra; a tela dá order e flex-basis às células).
+  // Os rótulos de data-rotulo saem da vista, mas continuam no leitor de tela.
+  .tabela.tabela--cartao {
+    tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--esp-2);
+    }
+
+    tbody td {
+      display: block;
+      padding: 0;
+    }
+
+    tbody td[data-rotulo]::before {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}

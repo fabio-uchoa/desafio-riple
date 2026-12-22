@@ -1,7 +1,13 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FiltroDeErros } from './erros/filtro-de-erros.js';
+import { pipeDeValidacao } from './erros/validacao.js';
+import { migrations } from './database/migrations/index.js';
 import { HealthModule } from './health/health.module.js';
+import { ConsultasModule } from './consultas/consultas.module.js';
+import { OrdensServicoModule } from './ordens-servico/ordens-servico.module.js';
 
 @Module({
   imports: [
@@ -18,9 +24,19 @@ import { HealthModule } from './health/health.module.js';
         autoLoadEntities: true,
         // O schema vai ser controlado por migrations, nunca gerado sozinho.
         synchronize: false,
+        migrations,
+        migrationsRun: true,
       }),
     }),
     HealthModule,
+    ConsultasModule,
+    OrdensServicoModule,
+  ],
+  providers: [
+    // Valida só parâmetros que declaram `schema` (400 ENTRADA_INVALIDA para entrada malformada).
+    { provide: APP_PIPE, useFactory: pipeDeValidacao },
+    // Todo erro responde `{ codigo, mensagem }`.
+    { provide: APP_FILTER, useClass: FiltroDeErros },
   ],
 })
 export class AppModule {}

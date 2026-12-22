@@ -1,0 +1,45 @@
+// Grupo de formulário: fieldset sem caixa, aberto por um fio fino e um título de seção.
+// <fieldset class="grupo"><legend>Vínculos</legend><div class="grupo__campos">...</div></fieldset>
+.grupo {
+  min-width: 0;
+  margin: 0 0 var(--esp-8);
+  padding: var(--esp-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--cor-fio);
+
+  // A legenda sai da borda e vira título dentro do grupo.
+  legend {
+    float: left;
+    width: 100%;
+    margin: 0 0 var(--esp-4);
+    padding: 0;
+    font-size: var(--fonte-lg);
+    font-stretch: var(--largura-secao);
+    font-weight: 680;
+    line-height: 1.25;
+    letter-spacing: -0.006em;
+  }
+
+  legend + * {
+    clear: both;
+  }
+}
+
+.grupo__descricao {
+  max-width: 65ch;
+  margin-bottom: var(--esp-4);
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+}
+
+.grupo__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-4) var(--esp-6);
+}
+
+@media (max-width: 48rem) {
+  .grupo__campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,80 @@
+// Chave de legenda dos gráficos: amostra de cor mais texto curto.
+// <ul class="chave">
+//   <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
+//   <li class="chave__item"><i class="amostra amostra--saldo"></i>Saldo</li>
+// </ul>
+.chave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+.chave__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+// Amostra (C2 .sw): quadradinho de 10px com raio de 2px. Também serve no <th> da tabela de
+// partes ("Esta OS", "Outras OS", "Livre") e antes do rótulo da conta (.conta__rotulo).
+.amostra {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--cor-serie-consumo);
+}
+
+.amostra--consumo {
+  background: var(--cor-serie-consumo);
+}
+
+.amostra--outras {
+  background: var(--cor-serie-outras);
+}
+
+.amostra--tempo {
+  background: var(--cor-serie-tempo);
+}
+
+// Saldo das horas (o fundo da .barra--saldo). O contorno leve só ajuda o quadradinho a
+// aparecer no papel.
+.amostra--saldo {
+  background: var(--cor-saldo);
+  box-shadow: inset 0 0 0 1px var(--cor-saldo-borda);
+}
+
+// Trilho vazio (o fundo cinza da .barra), com contorno leve para aparecer no papel.
+.amostra--vazia {
+  background: var(--cor-trilho);
+  box-shadow: inset 0 0 0 1px var(--cor-livre-borda);
+}
+
+// Livre na distribuição (o resto da .barra--partes).
+.amostra--livre {
+  background: var(--cor-livre);
+  box-shadow: inset 0 0 0 1px var(--cor-livre-borda);
+}
+
+// Situação da OS (faixa de unidades em "Por situação"): as cores dos pontos.
+.amostra--ativa {
+  background: var(--cor-ativa-ponto);
+}
+
+.amostra--suspensa {
+  background: var(--cor-suspensa-ponto);
+}
+
+.amostra--concluida {
+  background: var(--cor-concluida-ponto);
+}
+
+.amostra--cancelada {
+  background: var(--cor-cancelada-ponto);
+}

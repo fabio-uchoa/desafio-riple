@@ -7,8 +7,8 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
 | Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | A decidir | | |
-| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | A decidir | | |
-| Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | A decidir | | |
+| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Entra simplificado | 2 | Por enquanto os cadastros existem só pelos dados de exemplo; as telas vêm depois da OS (abordagem C) |
+| Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. API e telas prontas na branch `feature/ordem-de-servico` |
 | Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | A decidir | | |
 | Aprovação | Valida ou recusa o que foi apontado | A decidir | | |
 | Períodos e fechamento | Fecha o período e consolida o que foi aprovado | A decidir | | |
@@ -24,6 +24,15 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Telas de OS refeitas na organização C2 (conta com sinais de menos e igual, menu em aba com a contagem de OS, barras arredondadas, situação com ponto), mantendo a tipografia Archivo e a paleta grafite e cobalto | Pedido do Fabio depois de ver a versão C1 construída. A troca custou um ciclo de telas, mas só no front: a API ganhou apenas o cliente da ESP no detalhe |
+| 22/12/2026 | Alerta de consumo da OS só na tela (atenção a partir de 70%, crítico a partir de 85%, RN-22), sem notificação nem e-mail | Os números vêm do Riple e cabem nas telas novas sem custo; notificação e e-mail seguem fora |
+| 21/12/2026 | Identidade visual nova: Archivo com números estreitos, casco grafite e cobalto, conta de horas e gráficos no lugar de cartões de métrica. Substitui o visual sóbrio da primeira versão | O Fabio achou a primeira versão "sem graça". Das direções propostas, escolheu a prática (C) com tipografia mais ousada, e depois a paleta grafite e cobalto no lugar do rosa |
+| 21/12/2026 | Visual próprio e sóbrio, com o saldo de horas e a situação da OS em destaque | Escolha do Fabio. As telas são da reconstrução, não cópia das do Riple |
+| 21/12/2026 | Perfis do contrato sem grupos (DN-08) | Simplificação para caber na semana; todo perfil pode receber alocação |
+| 21/12/2026 | Sem login até o módulo "Acesso e perfis": a API não exige login e a tela age como administrador | A OS vem antes; login e permissões são um módulo próprio |
+| 21/12/2026 | Fora da OS nesta semana: PDF da OS, alertas de consumo (80%, 90%, 100%), renovação de ESP e termo do contrato | Não são necessários para o fluxo de ponta a ponta |
+| 21/12/2026 | OS só do tipo horas. Por pontos de função, mista e provisória ficam de fora | O tipo horas basta para o fluxo de ponta a ponta |
+| 21/12/2026 | Abordagem C: banco da cadeia inteira com dados de exemplo, OS completa primeiro, telas de cadastro depois | O fluxo de ponta a ponta e as regras aplicadas pesam mais; as telas de cadastro são parecidas entre si |
 | 21/12/2026 | Banco de dados: PostgreSQL | Decimais exatos para horas e saldos, transações e dado relacional (detalhe no README) |
 
 ## Simplificações
@@ -32,4 +41,4 @@ O que no Riple depende de sistema externo e aqui foi simulado.
 
 | Item | Como é no Riple | Como ficou aqui |
 | --- | --- | --- |
-| | | |
+| Processo SEI da OS | Integração com o SEI, o sistema de processos do governo | O número do processo é só um texto com o formato conferido. Não há consulta ao SEI |

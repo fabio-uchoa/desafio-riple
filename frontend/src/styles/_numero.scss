@@ -1,0 +1,269 @@
+// O número estreito e pesado é a voz da tela: Archivo a 66% de largura e peso ~780,
+// escrito direto no papel, sem caixa, sem ícone, sem fundo.
+
+// Número curto dentro do texto ou da tabela (número da OS, percentual, contagem de aba).
+.numero-estreito {
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.005em;
+}
+
+// Número com unidade fora da conta: hoje só o total da OS no formulário, em .numero-grande--pequeno.
+// A lista e o detalhe escrevem os números grandes com a .conta (abaixo).
+// <p class="numero-grande">
+//   <span class="numero-grande__valor">747,25</span><span class="numero-grande__unidade">h</span>
+//   <span class="numero-grande__rotulo">alocadas</span>
+// </p>
+.numero-grande {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.numero-grande__valor {
+  font-size: var(--numero-lg);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--entrelinha-numero);
+  letter-spacing: -0.005em;
+}
+
+.numero-grande__unidade {
+  margin-left: -3px;
+  font-size: 1.75rem;
+  font-stretch: 70%;
+  font-weight: var(--peso-forte);
+  line-height: 1;
+}
+
+.numero-grande__rotulo {
+  font-size: 0.9375rem;
+  font-weight: 460;
+  line-height: 1.2;
+  color: var(--cor-texto-2);
+}
+
+.numero-grande--pequeno {
+  gap: var(--esp-1);
+
+  .numero-grande__valor {
+    font-size: var(--numero-sm);
+    line-height: 1;
+  }
+
+  .numero-grande__unidade {
+    margin-left: 1px;
+    font-size: 1rem;
+  }
+
+  .numero-grande__rotulo {
+    font-size: var(--fonte-sm);
+  }
+}
+
+// A conta (C2 .conta): o resumo das horas escrito em tipografia, com os operadores entre os
+// termos. Cada termo é valor (numeral estreito e pesado) mais unidade, e o rótulo embaixo, com
+// uma amostra opcional. O divisor (fio vertical) separa contas diferentes na mesma linha.
+// <div class="conta" role="group" aria-label="Resumo das OS ativas e suspensas">
+//   <div class="conta__termo">
+//     <span class="conta__valor">747,25<span class="conta__unidade">h</span></span>
+//     <span class="conta__rotulo">alocadas</span>
+//   </div>
+//   <span class="conta__operador" aria-hidden="true">−</span>
+//   <div class="conta__termo conta__termo--consumo">
+//     <span class="conta__valor">382,50<span class="conta__unidade">h</span></span>
+//     <span class="conta__rotulo"><span class="amostra amostra--consumo" aria-hidden="true"></span>consumidas</span>
+//   </div>
+//   <span class="conta__operador" aria-hidden="true">=</span>
+//   <div class="conta__termo conta__termo--saldo">...</div>
+//   <span class="conta__divisor" aria-hidden="true"></span>
+//   <div class="conta__termo">...</div>
+// </div>
+// Tamanho: .conta (valor de 80px) ou .conta--media (66px, no detalhe).
+// Por largura de janela (a conta inteira mede ~13 vezes o valor):
+//   acima de 86rem: tamanho cheio, como no esboço de 1440px;
+//   de 72 a 86rem: tudo menor (56px e 52px), ainda em linha com os operadores;
+//   de 48 a 72rem: sem operadores nem divisor, os termos numa grade que se ajusta à largura;
+//   abaixo de 48rem (celular): sem operadores nem divisor, grade de duas colunas.
+// Se mesmo assim não couber (rótulos longos), a linha quebra em vez de estourar a página.
+.conta {
+  --conta-valor: var(--numero-xl);
+  --conta-unidade: 1.875rem;
+  --conta-operador: 3rem;
+  --conta-operador-respiro: 1.625rem;
+  --conta-divisor-respiro: var(--esp-12) var(--esp-11); // 48px antes, 44px depois
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: var(--esp-5);
+}
+
+.conta--media {
+  --conta-valor: 4.125rem;
+  --conta-unidade: 1.625rem;
+  --conta-operador: 2.5rem;
+  --conta-operador-respiro: 1.375rem;
+}
+
+.conta__termo {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.conta__valor {
+  font-size: var(--conta-valor);
+  font-stretch: 64%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.conta__unidade {
+  margin-left: 5px;
+  font-size: var(--conta-unidade);
+  font-stretch: 70%;
+  font-weight: var(--peso-forte);
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--cor-texto-2);
+}
+
+.conta__rotulo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  font-size: var(--fonte-md);
+  line-height: 1.3;
+  color: var(--cor-texto-2);
+}
+
+// O operador fica na altura do meio dos números (entrelinha de ~0,8 do valor).
+.conta__operador {
+  flex: none;
+  padding: 0 var(--conta-operador-respiro);
+  font-size: var(--conta-operador);
+  font-stretch: var(--largura-normal);
+  font-style: normal;
+  font-weight: var(--peso-leve);
+  line-height: calc(var(--conta-valor) * 0.8);
+  color: var(--cor-texto-3);
+}
+
+.conta__divisor {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin-inline: var(--conta-divisor-respiro);
+  background: var(--cor-fio);
+}
+
+// O que foi consumido vai em cobalto.
+.conta__termo--consumo :is(.conta__valor, .conta__unidade) {
+  color: var(--cor-acao);
+}
+
+// O saldo vai em grafite (a cor do casco); a unidade continua secundária.
+.conta__termo--saldo .conta__valor {
+  color: var(--cor-casco);
+}
+
+// Saldo em atenção (a partir de 70% consumido) ou crítico (a partir de 85%): a cor do estado
+// no número e no rótulo. O texto do rótulo diz o motivo; a cor só reforça.
+.conta__termo--atencao {
+  :is(.conta__valor, .conta__unidade, .conta__rotulo) {
+    color: var(--cor-atencao-texto);
+  }
+
+  .conta__rotulo {
+    font-weight: 500;
+  }
+}
+
+.conta__termo--critico {
+  :is(.conta__valor, .conta__unidade, .conta__rotulo) {
+    color: var(--cor-critico-texto);
+  }
+
+  .conta__rotulo {
+    font-weight: 500;
+  }
+}
+
+// Título do detalhe (C2 .tit h1): "OS" leve e o número estreito e pesado, 92px.
+// <h1 class="titulo-os"><span class="titulo-os__prefixo">OS</span> 2/2026</h1>
+.titulo-os {
+  font-size: var(--numero-2xl);
+  font-stretch: 64%;
+  font-weight: 820;
+  line-height: 0.84;
+  letter-spacing: -0.008em;
+}
+
+.titulo-os__prefixo {
+  font-weight: var(--peso-leve);
+}
+
+@media (max-width: 86rem) {
+  .conta {
+    --conta-valor: 3.5rem;
+    --conta-unidade: 1.5rem;
+    --conta-operador: 2.25rem;
+    --conta-operador-respiro: var(--esp-4);
+    --conta-divisor-respiro: var(--esp-8) var(--esp-7);
+  }
+
+  .conta--media {
+    --conta-valor: 3.25rem;
+    --conta-unidade: 1.375rem;
+    --conta-operador: 2rem;
+  }
+}
+
+@media (max-width: 72rem) {
+  .conta {
+    --conta-valor: 2.75rem;
+    --conta-unidade: 1.25rem;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--esp-5) var(--esp-6);
+  }
+
+  .conta--media {
+    --conta-valor: 2.5rem;
+    --conta-unidade: 1.125rem;
+  }
+
+  .conta__operador,
+  .conta__divisor {
+    display: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  .titulo-os {
+    font-size: 3.5rem;
+  }
+
+  .conta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-5) var(--esp-4);
+  }
+
+  .conta__rotulo {
+    margin-top: 7px;
+    font-size: var(--fonte-sm);
+  }
+}

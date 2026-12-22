@@ -1,0 +1,34 @@
+// Confirmação no lugar, sem modal: a pergunta e as ações numa faixa contornada em tinta,
+// junto do que vai mudar. Recebe o foco (tabindex="-1") quando aparece.
+// <div class="confirmacao" role="group" aria-labelledby="pergunta" tabindex="-1">
+//   <p id="pergunta">Concluir a OS 2/2026?</p>
+//   <div class="confirmacao__acoes"><button class="botao botao--principal">Concluir</button>
+//     <button class="botao">Voltar</button></div>
+// </div>
+.confirmacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--cor-texto);
+  border-radius: var(--raio-controle);
+
+  // As ações vêm logo depois da pergunta, não no outro canto da faixa.
+  p {
+    flex: 0 1 auto;
+    max-width: 60ch;
+    font-weight: 600;
+  }
+}
+
+// Ação destrutiva (cancelar a OS, remover item): contorno vermelho.
+.confirmacao--perigo {
+  border-color: var(--cor-critico);
+}
+
+.confirmacao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}

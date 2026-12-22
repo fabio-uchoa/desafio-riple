@@ -6,5 +6,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    env: { DATABASE_NAME: 'riple_test' },
+    fileParallelism: false,
   },
 });

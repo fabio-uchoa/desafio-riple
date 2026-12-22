@@ -1,0 +1,116 @@
+// Campo de formulário: rótulo, controle (input, select, textarea), ajuda e erro.
+// Fora de formulário (filtro de projeto, "Alocar pessoa" na tabela), o select usa .seletor.
+// Controles com raio de 6px (C2); a borda dos campos fica mais escura que a do C2 para passar
+// 3:1 contra a folha e o papel.
+$seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234a525e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+%controle {
+  height: var(--altura-controle);
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: var(--raio-controle);
+  background-color: var(--cor-folha);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--fonte-md);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--transicao) var(--curva);
+
+  &::placeholder {
+    color: var(--cor-texto-3);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--cor-campo-borda-hover);
+  }
+
+  &:focus-visible {
+    border-color: var(--cor-acao);
+    outline: 2px solid var(--cor-acao);
+    outline-offset: 1px;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--cor-critico);
+  }
+
+  &:disabled {
+    background-color: var(--cor-papel);
+    border-color: var(--cor-botao-borda);
+    color: var(--cor-texto-3);
+    cursor: not-allowed;
+  }
+}
+
+%seta {
+  appearance: none;
+  padding-right: 2.125rem;
+  background-image: $seta-select;
+  background-repeat: no-repeat;
+  background-position: right 0.6875rem center;
+  cursor: pointer;
+}
+
+.campo {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.campo__rotulo {
+  font-size: var(--fonte-sm);
+  font-weight: 600;
+}
+
+.campo__obrigatorio {
+  margin-left: var(--esp-1);
+  color: var(--cor-critico-texto);
+}
+
+.campo__controle {
+  @extend %controle;
+  width: 100%;
+}
+
+select.campo__controle {
+  @extend %seta;
+}
+
+textarea.campo__controle {
+  height: auto;
+  min-height: 6rem;
+  padding: var(--esp-2) var(--esp-3);
+  line-height: var(--entrelinha);
+  resize: vertical;
+}
+
+.campo__controle--numero {
+  text-align: right;
+}
+
+.campo__ajuda {
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+.campo__erro {
+  font-size: var(--fonte-sm);
+  font-weight: var(--peso-medio);
+  color: var(--cor-critico-texto);
+}
+
+// Select solto (filtro na barra da tabela: 36px; alocação na linha: compacto, 34px).
+.seletor {
+  @extend %controle;
+  @extend %seta;
+  height: 2.25rem;
+  max-width: 100%;
+  font-size: var(--fonte-md);
+}
+
+.seletor--compacto {
+  height: var(--altura-controle-compacto);
+  font-size: 0.84375rem;
+}

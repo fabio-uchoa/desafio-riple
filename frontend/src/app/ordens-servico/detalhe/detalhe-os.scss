@@ -1,0 +1,640 @@
+// Detalhe da OS (C2, quadro 2 do esboço em .impeccable/mocks/decision/c2-archivo/): a conta da
+// OS em numerais estreitos e barras arredondadas, direto no papel, com fios entre os blocos.
+// Só a tabela de itens fica na folha branca. Celular: abaixo de 48rem.
+
+:host {
+  // A área de trabalho é o contêiner: o cabeçalho se ajusta à largura dela, não à da janela.
+  container: detalhe / inline-size;
+  display: block;
+}
+
+.titulo-provisorio {
+  margin-bottom: var(--esp-5);
+}
+
+.acoes-erro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+// Valor em reais não quebra entre o "R$" e o número.
+.sem-quebra {
+  white-space: nowrap;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cabeçalho: título e ações na primeira linha, alinhados embaixo; a meta na linha de baixo.
+// ---------------------------------------------------------------------------------------------
+.cabecalho-os {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.875rem var(--esp-6);
+}
+
+// O h1 usa a .titulo-os global (92px); aqui só o arranjo com a situação ao lado.
+.titulo-os {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-2) var(--esp-5);
+  min-width: 0;
+
+  // A situação herdaria a largura estreita e o peso do número: volta ao texto de interface.
+  .situacao {
+    font-size: 1rem;
+    font-stretch: var(--largura-normal);
+    line-height: 1.2;
+    letter-spacing: 0;
+
+    &::before {
+      width: 9px;
+      height: 9px;
+    }
+  }
+}
+
+// No DOM a meta vem antes das ações (ordem de leitura); na tela, as ações sobem para a linha
+// do título.
+.acoes-situacao {
+  display: flex;
+  flex-wrap: wrap;
+  order: 1;
+  gap: var(--esp-2);
+}
+
+.meta-os {
+  order: 2;
+  flex-basis: 100%;
+  font-size: 0.9375rem;
+  color: var(--cor-texto-2);
+
+  b {
+    font-weight: 500;
+    color: var(--cor-texto);
+  }
+}
+
+// Área estreita para título e ações na mesma linha: volta a ordem do DOM (título, meta, ações),
+// para a meta não se separar do título.
+@container detalhe (max-width: 53rem) {
+  .acoes-situacao,
+  .meta-os {
+    order: 0;
+  }
+}
+
+.confirmacao,
+.erro-situacao {
+  margin-top: var(--esp-5);
+}
+
+// ---------------------------------------------------------------------------------------------
+// A conta (.conta--media global): alocadas − consumidas = saldo | dias para o fim.
+// ---------------------------------------------------------------------------------------------
+.conta-os {
+  margin-top: 1.625rem;
+}
+
+// Concluída e cancelada: o saldo (ou o traço) sai do grafite para o tom secundário.
+.conta__termo--secundario .conta__valor {
+  color: var(--cor-texto-2);
+}
+
+// "sem saldo, 140,00 h devolvidas ao contrato" quebra em duas linhas em vez de alargar a conta.
+.conta__rotulo-texto {
+  max-width: 12.5rem;
+}
+
+.aviso-consumo {
+  display: flex;
+  margin-top: var(--esp-4);
+}
+
+// Blocos abaixo da conta: um fio em cima de cada um (C2 .sep), sem caixas.
+.bloco {
+  margin-top: var(--esp-7);
+  padding-top: var(--esp-6);
+  border-top: 1px solid var(--cor-fio);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Duas colunas: prazo x consumo à esquerda, horas por item à direita, com fio vertical.
+// ---------------------------------------------------------------------------------------------
+.duas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+  > .por-item {
+    margin-left: var(--esp-10);
+    padding-left: var(--esp-10);
+    border-left: 1px solid var(--cor-fio);
+  }
+}
+
+// Prazo x consumo (C2 .pc-graf): rótulo, barra grossa e percentual; a legenda embaixo da barra.
+.pxc-secao {
+  container: pxc / inline-size;
+  min-width: 0;
+}
+
+.pxc {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 3.25rem;
+  grid-template-areas:
+    'nome-prazo barra-prazo pct-prazo'
+    '. legenda-prazo .'
+    'nome-consumo barra-consumo pct-consumo'
+    '. legenda-consumo .';
+  align-items: center;
+  column-gap: 0.875rem;
+  // Respiro em cima para o rótulo "hoje".
+  padding-top: 1.375rem;
+}
+
+.pxc__nome {
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.pxc__pct {
+  font-size: var(--numero-sm);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  line-height: 1;
+  text-align: right;
+}
+
+// O consumo vai em cobalto; no alerta da RN-22 (só OS ativa), na cor do estado.
+.pxc__pct--consumo {
+  color: var(--cor-acao);
+}
+
+.pxc__pct--atencao {
+  color: var(--cor-atencao-texto);
+}
+
+.pxc__pct--critico {
+  color: var(--cor-critico-texto);
+}
+
+.pxc__legenda {
+  margin: 5px 0 var(--esp-4);
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+.pxc__legenda--consumo {
+  margin-bottom: 0;
+}
+
+.pxc__nome--prazo { grid-area: nome-prazo; }
+.pxc__barra--prazo { grid-area: barra-prazo; }
+.pxc__pct--prazo { grid-area: pct-prazo; }
+.pxc__legenda--prazo { grid-area: legenda-prazo; }
+.pxc__nome--consumo { grid-area: nome-consumo; }
+.pxc__barra--consumo { grid-area: barra-consumo; }
+.pxc__pct--consumo { grid-area: pct-consumo; }
+.pxc__legenda--consumo { grid-area: legenda-consumo; }
+
+// O traço "hoje" cobre a coluna das barras, da primeira à segunda barra.
+.pxc__hoje {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+.pxc__marca {
+  position: absolute;
+  top: -1.375rem;
+  bottom: -2px;
+  border-left: 1.5px dashed var(--cor-texto);
+}
+
+// O rótulo fica à esquerda do traço, no alto; no começo da vigência, à direita.
+.pxc__marca-rotulo {
+  position: absolute;
+  top: 0;
+  right: 7px;
+  font-size: var(--fonte-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pxc__marca--direita .pxc__marca-rotulo {
+  right: auto;
+  left: 7px;
+}
+
+// Coluna estreita (celular): o rótulo encolhe e quebra em duas linhas, a barra continua no meio.
+@container pxc (max-width: 26rem) {
+  .pxc {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 2.75rem;
+    column-gap: var(--esp-3);
+  }
+
+  .pxc__nome {
+    font-size: var(--fonte-sm);
+  }
+
+  .pxc__pct {
+    font-size: var(--fonte-2xl);
+  }
+}
+
+// Horas por item (C2 .hi): perfil e horas, a barra relativa ao maior item e a legenda.
+.por-item {
+  min-width: 0;
+}
+
+.por-item__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.por-item__lista {
+  display: grid;
+  gap: 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.por-item__topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  margin-bottom: 7px;
+}
+
+.por-item__perfil {
+  font-weight: 500;
+}
+
+.por-item__horas {
+  font-size: var(--numero-sm);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.por-item__unidade {
+  margin-left: 3px;
+  font-size: 1rem;
+  font-stretch: 70%;
+  font-weight: var(--peso-forte);
+  color: var(--cor-texto-2);
+}
+
+// O saldo leva o contorno do esboço para o azul claro não sumir no papel. A parte consumida
+// não tem largura mínima: consumo zero não pode aparecer como um fio cobalto.
+.por-item__barra {
+  min-width: 3px;
+  box-shadow: inset 0 0 0 1px var(--cor-saldo-borda);
+}
+
+// OS cancelada: as horas do item voltaram ao contrato. O trilho fica numa hachura neutra de
+// devolvido, não no azul do saldo; a amostra da conta e do cabeçalho usa o mesmo desenho.
+.barra--devolvida,
+.amostra--devolvida {
+  background: repeating-linear-gradient(-45deg, var(--cor-sublinhado) 0 1px, var(--cor-fio-2) 1px 5px);
+  box-shadow: inset 0 0 0 1px var(--cor-fio);
+}
+
+.por-item__legenda {
+  margin-top: 6px;
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parte desta OS na ESP e no contrato (C2 .parte): tabela leve no papel, linhas em grade.
+// ---------------------------------------------------------------------------------------------
+.parte {
+  container: parte / inline-size;
+}
+
+.parte .secao-cabecalho {
+  margin-bottom: 6px;
+}
+
+// A chave do cabeçalho só aparece no celular (no computador ela é o cabeçalho das colunas).
+.parte__chave {
+  display: none;
+}
+
+.parte__nota {
+  max-width: 70ch;
+  margin-bottom: var(--esp-3);
+  color: var(--cor-texto-2);
+}
+
+// Posicionada para conter o texto oculto dos cabeçalhos das duas primeiras colunas.
+.parte__tabela {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+
+  thead,
+  tbody {
+    display: block;
+  }
+
+  th,
+  td {
+    padding: 0;
+    font-weight: inherit;
+    text-align: left;
+  }
+
+  // Dentro da tabela, para vencer o reset de th e td acima.
+  .parte__valor {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th.parte__valor {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+
+  // Esta OS: cobalto e negrito, como a parte dela na barra.
+  .parte__valor--esta {
+    font-weight: 600;
+    color: var(--cor-acao);
+  }
+}
+
+.parte__linha {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16.375rem) minmax(6rem, 1fr) repeat(2, 8.25rem) 8.75rem;
+  align-items: center;
+  column-gap: var(--esp-6);
+}
+
+.parte__linha--cabecalho {
+  min-height: 1.625rem;
+  border-bottom: 1px solid var(--cor-fio);
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+tbody .parte__linha {
+  min-height: 3.25rem;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--cor-fio-2);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.parte__nome {
+  b {
+    display: block;
+    font-size: 0.90625rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  small {
+    display: block;
+    line-height: 1.3;
+    color: var(--cor-texto-2);
+  }
+}
+
+// Parte pequena demais (7,25 de 2.000 h) ainda aparece.
+.parte__distribuicao .barra__parte {
+  min-width: 3px;
+}
+
+// Estreito: cada linha empilha nome, barra e os três valores com rótulo; a chave sobe para o
+// cabeçalho da seção e o cabeçalho das colunas sai de vista (continua para o leitor de tela).
+@container parte (max-width: 52rem) {
+  .parte__chave {
+    display: flex;
+  }
+
+  .parte__tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  tbody .parte__linha {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'nome nome nome'
+      'barra barra barra'
+      'esta outras livre';
+    gap: var(--esp-2) var(--esp-3);
+    padding-block: var(--esp-3);
+  }
+
+  .parte__nome { grid-area: nome; }
+  .parte__distribuicao { grid-area: barra; }
+
+  .parte__tabela .parte__valor {
+    text-align: left;
+    white-space: normal;
+
+    &::before {
+      content: attr(data-rotulo);
+      display: block;
+      font-size: var(--fonte-xs);
+      font-weight: 500;
+      color: var(--cor-texto-2);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vínculos: quatro colunas de rótulo e valor, sem links.
+// ---------------------------------------------------------------------------------------------
+.vinculos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.125rem var(--esp-8);
+
+  dt {
+    margin-bottom: 3px;
+    font-size: var(--fonte-xs);
+    color: var(--cor-texto-2);
+  }
+
+  dd {
+    font-size: 0.90625rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    display: block;
+    font-size: var(--fonte-xs);
+    font-weight: var(--peso-texto);
+    color: var(--cor-texto-2);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Itens e pessoas alocadas: a folha branca.
+// ---------------------------------------------------------------------------------------------
+.tabela-itens {
+  td {
+    padding-block: var(--esp-2);
+  }
+
+  .perfil {
+    font-size: 0.90625rem;
+    font-weight: 600;
+  }
+}
+
+.pessoas {
+  display: grid;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2) var(--esp-3);
+  }
+}
+
+.pessoa {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-weight: 500;
+}
+
+// Iniciais num círculo claro (C2 .av), em grafite.
+.pessoa__iniciais {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--cor-iniciais);
+  color: var(--cor-casco);
+  font-size: var(--fonte-2xs);
+  font-weight: 600;
+}
+
+.ninguem {
+  color: var(--cor-texto-2);
+}
+
+// Item de OS em andamento sem ninguém: só um pouco mais de peso. Não é alerta de regra, então
+// fica na cor de texto secundária, sem a cor de atenção.
+.ninguem--pendente {
+  font-weight: var(--peso-medio);
+  color: var(--cor-texto-2);
+}
+
+.alocar {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+.alocar__linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+
+  select {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 48.0625rem) {
+  // Na tabela larga o botão Alocar fica ao lado do seletor, que encolhe até 9rem.
+  .alocar__linha {
+    flex-wrap: nowrap;
+
+    select {
+      min-width: 9rem;
+      max-width: 12.5rem;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Larguras menores
+// ---------------------------------------------------------------------------------------------
+
+// Abaixo de 75rem as duas colunas empilham (o fio vira horizontal) e os vínculos ficam em duas.
+@media (max-width: 75rem) {
+  .duas {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--esp-6);
+
+    > .por-item {
+      margin-left: 0;
+      padding: var(--esp-6) 0 0;
+      border-top: 1px solid var(--cor-fio);
+      border-left: 0;
+    }
+  }
+
+  .vinculos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// Celular: uma coluna; as ações viram uma grade de duas colunas, que quebra sem estourar.
+@media (max-width: 48rem) {
+  .cabecalho-os {
+    align-items: flex-start;
+  }
+
+  // Título, meta e ações, um embaixo do outro (a ordem do DOM, pela consulta de contêiner acima).
+  .acoes-situacao {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .bloco {
+    margin-top: var(--esp-6);
+    padding-top: var(--esp-5);
+  }
+
+  .vinculos {
+    column-gap: var(--esp-4);
+  }
+
+  // A alocação ocupa a largura toda: rótulo em cima, seletor e botão embaixo.
+  .tabela-itens td.alocacao {
+    display: block;
+
+    &::before {
+      display: block;
+      margin-bottom: var(--esp-1);
+    }
+  }
+}

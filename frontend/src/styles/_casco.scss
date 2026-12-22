@@ -1,0 +1,193 @@
+// Casco do app (C2): coluna lateral grafite com a marca, a navegação e a data de hoje (não há
+// login, então não há bloco de usuário). O casco só tem respiro à esquerda: o link ativo vira uma
+// aba no papel, presa à borda direita, como se a página saísse dele.
+// Abaixo de 48rem vira uma barra no topo: marca e data na primeira linha, navegação na segunda,
+// com o link ativo numa pílula de papel.
+.aplicacao {
+  display: grid;
+  grid-template-columns: var(--largura-casco) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  // A coluna do casco fica grafite até o fim da página, abaixo do casco fixo (sticky).
+  background: linear-gradient(
+    to right,
+    var(--cor-casco) var(--largura-casco),
+    var(--cor-papel) var(--largura-casco)
+  );
+}
+
+.casco {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 1.625rem 0 1.375rem var(--esp-4);
+  background: var(--cor-casco);
+  color: var(--cor-casco-texto);
+  scrollbar-color: var(--cor-casco-fio) transparent;
+
+  // Foco dentro do link: a aba encosta na borda do casco, que recorta o que passa dela.
+  :focus-visible {
+    outline-color: var(--cor-casco-texto);
+    outline-offset: -2px;
+  }
+}
+
+.casco__marca {
+  margin-bottom: 2.125rem;
+  padding: 0 var(--esp-4) 0 0.625rem;
+  font-size: 1.25rem;
+  font-stretch: var(--largura-marca);
+  font-weight: var(--peso-numero);
+  line-height: 1;
+  letter-spacing: -0.012em;
+  color: var(--cor-casco-texto);
+}
+
+.casco__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.casco__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.625rem;
+  padding: 0 1.125rem 0 var(--esp-3);
+  border-radius: var(--raio-nav) 0 0 var(--raio-nav);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--cor-casco-texto-2);
+  text-decoration: none;
+  transition:
+    background-color var(--transicao) var(--curva),
+    color var(--transicao) var(--curva);
+
+  &:hover:not([aria-current='page']) {
+    color: var(--cor-casco-texto);
+    background: var(--cor-casco-hover);
+  }
+
+  // A aba: o papel da página entra no casco.
+  &[aria-current='page'] {
+    background: var(--cor-papel);
+    color: var(--cor-casco);
+    font-weight: 600;
+
+    &:focus-visible {
+      outline-color: var(--cor-acao);
+    }
+  }
+}
+
+// Quantas OS existem, à direita do link: cobalto na aba ativa, tom do casco fora dela.
+.casco__contagem {
+  margin-left: auto;
+  font-size: var(--fonte-md);
+  font-stretch: var(--largura-estreita);
+  font-weight: 700;
+  color: var(--cor-casco-texto-2);
+
+  [aria-current='page'] > & {
+    color: var(--cor-acao);
+  }
+}
+
+// Pé do casco: a data de hoje, referência do prazo das OS, em numeral estreito.
+.casco__hoje {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding: 0 1.625rem 0.875rem 0.625rem;
+}
+
+.casco__hoje-rotulo {
+  font-size: var(--fonte-sm);
+  color: var(--cor-casco-texto-2);
+}
+
+.casco__hoje-data {
+  font-size: var(--fonte-2xl);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  line-height: 1.3;
+  color: var(--cor-casco-texto);
+}
+
+@media (max-width: 48rem) {
+  .aplicacao {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    background: var(--cor-papel);
+  }
+
+  .casco {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'marca hoje'
+      'nav nav';
+    align-items: center;
+    gap: var(--esp-3) var(--esp-4);
+    height: auto;
+    overflow: visible;
+    padding: var(--esp-4) var(--esp-4) var(--esp-3);
+
+    :focus-visible {
+      outline-offset: 2px;
+    }
+  }
+
+  .casco__marca {
+    grid-area: marca;
+    margin: 0;
+    padding: 0;
+    font-size: 1.0625rem;
+  }
+
+  .casco__hoje {
+    grid-area: hoje;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--esp-2);
+    margin: 0;
+    padding: 0;
+  }
+
+  .casco__hoje-data {
+    font-size: 1.125rem;
+    line-height: 1;
+  }
+
+  .casco__nav {
+    grid-area: nav;
+    flex-flow: row wrap;
+    gap: var(--esp-1);
+  }
+
+  // A pílula: o link ativo em papel com texto grafite. O foco fica fora dela, no grafite.
+  .casco__link {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 var(--esp-3);
+    border-radius: 999px;
+    font-size: var(--fonte-md);
+
+    &[aria-current='page']:focus-visible {
+      outline-color: var(--cor-casco-texto);
+    }
+  }
+
+  // Na pílula o texto fica centrado: o número vem logo depois do nome.
+  .casco__contagem {
+    margin-left: 0;
+  }
+}

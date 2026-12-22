@@ -1,1 +1,19 @@
-/* You can add global styles to this file, and also import other style files */
+// Estilos globais. A fonte é a Archivo variável com os eixos de peso (100-900) e de largura
+// (62-125%), família 'Archivo Variable', servida pelo pacote @fontsource-variable/archivo.
+@use '@fontsource-variable/archivo/wdth';
+@use 'styles/tokens';
+@use 'styles/base';
+@use 'styles/casco';
+@use 'styles/conteudo';
+@use 'styles/numero';
+@use 'styles/secao';
+@use 'styles/botao';
+@use 'styles/campo';
+@use 'styles/tabela';
+@use 'styles/situacao';
+@use 'styles/legenda';
+@use 'styles/barra';
+@use 'styles/aviso';
+@use 'styles/estados';
+@use 'styles/confirmacao';
+@use 'styles/grupo';
