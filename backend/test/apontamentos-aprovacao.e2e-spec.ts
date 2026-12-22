@@ -99,6 +99,8 @@ describe('Aprovação pelo gestor (e2e)', () => {
       itemOsId: itemA,
       data: '2026-12-01',
       minutos: 120,
+      entrada: '10:00',
+      saida: '12:00',
     });
     p3 = await inserirApontamento(ds, {
       pessoaId: carla,
@@ -140,11 +142,15 @@ describe('Aprovação pelo gestor (e2e)', () => {
       expect(res.body.map((p: { id: string }) => p.id)).toEqual([p2, p3, p1]);
       expect(res.body[0]).toMatchObject({
         data: '2026-12-01',
+        entrada: '10:00',
+        saida: '12:00',
         minutos: 120,
         pessoa: { id: bruno, nome: 'Bruno Lima' },
         os: { id: osId, numero: '1/2026' },
         perfil: 'Analista de Sistemas',
       });
+      // Lançamento anterior à entrada e saída: sem horário.
+      expect(res.body[1]).toMatchObject({ entrada: null, saida: null });
     });
 
     it('Diego vê lista vazia', async () => {

@@ -1,12 +1,17 @@
 import { z } from 'zod';
-import { LIMITE_MINUTOS_DIA } from './regras.js';
 
-// O zod confere só forma e tipos (400). Saldo, limite do dia, datas e alocação
+/** Hora do dia, HH:MM, de 00:00 a 23:59. */
+const horaSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM');
+
+// O zod confere só forma e tipos (400). Saldo, limite do dia, horário, datas e alocação
 // são regras de negócio (422) e ficam no serviço.
 export const entradaApontamentoSchema = z.object({
   itemOsId: z.uuid(),
   data: z.iso.date(),
-  minutos: z.number().int().min(1).max(LIMITE_MINUTOS_DIA),
+  entrada: horaSchema,
+  saida: horaSchema,
   atividade: z.string().trim().min(1).max(1000),
 });
 

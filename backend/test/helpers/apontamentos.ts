@@ -12,6 +12,9 @@ export async function inserirApontamento(
     itemOsId: string;
     data: string;
     minutos: number;
+    /** Sem horário, fica como os lançamentos anteriores à entrada e saída. */
+    entrada?: string;
+    saida?: string;
     situacao?: 'pendente' | 'aprovado' | 'recusado';
     decididoPor?: string;
     motivo?: string;
@@ -22,8 +25,8 @@ export async function inserirApontamento(
   const decidido = situacao !== 'pendente';
   const [{ id }] = await ds.query(
     `INSERT INTO apontamentos
-       (pessoa_id, item_os_id, data, minutos, atividade, situacao, motivo_recusa, decidido_por, decidido_em)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ${decidido ? 'now()' : 'NULL'})
+       (pessoa_id, item_os_id, data, minutos, atividade, situacao, motivo_recusa, decidido_por, hora_entrada, hora_saida, decidido_em)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${decidido ? 'now()' : 'NULL'})
      RETURNING id`,
     [
       a.pessoaId,
@@ -34,6 +37,8 @@ export async function inserirApontamento(
       situacao,
       a.motivo ?? (situacao === 'recusado' ? 'Motivo de teste' : null),
       a.decididoPor ?? null,
+      a.entrada ?? null,
+      a.saida ?? null,
     ],
   );
   return id;
