@@ -24,6 +24,9 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | O gestor corrige o lançamento enviado, inclusive o aprovado, com justificativa; o ATE deixa de editar e de excluir o pendente | Plano do acompanhamento 1, aprovado pelo Fabio. Aproxima do Riple (RN-40) |
+| 22/12/2026 | Aviso da alteração só na tela Apontamentos, com a última alteração. Fora: notificação, e-mail e tela de histórico | O histórico completo já fica no banco; a tela pode vir depois sem refazer nada |
+| 22/12/2026 | Aprovação com abas e filtros por OS e período. Fora: filtro por pessoa, aba de recusados e paginação | O plano pediu OS e período. Com o volume dos exemplos, a paginação não muda o uso |
 | 22/12/2026 | O lançamento passa a ter entrada e saída, com 1 h de almoço descontada acima de 6 h, no lugar das horas digitadas | Pedido da reunião de 22/12, no plano aprovado pelo Fabio. É como o Riple faz |
 | 22/12/2026 | Fora da entrada e saída: saída no dia seguinte, hora extra e banco de horas. O desconto do almoço é por lançamento, então dois blocos de até 6 h no mesmo dia não têm desconto | Não são necessários para o fluxo até o fechamento, e a entrega é em 24/12 |
 | 22/12/2026 | Lançamentos feitos antes da mudança ficam sem horário ("—"), inclusive no Railway | Recarregar os dados de exemplo apagaria o que foi criado em teste |

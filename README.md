@@ -64,7 +64,7 @@ Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem r
 | Perfil | E-mail | Senha | O que faz |
 | --- | --- | --- | --- |
 | Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera. Não lança nem aprova horas |
-| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova as horas das OS da unidade dela e das abaixo |
+| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova ou corrige as horas das OS da unidade dela e das abaixo |
 | Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Entra, mas ainda não tem telas |
 | ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Só consulta as OS em que está alocado (3/2026 e 6/2026) e lança as horas dele |
 | ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Só consulta a OS em que está alocada (2/2026) e lança as horas dela |
@@ -115,8 +115,8 @@ O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
-| `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, edita ou exclui o pendente e exclui o recusado |
-| `/aprovacao` | O gestor vê os lançamentos pendentes das OS da unidade dele e das abaixo, aprova vários de uma vez ou recusa um com motivo |
+| `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, vê quem alterou e por quê, e exclui o recusado |
+| `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
@@ -138,7 +138,9 @@ Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Ent
 3. Tente lançar de novo no mesmo horário: a API recusa porque os horários se sobrepõem, com a mensagem junto do botão. Troque a saída para 14:00 e veja a conta sem o desconto; com 14:01, o almoço volta a ser descontado.
 4. Saia e entre como Ana Souza (`gestor@exemplo.test`, senha `Gestor@2026`). Abra "Aprovação": o subtítulo mostra a unidade dela, e o lançamento da Carla está na fila com os pendentes de exemplo. Marque-o e clique em "Aprovar selecionados". Depois, recuse um lançamento do Bruno Lima com um motivo.
 5. Ainda como Ana, abra a OS `2/2026`: o consumo passou de 96,00 h para 104,00 h (81%, ainda em atenção), com as 8:00 h lançadas pela Carla.
-6. Se quiser, saia e entre de novo como Carla: o lançamento aparece no mês como aprovado.
+6. Volte à "Aprovação", abra a aba "Aprovados" e filtre pela OS `2/2026`. Edite o lançamento da Carla: troque a saída para uma hora antes e escreva uma justificativa de pelo menos 20 caracteres. Na OS `2/2026`, o consumo cai de 104,00 h para 103,00 h.
+7. Na aba "Pendentes", escolha uma OS no filtro, clique em "Selecionar todos" e aprove: só os lançamentos dela mudam. Clique em "Limpar filtros" para conferir os outros.
+8. Saia e entre de novo como Carla: o lançamento aparece como aprovado, com "Alterado por Ana Souza" e o motivo. Ela não tem mais como editar.
 
 ### API
 
@@ -165,10 +167,11 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa da conta está alocada, com o saldo de cada um (`apontamento:lancar`) |
 | `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa da conta, com totais por situação (`apontamento:lancar`) |
 | `POST /api/apontamentos` | Lança horas num item, com `entrada` e `saida` em HH:MM; o servidor calcula os minutos e desconta 1 h de almoço acima de 6 h (`apontamento:lancar`) |
-| `PUT /api/apontamentos/:id` | Edita um lançamento pendente (`apontamento:lancar`) |
-| `DELETE /api/apontamentos/:id` | Exclui um lançamento pendente ou recusado (`apontamento:lancar`) |
-| `GET /api/aprovacao/pendentes` | Lançamentos pendentes das OS da unidade do gestor e das abaixo dela (`apontamento:aprovar`) |
+| `DELETE /api/apontamentos/:id` | Exclui um lançamento recusado (`apontamento:lancar`) |
+| `GET /api/aprovacao?situacao=pendente` | Lançamentos das OS da unidade do gestor e das abaixo dela, na situação `pendente` ou `aprovado`, com os filtros opcionais `os` (N/AAAA), `inicio` e `fim`. Devolve também as OS para o filtro e a contagem de cada situação (`apontamento:aprovar`) |
 | `POST /api/aprovacao/aprovar` | Aprova um lote de lançamentos, tudo ou nada (`apontamento:aprovar`) |
+| `GET /api/aprovacao/:id/itens` | Itens para onde o lançamento pode ir: os da pessoa dona, nas OS ativas que o gestor alcança (`apontamento:aprovar`) |
+| `PUT /api/aprovacao/:id` | Edita um lançamento pendente ou aprovado, com `justificativa` de 20 a 500 caracteres, e registra a alteração (`apontamento:aprovar`) |
 | `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com motivo obrigatório (`apontamento:aprovar`) |
 
 As rotas de apontamento e de aprovação pedem a permissão entre parênteses. `apontamento:lancar` é só do ATE e `apontamento:aprovar` é só do gestor; o administrador não tem nenhuma das duas, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
