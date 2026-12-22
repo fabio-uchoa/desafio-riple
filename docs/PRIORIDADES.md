@@ -6,14 +6,14 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
-| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | A decidir | | |
-| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Entra simplificado | 2 | Por enquanto os cadastros existem só pelos dados de exemplo; as telas vêm depois da OS (abordagem C) |
-| Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. API e telas prontas na branch `feature/ordem-de-servico` |
-| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | A decidir | | |
-| Aprovação | Valida ou recusa o que foi apontado | A decidir | | |
-| Períodos e fechamento | Fecha o período e consolida o que foi aprovado | A decidir | | |
-| Faturamento | Gera o que o fornecedor fatura a partir do período fechado | A decidir | | |
-| Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | A decidir | | |
+| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Perfis simulados: a pessoa escolhe com quem age (gestor ou pessoa alocada), sem login nem senha. Vem junto com o apontamento, que é quando passa a importar quem faz o quê |
+| Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Fica de fora | | Os cadastros existem só pelos dados de exemplo. As telas são parecidas entre si e mostram menos do Riple que a cadeia de apontamento |
+| Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
+| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | A pessoa alocada lança as horas do dia num item da OS. Sem entrada, saída e pausas, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
+| Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | O gestor aprova ou recusa com motivo. Sem a aprovação em vários níveis das horas extras |
+| Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fecha o mês e soma o que foi aprovado. É o primeiro a cair se faltar tempo |
+| Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período fechado. Em reais ou só em horas, conforme a dúvida sobre valores fictícios |
+| Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | Fica de fora | | Não cabe na semana junto com a cadeia de apontamento, que é o centro do Riple |
 | Relatórios | Consulta e exporta os números do que foi feito | A decidir | | |
 
 Decisão: Entra, Entra simplificado, Fica de fora.
@@ -24,6 +24,7 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Plano até a entrega de 24/12: apontamento, aprovação e fechamento simplificados, nessa ordem, com perfis simulados. Telas de cadastro e cotas e solicitação de OS ficam de fora. Se faltar tempo, o fechamento cai primeiro | Aprovado pelo Fabio. Mostra a cadeia do Riple inteira na entrega (OS, apontamento, aprovação e fechamento). Os cadastros já existem pelos dados de exemplo |
 | 22/12/2026 | Telas de OS refeitas na organização C2 (conta com sinais de menos e igual, menu em aba com a contagem de OS, barras arredondadas, situação com ponto), mantendo a tipografia Archivo e a paleta grafite e cobalto | Pedido do Fabio depois de ver a versão C1 construída. A troca custou um ciclo de telas, mas só no front: a API ganhou apenas o cliente da ESP no detalhe |
 | 22/12/2026 | Alerta de consumo da OS só na tela (atenção a partir de 70%, crítico a partir de 85%, RN-22), sem notificação nem e-mail | Os números vêm do Riple e cabem nas telas novas sem custo; notificação e e-mail seguem fora |
 | 21/12/2026 | Identidade visual nova: Archivo com números estreitos, casco grafite e cobalto, conta de horas e gráficos no lugar de cartões de métrica. Substitui o visual sóbrio da primeira versão | O Fabio achou a primeira versão "sem graça". Das direções propostas, escolheu a prática (C) com tipografia mais ousada, e depois a paleta grafite e cobalto no lugar do rosa |
