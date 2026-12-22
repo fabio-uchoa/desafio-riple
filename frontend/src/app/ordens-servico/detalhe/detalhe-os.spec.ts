@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { DetalheOs, PessoaElegivel, SituacaoOs } from '../ordens-servico.api';
 import { fixarHoje, RELOGIO, Relogio } from '../situacao-os';
 import { DetalheDaOs as DetalheOsComponent, iniciais } from './detalhe-os';
-import { ADMIN, ATE, comSessao } from '../../acesso/sessao-de-teste';
+import { ADMIN, comSessao } from '../../acesso/sessao-de-teste';
 
 @Component({ template: 'Lista' })
 class ListaStub {}
@@ -1452,13 +1452,13 @@ describe('DetalheOs com o relógio vivo', () => {
   });
 });
 
-describe('DetalheOs para quem só consulta (ATE)', () => {
+describe('DetalheOs para quem consulta e não gerencia', () => {
   it('mostra a OS e as pessoas, sem ações e sem buscar pessoas elegíveis', async () => {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        comSessao(ATE),
+        comSessao({ ...ADMIN, permissoes: ['os:consultar_todas'] }),
         provideRouter([{ path: 'ordens-servico/:id', component: DetalheOsComponent }]),
       ],
     });

@@ -781,9 +781,9 @@
         "purpose": "max-width: prazo x consumo e horas por item empilham; vínculos em duas colunas."
       },
       {
-        "name": "lista-visao",
-        "value": "52rem",
-        "purpose": "container max-width: \"Horas por OS\" e \"Por situação\" empilham."
+        "name": "lista-cartao",
+        "value": "44rem",
+        "purpose": "container max-width: cada linha da lista de OS vira um cartão."
       },
       {
         "name": "detalhe-cabecalho",
@@ -948,7 +948,7 @@
       },
       {
         "name": "The Barra Arredondada Rule",
-        "body": "Barra de dado tem raio de 3px e trilho cinza preenchido (#e6e8ec) sem contorno. O consumido vai em cobalto; o saldo, em azul-claro no fundo; o livre, claro com contorno interno. Só o trilho fino de prazo em \"Horas por OS\" fica reto.",
+        "body": "Barra de dado tem raio de 3px e trilho cinza preenchido (#e6e8ec) sem contorno. O consumido vai em cobalto; o saldo, em azul-claro no fundo; o livre, claro com contorno interno.",
         "section": "shapes"
       },
       {
@@ -961,12 +961,12 @@
       "**Do** escrever o resumo de horas como conta, alocadas − consumidas = saldo. Os termos vão em Archivo a 64% de largura e peso 800, a unidade em 70% e peso 640 em tinta de apoio (#4a525e) e o rótulo embaixo. Os sinais vão em peso 300 e tinta apagada (#626a76), e um fio vertical (#dadde3) separa contas diferentes.",
       "**Do** escrever os números de destaque fora da conta (horas por item, percentual do prazo x consumo, número da OS, contagem por situação, data do casco) em Archivo a 66% de largura e peso 780, direto no papel. Dentro de célula de tabela, o número é dado: 92% de largura e peso 460.",
       "**Do** usar cobalto (#1652c8) só na ação principal; na seleção, no foco e no hover de link; no consumido; e no que é \"esta OS\".",
-      "**Do** dizer a situação com o ponto redondo de 8px mais o nome por extenso, em peso 500 e na cor de texto do estado (em \"Por situação\", só o ponto leva a cor), e o alerta com ícone mais texto que dá o motivo.",
+      "**Do** dizer a situação com o ponto redondo de 8px mais o nome por extenso, em peso 500 e na cor de texto do estado, e o alerta com ícone mais texto que dá o motivo.",
       "**Do** desenhar barras com raio de 3px sobre trilho cinza preenchido (#e6e8ec), consumido em cobalto e saldo em azul-claro (#cddaf0), com o número escrito ao lado ou `role=\"img\"` com `aria-label` completo.",
       "**Do** marcar a página atual no casco como aba de papel (#f4f5f7) presa à borda direita, com raio de 7px só do lado do casco, e como pílula de papel abaixo de 48rem.",
       "**Do** abrir cada bloco com espaço e um fio de 1px (#dadde3), e separar colunas lado a lado com uma divisória vertical de altura inteira.",
       "**Do** confirmar mudança de situação e remoção no lugar, com `.confirmacao` e o foco indo para a faixa.",
-      "**Do** manter `tabular-nums` e alinhar à direita toda coluna numérica. Abaixo de 48rem, empilhar tabelas de dados com `.tabela--empilhada` ou compor o cartão com `.tabela--cartao`.",
+      "**Do** manter `tabular-nums` e alinhar à direita toda coluna numérica. Abaixo de 48rem, empilhar tabelas de dados com `.tabela--empilhada`; na lista de OS, usar o cartão dela.",
       "**Do** desenhar ícones no componente `Icone` (grade de 24, traço de 1,8, `currentColor`), sempre com texto ao lado, e voltar à página de cima com `.voltar` e a seta \"voltar\"."
     ],
     "donts": [
@@ -974,7 +974,7 @@
       "**Don't** usar rosa, nem trazer de volta o petróleo, a fonte do sistema e os selos da primeira versão, \"sem graça, sem sal\".",
       "**Don't** abrir uma segunda folha branca: a conta, os gráficos, as partes e os vínculos ficam no papel (#f4f5f7).",
       "**Don't** usar sombra de elevação; o único `box-shadow` é o contorno interno de 1px das marcas claras.",
-      "**Don't** contornar o trilho vazio de branco nem pintar barra de canto vivo; só o trilho fino de 3px do prazo em \"Horas por OS\" fica reto.",
+      "**Don't** contornar o trilho vazio de branco nem pintar barra de canto vivo.",
       "**Don't** pintar o prazo com cor de alerta: o prazo decorrido é grafite (#2a3038) e os dias até o fim da vigência são informação neutra.",
       "**Don't** usar caixa alta: o cabeçalho de tabela vai em caixa normal (0.78125rem, peso 500), e não há rótulo pequeno acima de título.",
       "**Don't** pôr tarja colorida num lado de caixa arredondada. As linhas verticais do sistema são divisórias de coluna no papel, de altura inteira, em #dadde3, e a aba do casco é o próprio papel.",

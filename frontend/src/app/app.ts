@@ -2,7 +2,7 @@ import { Component, computed, inject, linkedSignal, signal } from '@angular/core
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { catchError, filter, of, startWith, switchMap } from 'rxjs';
-import { CONSULTAR_OS, Sessao } from './acesso/sessao';
+import { Sessao } from './acesso/sessao';
 import { formatarData } from './formatacao';
 import { OrdensServicoApi } from './ordens-servico/ordens-servico.api';
 import { RELOGIO } from './ordens-servico/situacao-os';
@@ -18,7 +18,7 @@ export class App {
   private readonly api = inject(OrdensServicoApi);
   private readonly router = inject(Router);
   protected readonly sessao = inject(Sessao);
-  protected readonly consultaOs = computed(() => this.sessao.pode(...CONSULTAR_OS));
+  protected readonly consultaOs = computed(() => this.sessao.pode('os:consultar_todas'));
   protected readonly lancaHoras = computed(() => this.sessao.pode('apontamento:lancar'));
   protected readonly aprovaHoras = computed(() => this.sessao.pode('apontamento:aprovar'));
   /** Data de hoje (`YYYY-MM-DD`), mostrada no pé do casco como referência do prazo. Vira à meia-noite. */

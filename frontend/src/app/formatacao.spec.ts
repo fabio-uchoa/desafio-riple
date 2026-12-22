@@ -2,6 +2,7 @@ import {
   deMicro,
   formatarData,
   formatarHoras,
+  formatarHorasCurtas,
   formatarHorasSemUnidade,
   formatarMinutos,
   formatarReais,
@@ -17,6 +18,14 @@ describe('formatacao', () => {
     expect(formatarHoras('1234.567000')).toBe('1.234,57 h');
     expect(formatarHoras('7.254999')).toBe('7,25 h');
     expect(formatarHoras('0.000000')).toBe('0,00 h');
+  });
+
+  it('formata horas curtas, com as casas só quando há fração', () => {
+    expect(formatarHorasCurtas('300.000000')).toBe('300');
+    expect(formatarHorasCurtas('12480.000000')).toBe('12.480');
+    expect(formatarHorasCurtas('40.500000')).toBe('40,50');
+    expect(formatarHorasCurtas('99.999000')).toBe('100');
+    expect(formatarHorasCurtas('-10.000000')).toBe('-10');
   });
 
   it('formata horas sem a unidade, para o número grande', () => {

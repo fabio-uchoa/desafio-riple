@@ -66,8 +66,8 @@ Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem r
 | Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera. Não lança nem aprova horas |
 | Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova ou corrige as horas das OS da unidade dela e das abaixo |
 | Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Entra, mas ainda não tem telas |
-| ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Só consulta as OS em que está alocado (3/2026 e 6/2026) e lança as horas dele |
-| ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Só consulta a OS em que está alocada (2/2026) e lança as horas dela |
+| ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Lança as horas dele e abre só as OS em que está alocado (3/2026 e 6/2026), sem valores |
+| ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Lança as horas dela e abre só a OS em que está alocada (2/2026), sem valores |
 | ATE, conta inativa | `inativo@exemplo.test` | `Inativo@2026` | Diego Alves. Não entra: vê o aviso de conta inativa |
 
 A conta da Carla existe para a demonstração do apontamento, por decisão do Fabio (22/12/2026).
@@ -111,20 +111,21 @@ O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno
 | Endereço | O que a pessoa faz |
 | --- | --- |
 | `/entrar` | Entra com e-mail e senha e volta à página que tinha pedido |
-| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
+| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo). Na tabela, 20 OS por página, filtra por situação e por projeto, busca pelo número e vê vigência com o prazo decorrido, horas, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
 | `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, vê quem alterou e por quê, e exclui o recusado |
+| `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
 ### Roteiro de demonstração (com os dados de exemplo)
 
-Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Entre como administrador. No fim, saia e entre como ATE para mostrar a mesma tela só com as OS dele e sem ações.
+Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Entre como administrador.
 
-1. Na lista, mostre a conta das OS em andamento, o gráfico de horas por OS e os filtros da tabela.
+1. Na lista, mostre a conta das OS em andamento, a busca pelo número e os filtros da tabela.
 2. Abra a OS `2/2026`: prazo quase no fim, 96,00 h consumidas de 127,25 h (75%, em atenção), e a parte dela no contrato `0001` e na `ESP-001`.
 3. Em "Nova OS", crie a OS `7/2026` no contrato `0001`, projeto `PRJ-001`, ESP `ESP-001`, com dois itens. O saldo da ESP cai no valor da OS.
 4. Tente o contrato `0002`: o fornecedor dele está inativo e a tela não deixa escolher. Na API, a criação é recusada com `OS_FORNECEDOR_INATIVO`.
@@ -133,8 +134,8 @@ Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Ent
 
 #### Apontamento e aprovação
 
-1. Entre como Carla Dias (`carla@exemplo.test`, senha `Carla@2026`). O menu mostra "Apontamentos"; abra essa tela.
-2. Com a data de hoje e o item `2/2026 · Analista de Sistemas`, lance das 08:00 às 17:00 com uma atividade. Se ainda não passou das 17:00, use a data de ontem: a saída não pode ser depois de agora. A tela mostra a conta ("9:00 menos 1:00 de almoço = 8:00") e quanto ainda cabe no item, e a linha nova aparece no mês como pendente.
+1. Entre como Carla Dias (`carla@exemplo.test`, senha `Carla@2026`). Ela já começa em "Apontamentos", e o menu não tem "Ordens de serviço".
+2. Com a data de hoje e o item `2/2026 · Analista de Sistemas`, lance das 08:00 às 17:00 com uma atividade. Se ainda não passou das 17:00, use a data de ontem: a saída não pode ser depois de agora. A tela mostra a conta ("9:00 menos 1:00 de almoço = 8:00") e quanto ainda cabe no item, e a linha nova aparece no mês como pendente. Clique em `2/2026` na linha para abrir a OS, sem valores.
 3. Tente lançar de novo no mesmo horário: a API recusa porque os horários se sobrepõem, com a mensagem junto do botão. Troque a saída para 14:00 e veja a conta sem o desconto; com 14:01, o almoço volta a ser descontado.
 4. Saia e entre como Ana Souza (`gestor@exemplo.test`, senha `Gestor@2026`). Abra "Aprovação": o subtítulo mostra a unidade dela, e o lançamento da Carla está na fila com os pendentes de exemplo. Marque-o e clique em "Aprovar selecionados". Depois, recuse um lançamento do Bruno Lima com um motivo.
 5. Ainda como Ana, abra a OS `2/2026`: o consumo passou de 96,00 h para 104,00 h (81%, ainda em atenção), com as 8:00 h lançadas pela Carla.
@@ -156,8 +157,9 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/projetos` | Projetos com as ESPs e o saldo disponível de cada uma |
 | `GET /api/unidades` | Unidades com a unidade-mãe |
 | `GET /api/pessoas` | Pessoas com a unidade de lotação |
-| `GET /api/ordens-servico` | Lista de OS, com vigência e totais de horas e valor |
-| `GET /api/ordens-servico/:id` | Detalhe da OS, com itens, pessoas alocadas e a parte da OS em cada item de contrato e na ESP (esta OS, outras OS e livre) |
+| `GET /api/ordens-servico` | Lista de OS, com vigência e totais de horas e valor (`os:consultar_todas`) |
+| `GET /api/ordens-servico/:id` | Detalhe da OS, com itens, pessoas alocadas e a parte da OS em cada item de contrato e na ESP (esta OS, outras OS e livre) (`os:consultar_todas`) |
+| `GET /api/ordens-servico/:id/alocada` | A OS para quem está alocado nela: número, situação, projeto, vigência e só os itens da pessoa, com horas, consumo e saldo. Sem valores, contrato, ESP nem outras pessoas (`os:consultar_alocadas`) |
 | `POST /api/ordens-servico` | Cria a OS e compromete o valor na ESP |
 | `PUT /api/ordens-servico/:id` | Edita a OS e acerta a diferença na ESP |
 | `PATCH /api/ordens-servico/:id/situacao` | Muda a situação (ativa, suspensa, concluída, cancelada) |
@@ -174,7 +176,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `PUT /api/aprovacao/:id` | Edita um lançamento pendente ou aprovado, com `justificativa` de 20 a 500 caracteres, e registra a alteração (`apontamento:aprovar`) |
 | `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com motivo obrigatório (`apontamento:aprovar`) |
 
-As rotas de apontamento e de aprovação pedem a permissão entre parênteses. `apontamento:lancar` é só do ATE e `apontamento:aprovar` é só do gestor; o administrador não tem nenhuma das duas, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
+As rotas de consulta de OS, de apontamento e de aprovação pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` é só do gestor; o administrador não tem nenhuma das duas, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
 Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
 

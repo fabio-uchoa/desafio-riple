@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import type { EntradaOs } from './dto.js';
 import { ErroRegra } from './erro-regra.js';
-import type { EscopoOs } from './ordens-servico.politica.js';
 import {
   numeroOsValido,
   osEditavel,
@@ -23,18 +22,6 @@ interface OsAtual {
   espId: string;
   contratoId: string;
 }
-
-/** Condição sobre `ordens_servico o`: vê todas, ou só as que têm a pessoa alocada em algum item. */
-const noEscopo = (
-  todas: string,
-  pessoa: string,
-) => `(${todas}::boolean OR EXISTS (
-          SELECT 1 FROM alocacoes al
-            JOIN itens_os ie ON ie.id = al.item_os_id
-           WHERE ie.os_id = o.id AND al.pessoa_id = ${pessoa}::uuid))`;
-
-const parametrosDe = (e: EscopoOs): [boolean, string | null] =>
-  e.todas ? [true, null] : [false, e.pessoaId];
 
 function violouUnicidade(erro: unknown): boolean {
   const e = erro as { code?: string; driverError?: { code?: string } };
@@ -196,7 +183,7 @@ export class OrdensServicoService {
   }
 
   // Totais por OS em SQL. O consumo vem da view consumo_itens_os: pendente + aprovado (RN-20).
-  listar(escopo: EscopoOs): Promise<unknown[]> {
+  listar(): Promise<unknown[]> {
     return this.ds.query(
       `
       SELECT o.id,
@@ -223,14 +210,11 @@ export class OrdensServicoService {
             LEFT JOIN consumo_itens_os ci ON ci.item_os_id = io.id
            WHERE io.os_id = o.id
         ) t
-       WHERE ${noEscopo('$1', '$2')}
        ORDER BY o.criado_em DESC, o.numero`,
-      parametrosDe(escopo),
     );
   }
 
-  /** Fora do escopo responde 404, igual à OS que não existe. */
-  async detalhar(id: string, escopo: EscopoOs): Promise<unknown> {
+  async detalhar(id: string): Promise<unknown> {
     const rows: unknown[] = await this.ds.query(
       `SELECT o.id,
               o.numero,
@@ -325,8 +309,47 @@ export class OrdensServicoService {
          CROSS JOIN LATERAL (
            SELECT CASE WHEN o.situacao = 'cancelada' THEN 0 ELSE t.valor END AS desta
          ) v
-        WHERE o.id = $1 AND ${noEscopo('$2', '$3')}`,
-      [id, ...parametrosDe(escopo)],
+        WHERE o.id = $1`,
+      [id],
+    );
+    if (rows.length === 0)
+      throw new NotFoundException('Ordem de serviço não encontrada.');
+    return rows[0];
+  }
+
+  /**
+   * A OS para quem lança horas nela: só os itens em que a pessoa está alocada, sem valores, contrato,
+   * ESP nem outras pessoas (DN-28). Sem alocação responde 404, igual à OS que não existe (DN-20).
+   */
+  async detalharAlocada(id: string, pessoaId: string | null): Promise<unknown> {
+    const rows: unknown[] = await this.ds.query(
+      `SELECT o.id,
+              o.numero,
+              o.situacao,
+              json_build_object('codigo', p.codigo, 'nome', p.nome) AS projeto,
+              to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
+              to_char(o.vigencia_fim, 'YYYY-MM-DD') AS "vigenciaFim",
+              i.itens
+         FROM ordens_servico o
+         JOIN projetos p ON p.id = o.projeto_id
+         CROSS JOIN LATERAL (
+           SELECT json_agg(
+                    json_build_object(
+                      'id', io.id,
+                      'perfil', ic.perfil,
+                      'horas', io.horas::numeric(15,6)::text,
+                      'horasConsumidas', c.horas::numeric(15,6)::text,
+                      'saldoHoras', (io.horas - c.horas)::numeric(15,6)::text
+                    ) ORDER BY ic.perfil, io.id) AS itens
+             FROM itens_os io
+             JOIN alocacoes a ON a.item_os_id = io.id AND a.pessoa_id = $2::uuid
+             JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+             LEFT JOIN consumo_itens_os ci ON ci.item_os_id = io.id
+             CROSS JOIN LATERAL (SELECT COALESCE(ci.minutos, 0) / 60.0 AS horas) c
+            WHERE io.os_id = o.id
+         ) i
+        WHERE o.id = $1 AND i.itens IS NOT NULL`,
+      [id, pessoaId],
     );
     if (rows.length === 0)
       throw new NotFoundException('Ordem de serviço não encontrada.');

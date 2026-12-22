@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
@@ -72,7 +73,6 @@ function nomeDoMes(mes: string): string {
 interface LinhaLancamento {
   l: Lancamento;
   dia: string;
-  item: string;
   horario: string;
   horas: string;
   rotuloSituacao: string;
@@ -97,7 +97,7 @@ type Formulario = FormGroup<{
  */
 @Component({
   selector: 'app-lancamentos',
-  imports: [ReactiveFormsModule, Icone],
+  imports: [ReactiveFormsModule, RouterLink, Icone],
   templateUrl: './lancamentos.html',
   styleUrl: './lancamentos.scss',
 })
@@ -206,7 +206,6 @@ export class Lancamentos {
       return {
         l,
         dia,
-        item: `${l.os.numero} · ${l.perfil}`,
         horario: formatarHorario(l),
         horas: formatarMinutos(l.minutos),
         rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
