@@ -8,11 +8,12 @@ describe('permissoesDe', () => {
       'os:gerenciar',
     ]);
   });
-  it('gestor consulta todas as OS, gerencia e aprova horas', () => {
+  it('gestor consulta todas as OS, gerencia, aprova horas e fecha o período', () => {
     expect(permissoesDe(['gestor'])).toEqual([
       'apontamento:aprovar',
       'os:consultar_todas',
       'os:gerenciar',
+      'periodo:fechar',
     ]);
   });
   it('ATE consulta as OS em que está alocado e lança horas', () => {
@@ -32,6 +33,7 @@ describe('permissoesDe', () => {
       'os:consultar_alocadas',
       'os:consultar_todas',
       'os:gerenciar',
+      'periodo:fechar',
     ]);
   });
 });

@@ -9,6 +9,7 @@ import {
   proprioLancamento,
 } from './alcance.js';
 import type { EntradaAprovar, EntradaRecusar, FiltrosFila } from './dto.js';
+import { PERIODO_FECHADO } from './periodo-fechado.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 
 export interface LancamentoDaFila {
@@ -25,6 +26,8 @@ export interface LancamentoDaFila {
   itemOsId: string;
   os: { id: string; numero: string; situacao: string };
   perfil: string;
+  /** O período do lançamento já fechou para a OS: não dá para editar (RN-44). */
+  periodoFechado: boolean;
 }
 
 export interface Fila {
@@ -81,7 +84,8 @@ export class AprovacaoService {
               json_build_object('id', p.id, 'nome', p.nome) AS pessoa,
               a.item_os_id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
-              ic.perfil
+              ic.perfil,
+              ${PERIODO_FECHADO} AS "periodoFechado"
          FROM apontamentos a
          JOIN pessoas p ON p.id = a.pessoa_id
          JOIN itens_os io ON io.id = a.item_os_id

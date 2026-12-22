@@ -270,6 +270,71 @@ describe('Migration da cadeia (e2e)', () => {
       expect(porItem[c.outroItem]).toBe(0);
     });
 
+    describe('fechamento', () => {
+      const periodo = async (inicio: string, fim: string): Promise<string> =>
+        (
+          await ds.query(
+            'INSERT INTO periodos (inicio, fim) VALUES ($1, $2) RETURNING id',
+            [inicio, fim],
+          )
+        )[0].id;
+      const fechamento = async (p: string, gestor: string): Promise<string> =>
+        (
+          await ds.query(
+            `INSERT INTO fechamentos (periodo_id, os_id, fechado_por, minutos, valor)
+             SELECT $1, id, $2, 0, 0 FROM ordens_servico RETURNING id`,
+            [p, gestor],
+          )
+        )[0].id;
+
+      it('períodos encostam, mas não se sobrepõem nem terminam antes de começar', async () => {
+        await periodo('2026-02-21', '2026-03-20');
+        await periodo('2026-03-21', '2026-04-20');
+        await expect(periodo('2026-04-20', '2026-05-20')).rejects.toMatchObject(
+          { code: '23P01' },
+        );
+        await expect(periodo('2026-06-20', '2026-06-01')).rejects.toMatchObject(
+          { code: '23514' },
+        );
+      });
+
+      it('um só fechamento em vigor por OS e período', async () => {
+        const { gestor } = await cenario();
+        const p = await periodo('2026-02-21', '2026-03-20');
+        await fechamento(p, gestor);
+        await expect(fechamento(p, gestor)).rejects.toMatchObject({
+          code: '23505',
+        });
+      });
+
+      it('só o lançamento aprovado pode ter fechamento', async () => {
+        const c = await cenario();
+        const f = await fechamento(
+          await periodo('2026-02-21', '2026-03-20'),
+          c.gestor,
+        );
+        const base = { pessoaId: c.pessoa, itemOsId: c.item, minutos: 60 };
+        const vincular = (id: string) =>
+          ds.query('UPDATE apontamentos SET fechamento_id = $1 WHERE id = $2', [
+            f,
+            id,
+          ]);
+        const data = '2026-03-10';
+        const pendente = await inserirApontamento(ds, { ...base, data });
+        await expect(vincular(pendente)).rejects.toMatchObject({
+          code: '23514',
+        });
+        await vincular(
+          await inserirApontamento(ds, {
+            ...base,
+            data,
+            situacao: 'aprovado',
+            decididoPor: c.gestor,
+          }),
+        );
+      });
+    });
+
     it('papel aceita só gestor e alocada', async () => {
       const c = await cenario();
       const [{ papel }] = await ds.query(

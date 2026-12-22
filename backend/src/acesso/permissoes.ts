@@ -12,12 +12,18 @@ export type Permissao =
   | 'os:consultar_alocadas'
   | 'os:gerenciar'
   | 'apontamento:lancar'
-  | 'apontamento:aprovar';
+  | 'apontamento:aprovar'
+  | 'periodo:fechar';
 
-// Lançar e aprovar horas pedem uma pessoa e uma unidade: o administrador não tem nenhuma das duas.
+// Lançar e aprovar horas e fechar período pedem uma pessoa e uma unidade: o administrador não tem nenhuma das duas.
 const POR_PERFIL: Record<Perfil, readonly Permissao[]> = {
   administrador: ['os:consultar_todas', 'os:gerenciar'],
-  gestor: ['os:consultar_todas', 'os:gerenciar', 'apontamento:aprovar'],
+  gestor: [
+    'os:consultar_todas',
+    'os:gerenciar',
+    'apontamento:aprovar',
+    'periodo:fechar',
+  ],
   gestor_fornecedor: [],
   ate: ['os:consultar_alocadas', 'apontamento:lancar'],
 };

@@ -184,6 +184,23 @@ describe('Dados de exemplo (e2e)', () => {
     expect(await fila('Diego Alves')).toHaveLength(0);
   });
 
+  it('os períodos vão de 21 a 20, sem buraco, e cobrem 2026', async () => {
+    await semearComOrdens(ds);
+    const [r] = await ds.query(
+      `SELECT count(*)::int AS n,
+              to_char(min(inicio), 'YYYY-MM-DD') AS inicio,
+              to_char(max(fim), 'YYYY-MM-DD') AS fim,
+              sum(fim - inicio + 1)::int = max(fim) - min(inicio) + 1 AS "semBuraco"
+         FROM periodos`,
+    );
+    expect(r).toEqual({
+      n: 13,
+      inicio: '2025-12-21',
+      fim: '2027-01-20',
+      semBuraco: true,
+    });
+  });
+
   it('o seed roda duas vezes seguidas sem erro', async () => {
     await semearComOrdens(ds);
     await semearComOrdens(ds);

@@ -7,10 +7,14 @@ import {
   lerPessoaAgindo,
   type PessoaAgindo,
 } from '../apontamentos/pessoa-agindo.js';
+import { semearPeriodos } from './periodos.js';
 
 const TABELAS = [
   'apontamentos_alteracoes',
   'apontamentos',
+  'fechamentos_itens',
+  'fechamentos',
+  'periodos',
   'sessoes',
   'usuarios_perfis',
   'usuarios',
@@ -62,6 +66,7 @@ async function semearCadeia(ds: DataSource): Promise<IdsCadeia> {
     await m.query(
       `TRUNCATE ${TABELAS.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`,
     );
+    await semearPeriodos(m);
 
     const novaUnidade = (nome: string, tipo: string, mae: string | null) =>
       id(

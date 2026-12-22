@@ -225,6 +225,7 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
           itemOsId: itemA,
           os: { id: osId, numero: '1/2026', situacao: 'ativa' },
           perfil: 'Analista de Sistemas',
+          periodoFechado: false,
         },
       ],
     });

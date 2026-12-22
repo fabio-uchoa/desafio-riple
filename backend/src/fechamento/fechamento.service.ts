@@ -1,0 +1,315 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, type EntityManager } from 'typeorm';
+import { ARVORE } from '../apontamentos/alcance.js';
+import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
+import { ErroRegra } from '../ordens-servico/erro-regra.js';
+import type { SituacaoOs } from '../ordens-servico/regras.js';
+import type { TotaisVistos } from './dto.js';
+import { nomeDoPeriodo } from './regras.js';
+
+export interface Periodo {
+  id: string;
+  /** "dezembro de 2026" (RN-42). */
+  nome: string;
+  /** AAAA-MM-DD, inclusivas. */
+  inicio: string;
+  fim: string;
+  terminou: boolean;
+  /** Ainda não começou: não fecha. */
+  futuro: boolean;
+}
+
+export interface OsNoPeriodo {
+  os: { id: string; numero: string; situacao: SituacaoOs };
+  projeto: string;
+  pendentes: number;
+  /** Só os aprovados; depois de fechada, os da fotografia. */
+  minutos: number;
+  valor: string;
+  /** `em` é a data em São Paulo, AAAA-MM-DD. */
+  fechamento: { por: string; em: string } | null;
+}
+
+export interface Painel {
+  /** Do mais recente ao mais antigo. */
+  periodos: Periodo[];
+  periodo: Periodo | null;
+  ordens: OsNoPeriodo[];
+}
+
+export interface DetalheDaOs {
+  itens: {
+    itemOsId: string;
+    perfil: string;
+    valorUnitario: string;
+    minutos: number;
+    valor: string;
+    pessoas: { id: string; nome: string; minutos: number }[];
+  }[];
+}
+
+interface Alvo {
+  numero: string;
+  situacao: SituacaoOs;
+  fim: string;
+  dentro: boolean;
+  futuro: boolean;
+  alcanca: boolean;
+  fechamentoId: string | null;
+}
+
+const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+
+/** Lançamentos da OS `o` no período `p`; cada período fecha só o seu intervalo (DN-34). */
+const NO_PERIODO = `io.os_id = o.id AND a.data BETWEEN p.inicio AND p.fim`;
+
+/**
+ * Horas aprovadas e valor de cada item da OS `o` no período `p`. O preço é o gravado na OS, e o
+ * valor é arredondado ao centavo por item (DN-36).
+ */
+const ITENS_APROVADOS = `
+       SELECT io.id AS item_os_id, ic.perfil, io.valor_unitario,
+              sum(a.minutos)::int AS minutos,
+              round(sum(a.minutos) * io.valor_unitario / 60, 2) AS valor
+         FROM apontamentos a
+         JOIN itens_os io ON io.id = a.item_os_id
+         JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+        WHERE ${NO_PERIODO} AND a.situacao = 'aprovado'
+        GROUP BY io.id, ic.perfil`;
+
+/** A soma dos itens: `t.minutos` e `t.valor`. */
+const TOTAIS = `(SELECT COALESCE(sum(i.minutos), 0)::int AS minutos,
+                 COALESCE(sum(i.valor), 0)::numeric(14,2) AS valor
+            FROM (${ITENS_APROVADOS}) i)`;
+
+const PENDENTES = `(SELECT count(*)::int
+                FROM apontamentos a
+                JOIN itens_os io ON io.id = a.item_os_id
+               WHERE ${NO_PERIODO} AND a.situacao = 'pendente')`;
+
+const VIGENCIA_ALCANCA = `(o.vigencia_inicio <= p.fim AND o.vigencia_fim >= p.inicio)`;
+
+@Injectable()
+export class FechamentoService {
+  constructor(private readonly ds: DataSource) {}
+
+  /**
+   * As OS das unidades do gestor no período. Sem escolher, vem o último que terminou, que é o que
+   * está para fechar.
+   */
+  async painel(g: PessoaAgindo, periodoId?: string): Promise<Painel> {
+    const linhas: Omit<Periodo, 'nome'>[] = await this.ds.query(
+      `SELECT id,
+              to_char(inicio, 'YYYY-MM-DD') AS inicio,
+              to_char(fim, 'YYYY-MM-DD') AS fim,
+              fim < ${HOJE} AS terminou,
+              inicio > ${HOJE} AS futuro
+         FROM periodos ORDER BY periodos.fim DESC`,
+    );
+    const periodos = linhas.map((p) => ({ ...p, nome: nomeDoPeriodo(p.fim) }));
+    const periodo = periodoId
+      ? periodos.find((p) => p.id === periodoId)
+      : (periodos.find((p) => p.terminou) ?? periodos.find((p) => !p.futuro));
+    if (!periodo) {
+      if (periodoId) throw new NotFoundException('Período não encontrado.');
+      return { periodos, periodo: null, ordens: [] };
+    }
+    return { periodos, periodo, ordens: await this.ordens(g, periodo.id) };
+  }
+
+  /** DN-35: as OS não canceladas cuja vigência toca o período, e as que já fecharam nele. */
+  private ordens(g: PessoaAgindo, periodoId: string): Promise<OsNoPeriodo[]> {
+    return this.ds.query(
+      `${ARVORE}
+       SELECT json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
+              pr.codigo || ' ' || pr.nome AS projeto,
+              ${PENDENTES} AS pendentes,
+              COALESCE(f.minutos, t.minutos) AS minutos,
+              COALESCE(f.valor, t.valor)::text AS valor,
+              CASE WHEN f.id IS NOT NULL THEN json_build_object(
+                'por', quem.nome,
+                'em', to_char(f.fechado_em AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'))
+              END AS fechamento
+         FROM ordens_servico o
+         JOIN periodos p ON p.id = $2
+         JOIN projetos pr ON pr.id = o.projeto_id
+         LEFT JOIN fechamentos f
+                ON f.os_id = o.id AND f.periodo_id = p.id AND f.reaberto_em IS NULL
+         LEFT JOIN pessoas quem ON quem.id = f.fechado_por
+         CROSS JOIN LATERAL ${TOTAIS} t
+        WHERE o.unidade_id IN (SELECT id FROM arvore)
+          AND (f.id IS NOT NULL OR (o.situacao <> 'cancelada' AND ${VIGENCIA_ALCANCA}))
+        ORDER BY split_part(o.numero, '/', 2), split_part(o.numero, '/', 1)::numeric`,
+      [g.unidadeId, periodoId],
+    );
+  }
+
+  /** Horas e valor por item, com as horas de cada pessoa. Fechada, os itens são os da fotografia. */
+  async detalhe(
+    g: PessoaAgindo,
+    periodoId: string,
+    osId: string,
+  ): Promise<DetalheDaOs> {
+    const { fechamentoId } = await this.alvo(
+      this.ds.manager,
+      g,
+      periodoId,
+      osId,
+    );
+    const itens: DetalheDaOs['itens'] = await this.ds.query(
+      `SELECT i.item_os_id AS "itemOsId", i.perfil,
+              i.valor_unitario::text AS "valorUnitario",
+              i.minutos, i.valor::text AS valor, q.pessoas
+         FROM ordens_servico o
+         JOIN periodos p ON p.id = $2
+         JOIN LATERAL (${
+           fechamentoId
+             ? 'SELECT * FROM fechamentos_itens WHERE fechamento_id = $3'
+             : `${ITENS_APROVADOS} HAVING $3::uuid IS NULL`
+         }) i ON true
+         CROSS JOIN LATERAL (
+           SELECT json_agg(json_build_object('id', x.id, 'nome', x.nome, 'minutos', x.minutos)
+                           ORDER BY x.nome, x.id) AS pessoas
+             FROM (SELECT pe.id, pe.nome, sum(a.minutos)::int AS minutos
+                     FROM apontamentos a
+                     JOIN pessoas pe ON pe.id = a.pessoa_id
+                    WHERE a.item_os_id = i.item_os_id AND a.situacao = 'aprovado'
+                      AND a.data BETWEEN p.inicio AND p.fim
+                    GROUP BY pe.id) x
+         ) q
+        WHERE o.id = $1
+        ORDER BY i.perfil, i.item_os_id`,
+      [osId, periodoId, fechamentoId],
+    );
+    return { itens };
+  }
+
+  /**
+   * Fecha a OS no período (RN-43). A trava da OS é a mesma de lançar e editar: enquanto ela está
+   * presa, nenhum lançamento entra, sai ou muda de valor. Aprovar e recusar não a usam, mas só
+   * agem sobre pendentes, e com um pendente não se fecha.
+   */
+  fechar(
+    g: PessoaAgindo,
+    periodoId: string,
+    osId: string,
+    visto: TotaisVistos,
+  ): Promise<{ id: string }> {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [
+        osId,
+      ]);
+      const alvo = await this.alvo(m, g, periodoId, osId);
+      const nome = nomeDoPeriodo(alvo.fim);
+      if (alvo.futuro) {
+        throw new ErroRegra(
+          'FE_PERIODO_FUTURO',
+          `O período de ${nome} ainda não começou.`,
+        );
+      }
+      if (alvo.situacao === 'cancelada') {
+        throw new ErroRegra(
+          'FE_OS_CANCELADA',
+          `A OS ${alvo.numero} está cancelada e não tem o que fechar.`,
+        );
+      }
+      if (!alvo.alcanca) {
+        throw new ErroRegra(
+          'FE_OS_FORA_DO_PERIODO',
+          `A vigência da OS ${alvo.numero} não alcança o período de ${nome}.`,
+        );
+      }
+      if (alvo.fechamentoId) {
+        throw new ErroRegra(
+          'FE_JA_FECHADO',
+          `A OS ${alvo.numero} já está fechada no período de ${nome}.`,
+        );
+      }
+      // Numa consulta só: os pendentes e a soma são do mesmo instante.
+      const [t]: { pendentes: number; minutos: number; valor: string }[] =
+        await m.query(
+          `SELECT ${PENDENTES} AS pendentes, t.minutos, t.valor::text AS valor
+             FROM ordens_servico o
+             JOIN periodos p ON p.id = $2
+             CROSS JOIN LATERAL ${TOTAIS} t
+            WHERE o.id = $1`,
+          [osId, periodoId],
+        );
+      if (t.pendentes > 0) {
+        const quais =
+          t.pendentes === 1
+            ? '1 lançamento pendente'
+            : `${t.pendentes} lançamentos pendentes`;
+        throw new ErroRegra(
+          'FE_COM_PENDENTES',
+          `Há ${quais} na OS ${alvo.numero} no período de ${nome}: aprove ou recuse antes de fechar.`,
+        );
+      }
+      if (t.minutos !== visto.minutos || t.valor !== visto.valor) {
+        throw new ErroRegra(
+          'FE_ALTERADO_AGORA',
+          `As horas da OS ${alvo.numero} mudaram depois que você abriu a tela. Nada foi fechado: confira os valores novos e feche de novo.`,
+        );
+      }
+
+      const [{ id }]: { id: string }[] = await m.query(
+        `INSERT INTO fechamentos (periodo_id, os_id, fechado_por, minutos, valor)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [periodoId, osId, g.id, t.minutos, t.valor],
+      );
+      await m.query(
+        `INSERT INTO fechamentos_itens
+           (fechamento_id, item_os_id, perfil, valor_unitario, minutos, valor)
+         SELECT $3, i.item_os_id, i.perfil, i.valor_unitario, i.minutos, i.valor
+           FROM ordens_servico o
+           JOIN periodos p ON p.id = $2
+           CROSS JOIN LATERAL (${ITENS_APROVADOS}) i
+          WHERE o.id = $1`,
+        [osId, periodoId, id],
+      );
+      await m.query(
+        `UPDATE apontamentos a SET fechamento_id = $3
+           FROM itens_os io, ordens_servico o, periodos p
+          WHERE io.id = a.item_os_id AND o.id = $1 AND p.id = $2
+            AND ${NO_PERIODO} AND a.situacao = 'aprovado'`,
+        [osId, periodoId, id],
+      );
+      return { id };
+    });
+  }
+
+  /** A OS e o período, se a OS está na unidade do gestor ou abaixo dela. Não trava nada. */
+  private async alvo(
+    m: EntityManager,
+    g: PessoaAgindo,
+    periodoId: string,
+    osId: string,
+  ): Promise<Alvo> {
+    const linhas: Alvo[] = await m.query(
+      `${ARVORE}
+       SELECT o.numero, o.situacao,
+              to_char(p.fim, 'YYYY-MM-DD') AS fim,
+              (o.unidade_id IN (SELECT id FROM arvore)) AS dentro,
+              p.inicio > ${HOJE} AS futuro,
+              ${VIGENCIA_ALCANCA} AS alcanca,
+              (SELECT f.id FROM fechamentos f
+                WHERE f.os_id = o.id AND f.periodo_id = p.id
+                  AND f.reaberto_em IS NULL) AS "fechamentoId"
+         FROM ordens_servico o CROSS JOIN periodos p
+        WHERE o.id = $2 AND p.id = $3`,
+      [g.unidadeId, osId, periodoId],
+    );
+    if (linhas.length === 0) {
+      throw new NotFoundException(
+        'Ordem de serviço ou período não encontrado.',
+      );
+    }
+    if (!linhas[0].dentro) {
+      throw new ErroRegra(
+        'FE_FORA_DA_UNIDADE',
+        `A OS ${linhas[0].numero} é de fora da sua unidade.`,
+      );
+    }
+    return linhas[0];
+  }
+}

@@ -9,6 +9,7 @@ import {
   foraDaUnidade,
   proprioLancamento,
 } from './alcance.js';
+import { PERIODO_FECHADO, exigirPeriodoAberto } from './periodo-fechado.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 import type { EdicaoGestor, EntradaApontamento } from './dto.js';
 import {
@@ -48,6 +49,8 @@ export interface Lancamento {
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
+  /** O período do lançamento já fechou para a OS: nada muda nele (RN-44). */
+  periodoFechado: boolean;
 }
 
 export interface LancamentosDoMes {
@@ -164,7 +167,8 @@ export class ApontamentosService {
               alt.alteracao,
               a.item_os_id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
-              ic.perfil
+              ic.perfil,
+              ${PERIODO_FECHADO} AS "periodoFechado"
          FROM apontamentos a
          JOIN itens_os io ON io.id = a.item_os_id
          JOIN ordens_servico o ON o.id = io.os_id
@@ -189,7 +193,7 @@ export class ApontamentosService {
 
   /**
    * Lança horas num item de OS. Trava a OS, depois a pessoa, e confere na ordem:
-   * alocação, OS ativa, data futura, vigência, saída depois da entrada (DN-25), saída futura
+   * alocação, OS ativa, data futura, vigência, período aberto (RN-44), saída depois da entrada (DN-25), saída futura
    * (RN-39), sobreposição (RN-38), limite do dia (DN-11) e saldo (DN-14).
    */
   lancar(p: PessoaAgindo, e: EntradaApontamento): Promise<{ id: string }> {
@@ -245,8 +249,9 @@ export class ApontamentosService {
       // Alterado depois que o gestor abriu a tela (DN-31). Se foi para uma terceira OS, ela nem
       // está travada.
       if (atual.versao !== versao || atual.osId !== osId) throw alteradoAgora();
-      await this.exigirOsAtiva(m, atual.osId);
       const antes = atual.foto;
+      await exigirPeriodoAberto(m, atual.osId, antes.data);
+      await this.exigirOsAtiva(m, atual.osId);
       if (
         antes.itemOsId === e.itemOsId &&
         antes.data === e.data &&
@@ -286,24 +291,31 @@ export class ApontamentosService {
 
   /**
    * A pessoa exclui só o próprio lançamento recusado, em qualquer situação da OS (DN-30). Ele sai
-   * das telas, mas fica no banco com o motivo da recusa e as alterações (DN-32).
+   * das telas, mas fica no banco com o motivo da recusa e as alterações (DN-32). Num período
+   * fechado, nem ele sai (RN-44).
    */
   excluir(p: PessoaAgindo, id: string): Promise<void> {
     return this.ds.transaction(async (m) => {
-      const linhas: { situacao: SituacaoApontamento }[] = await m.query(
-        `SELECT situacao FROM apontamentos
-          WHERE id = $1 AND pessoa_id = $2 AND excluido_em IS NULL
-            FOR UPDATE`,
+      const linhas: {
+        situacao: SituacaoApontamento;
+        data: string;
+        osId: string;
+      }[] = await m.query(
+        `SELECT a.situacao, to_char(a.data, 'YYYY-MM-DD') AS data, io.os_id AS "osId"
+           FROM apontamentos a JOIN itens_os io ON io.id = a.item_os_id
+          WHERE a.id = $1 AND a.pessoa_id = $2 AND a.excluido_em IS NULL
+            FOR UPDATE OF a`,
         [id, p.id],
       );
       if (linhas.length === 0) throw this.naoEncontrado();
-      const { situacao } = linhas[0];
+      const { situacao, data, osId } = linhas[0];
       if (situacao !== 'recusado') {
         throw new ErroRegra(
           'AP_NAO_EXCLUIVEL',
           `O lançamento está ${situacao} e não pode ser excluído: só o recusado.`,
         );
       }
+      await exigirPeriodoAberto(m, osId, data);
       await m.query(
         'UPDATE apontamentos SET excluido_em = now() WHERE id = $1',
         [id],
@@ -400,6 +412,7 @@ export class ApontamentosService {
   ): Promise<number> {
     // 1. A trava da OS serializa o saldo do item com outros lançamentos e com a edição da OS.
     const oss: {
+      id: string;
       numero: string;
       situacao: SituacaoOs;
       inicio: string;
@@ -408,7 +421,7 @@ export class ApontamentosService {
       saidaFutura: boolean;
       fora: boolean;
     }[] = await m.query(
-      `SELECT o.numero, o.situacao,
+      `SELECT o.id, o.numero, o.situacao,
               to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS inicio,
               to_char(o.vigencia_fim, 'YYYY-MM-DD') AS fim,
               $2::date > ${HOJE} AS futura,
@@ -465,7 +478,10 @@ export class ApontamentosService {
       );
     }
 
-    // 7. DN-25: no formato HH:MM, a ordem do texto é a do relógio.
+    // 7. RN-44
+    await exigirPeriodoAberto(m, os.id, e.data);
+
+    // 8. DN-25: no formato HH:MM, a ordem do texto é a do relógio.
     if (e.saida <= e.entrada) {
       throw new ErroRegra(
         'AP_SAIDA_ANTES_DA_ENTRADA',
@@ -474,7 +490,7 @@ export class ApontamentosService {
     }
     const { minutos } = calcularJornada(e.entrada, e.saida);
 
-    // 8. RN-39
+    // 9. RN-39
     if (os.saidaFutura) {
       throw new ErroRegra(
         'AP_SAIDA_FUTURA',
@@ -482,7 +498,7 @@ export class ApontamentosService {
       );
     }
 
-    // 9. RN-38: encostar pode; recusados e lançamentos sem horário não ocupam o dia.
+    // 10. RN-38: encostar pode; recusados e lançamentos sem horário não ocupam o dia.
     const sobrepostos: { entrada: string; saida: string }[] = await m.query(
       `SELECT to_char(hora_entrada, 'HH24:MI') AS entrada,
               to_char(hora_saida, 'HH24:MI') AS saida
@@ -502,7 +518,7 @@ export class ApontamentosService {
       );
     }
 
-    // 10. RN-26, DN-11: recusados não contam.
+    // 11. RN-26, DN-11: recusados não contam.
     const [{ noDia }]: { noDia: number }[] = await m.query(
       `SELECT COALESCE(sum(minutos), 0)::int AS "noDia"
          FROM apontamentos
@@ -517,7 +533,7 @@ export class ApontamentosService {
       );
     }
 
-    // 11. RN-27, DN-14
+    // 12. RN-27, DN-14
     const [{ saldo }]: { saldo: number }[] = await m.query(
       `SELECT (floor(io.horas * 60) - c.minutos)::int AS saldo
          FROM itens_os io

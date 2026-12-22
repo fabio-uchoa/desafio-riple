@@ -1,0 +1,65 @@
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import type { Usuario } from '../acesso/usuarios.repositorio.js';
+import { pessoaDaConta } from '../apontamentos/pessoa-agindo.js';
+import { uuidNaRota } from '../erros/validacao.js';
+import {
+  fecharSchema,
+  painelSchema,
+  type EntradaPainel,
+  type TotaisVistos,
+} from './dto.js';
+import { FechamentoPolitica } from './fechamento.politica.js';
+import { FechamentoService } from './fechamento.service.js';
+
+// Só o gestor, e só sobre as OS da própria unidade e das abaixo dela (RN-43).
+@Can(FechamentoPolitica, 'fechar')
+@Controller('fechamento')
+export class FechamentoController {
+  constructor(
+    private readonly fechamento: FechamentoService,
+    @InjectDataSource() private readonly ds: DataSource,
+  ) {}
+
+  @Get()
+  async painel(
+    @CurrentUser() usuario: Usuario,
+    @Query({ schema: painelSchema }) { periodo }: EntradaPainel,
+  ) {
+    return this.fechamento.painel(
+      await pessoaDaConta(this.ds, usuario),
+      periodo,
+    );
+  }
+
+  @Get(':periodoId/ordens/:osId')
+  async detalhe(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+    @Param('osId', uuidNaRota('osId')) osId: string,
+  ) {
+    return this.fechamento.detalhe(
+      await pessoaDaConta(this.ds, usuario),
+      periodoId,
+      osId,
+    );
+  }
+
+  @Post(':periodoId/ordens/:osId')
+  async fechar(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+    @Param('osId', uuidNaRota('osId')) osId: string,
+    @Body({ schema: fecharSchema }) visto: TotaisVistos,
+  ) {
+    return this.fechamento.fechar(
+      await pessoaDaConta(this.ds, usuario),
+      periodoId,
+      osId,
+      visto,
+    );
+  }
+}
