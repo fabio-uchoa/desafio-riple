@@ -188,6 +188,8 @@ export class OrdensServicoService {
              json_build_object('codigo', p.codigo, 'nome', p.nome) AS projeto,
              json_build_object('razaoSocial', f.razao_social) AS fornecedor,
              o.situacao,
+             to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
+             to_char(o.vigencia_fim, 'YYYY-MM-DD') AS "vigenciaFim",
              t.horas::numeric(15,6)::text AS "horasTotais",
              0::numeric(15,6)::text AS "horasConsumidas",
              (t.horas - 0::numeric(15,6))::numeric(15,6)::text AS "saldoHoras",
@@ -222,10 +224,14 @@ export class OrdensServicoService {
                 'vigenciaInicio', to_char(c.vigencia_inicio, 'YYYY-MM-DD'),
                 'vigenciaFim', to_char(c.vigencia_fim, 'YYYY-MM-DD')
               ) AS contrato,
+              -- valorDestaOs + valorOutrasOs = valor_comprometido da ESP = valorTotal - saldoDisponivel.
               json_build_object(
                 'id', e.id,
                 'numero', e.numero,
-                'saldoDisponivel', (e.valor_total - e.valor_comprometido)::text
+                'saldoDisponivel', (e.valor_total - e.valor_comprometido)::text,
+                'valorTotal', e.valor_total::numeric(14,2)::text,
+                'valorDestaOs', v.desta::numeric(14,2)::text,
+                'valorOutrasOs', (e.valor_comprometido - v.desta)::numeric(14,2)::text
               ) AS esp,
               json_build_object('id', u.id, 'nome', u.nome) AS unidade,
               to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
@@ -239,6 +245,14 @@ export class OrdensServicoService {
                            'horas', io.horas::text,
                            'valorUnitario', io.valor_unitario::text,
                            'valorTotal', round(io.horas * io.valor_unitario, 2)::text,
+                           -- Não há tabela de apontamentos ainda: o consumo do item é 0 (RN-20).
+                           'horasConsumidas', 0::numeric(15,6)::text,
+                           'noContrato', json_build_object(
+                             'horasTotais', ic.horas::numeric(15,6)::text,
+                             'horasDestaOs', h.desta::numeric(15,6)::text,
+                             'horasOutrasOs', h.outras::numeric(15,6)::text,
+                             'horasLivres', (ic.horas - h.desta - h.outras)::numeric(15,6)::text
+                           ),
                            'alocados', COALESCE((
                              SELECT json_agg(
                                       json_build_object('pessoaId', pe.id, 'nome', pe.nome)
@@ -250,6 +264,21 @@ export class OrdensServicoService {
                          ) ORDER BY ic.perfil, io.id)
                   FROM itens_os io
                   JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+                  -- Horas tomadas do item de contrato, na mesma definição da regra de saldo
+                  -- (validarNaTransacao, RN-15): só OS não canceladas. Assim horasLivres é o
+                  -- que uma OS nova ainda pode pedir, e horasDestaOs + horasLivres é o máximo
+                  -- que esta OS aceita na edição.
+                  CROSS JOIN LATERAL (
+                    SELECT CASE WHEN o.situacao = 'cancelada' THEN 0 ELSE io.horas END AS desta,
+                           COALESCE((
+                             SELECT sum(io2.horas)
+                               FROM itens_os io2
+                               JOIN ordens_servico o2 ON o2.id = io2.os_id
+                              WHERE io2.item_contrato_id = io.item_contrato_id
+                                AND o2.situacao <> 'cancelada'
+                                AND o2.id <> o.id
+                           ), 0) AS outras
+                  ) h
                  WHERE io.os_id = o.id
               ), '[]'::json) AS itens
          FROM ordens_servico o
@@ -263,6 +292,10 @@ export class OrdensServicoService {
                   COALESCE(sum(round(i2.horas * i2.valor_unitario, 2)), 0) AS valor
              FROM itens_os i2 WHERE i2.os_id = o.id
          ) t
+         -- RN-17: o que esta OS compromete na ESP. Cancelar libera o valor, então a cancelada é 0.
+         CROSS JOIN LATERAL (
+           SELECT CASE WHEN o.situacao = 'cancelada' THEN 0 ELSE t.valor END AS desta
+         ) v
         WHERE o.id = $1`,
       [id],
     );

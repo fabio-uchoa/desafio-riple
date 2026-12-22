@@ -81,9 +81,10 @@ describe('Lista e detalhe de OS (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
-  it('lista a OS com horas e valor somados em SQL', async () => {
+  it('lista a OS com vigência, horas e valor somados em SQL', async () => {
     const res = await http().get('/api/ordens-servico').expect(200);
     expect(res.body).toHaveLength(1);
+    // A vigência é a da OS (fev a dez/2026), não a do contrato (jan/2026 a dez/2027).
     expect(res.body[0]).toEqual({
       id: osId,
       numero: '1/2026',
@@ -91,6 +92,8 @@ describe('Lista e detalhe de OS (e2e)', () => {
       projeto: { codigo: 'PRJ-001', nome: expect.any(String) },
       fornecedor: { razaoSocial: expect.any(String) },
       situacao: 'ativa',
+      vigenciaInicio: '2026-02-01',
+      vigenciaFim: '2026-12-31',
       horasTotais: '150.000000',
       horasConsumidas: '0.000000',
       saldoHoras: '150.000000',
@@ -245,6 +248,220 @@ describe('Lista e detalhe de OS (e2e)', () => {
       { pessoaId: ids.bruno, nome: 'Bruno Lima' },
       { pessoaId: ids.carla, nome: 'Carla Dias' },
     ]);
+  });
+
+  interface NoContrato {
+    horasTotais: string;
+    horasDestaOs: string;
+    horasOutrasOs: string;
+    horasLivres: string;
+  }
+
+  interface Detalhe {
+    situacao: string;
+    esp: {
+      valorTotal: string;
+      saldoDisponivel: string;
+      valorDestaOs: string;
+      valorOutrasOs: string;
+    };
+    itens: {
+      perfil: string;
+      horas: string;
+      horasConsumidas: string;
+      noContrato: NoContrato;
+    }[];
+  }
+
+  async function detalhe(id: string): Promise<Detalhe> {
+    const res = await http().get(`/api/ordens-servico/${id}`).expect(200);
+    return res.body as Detalhe;
+  }
+
+  function noContrato(os: Detalhe, perfil: string): NoContrato | undefined {
+    return os.itens.find((i) => i.perfil === perfil)?.noContrato;
+  }
+
+  async function cancelar(id: string): Promise<void> {
+    await http()
+      .patch(`/api/ordens-servico/${id}/situacao`)
+      .send({ situacao: 'cancelada' })
+      .expect(200);
+  }
+
+  // Texto decimal de escala fixa vira inteiro, sem ponto flutuante: '7.250000' -> 7250000n.
+  function inteiro(texto: string): bigint {
+    return BigInt(texto.replace('.', ''));
+  }
+
+  const HORAS = /^-?\d+\.\d{6}$/;
+  const VALOR = /^-?\d+\.\d{2}$/;
+
+  it('no detalhe, horasDestaOs + horasOutrasOs + horasLivres = horasTotais em cada item', async () => {
+    const id2 = await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 0.333333 },
+      { itemContratoId: ids['Desenvolvedor'], horas: 7.25 },
+    ]);
+    for (const id of [osId, id2]) {
+      const os = await detalhe(id);
+      expect(os.itens).toHaveLength(2);
+      for (const item of os.itens) {
+        const n = item.noContrato;
+        for (const h of Object.values(n)) expect(h).toMatch(HORAS);
+        expect(
+          inteiro(n.horasDestaOs) +
+            inteiro(n.horasOutrasOs) +
+            inteiro(n.horasLivres),
+        ).toBe(inteiro(n.horasTotais));
+        // OS ativa toma todas as horas do item. Sem apontamentos, o consumo é 0 (RN-20).
+        expect(n.horasDestaOs).toBe(item.horas);
+        expect(item.horasConsumidas).toBe('0.000000');
+      }
+    }
+    // Itens do contrato 0001: Analista de Sistemas 1000 h, Desenvolvedor 2000 h.
+    const os1 = await detalhe(osId);
+    expect(noContrato(os1, 'Analista de Sistemas')).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '100.000000',
+      horasOutrasOs: '0.333333',
+      horasLivres: '899.666667',
+    });
+    expect(noContrato(os1, 'Desenvolvedor')).toEqual({
+      horasTotais: '2000.000000',
+      horasDestaOs: '50.000000',
+      horasOutrasOs: '7.250000',
+      horasLivres: '1942.750000',
+    });
+  });
+
+  it('horasOutrasOs conta outra OS ativa no mesmo item de contrato e ignora a cancelada', async () => {
+    await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 30 },
+    ]);
+    const id3 = await criarOs('3/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 200 },
+      { itemContratoId: ids['Desenvolvedor'], horas: 10 },
+    ]);
+    await cancelar(id3);
+
+    const os1 = await detalhe(osId);
+    expect(noContrato(os1, 'Analista de Sistemas')).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '100.000000',
+      horasOutrasOs: '30.000000',
+      horasLivres: '870.000000',
+    });
+    expect(noContrato(os1, 'Desenvolvedor')).toEqual({
+      horasTotais: '2000.000000',
+      horasDestaOs: '50.000000',
+      horasOutrasOs: '0.000000',
+      horasLivres: '1950.000000',
+    });
+  });
+
+  it('OS cancelada tem horasDestaOs 0 e valorDestaOs 0.00', async () => {
+    await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 30 },
+    ]);
+    await cancelar(osId);
+
+    const os = await detalhe(osId);
+    expect(os.situacao).toBe('cancelada');
+    // RN-17: cancelar libera o valor. A ESP fica só com os R$ 3.000,00 da 2/2026.
+    expect(os.esp).toMatchObject({
+      valorTotal: '200000.00',
+      saldoDisponivel: '197000.00',
+      valorDestaOs: '0.00',
+      valorOutrasOs: '3000.00',
+    });
+    // As horas continuam gravadas no item, mas a cancelada não toma nada do contrato.
+    const analista = os.itens.find((i) => i.perfil === 'Analista de Sistemas');
+    expect(analista?.horas).toBe('100.000000');
+    expect(analista?.noContrato).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '0.000000',
+      horasOutrasOs: '30.000000',
+      horasLivres: '970.000000',
+    });
+    expect(noContrato(os, 'Desenvolvedor')).toEqual({
+      horasTotais: '2000.000000',
+      horasDestaOs: '0.000000',
+      horasOutrasOs: '0.000000',
+      horasLivres: '2000.000000',
+    });
+  });
+
+  it('valorDestaOs + valorOutrasOs é o comprometido da ESP (valorTotal - saldoDisponivel)', async () => {
+    // 7,25 h x R$ 80,00 = R$ 580,00; a 3/2026 (R$ 1.000,00) é cancelada e não entra.
+    const id2 = await criarOs('2/2026', [
+      { itemContratoId: ids['Desenvolvedor'], horas: 7.25 },
+    ]);
+    const id3 = await criarOs('3/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 10 },
+    ]);
+    await cancelar(id3);
+    const [{ comprometido }]: { comprometido: string }[] = await ds.query(
+      'SELECT valor_comprometido::text AS comprometido FROM esps WHERE id = $1',
+      [ids.esp1],
+    );
+    expect(comprometido).toBe('14580.00');
+
+    const esperado: Record<string, [string, string]> = {
+      [osId]: ['14000.00', '580.00'],
+      [id2]: ['580.00', '14000.00'],
+      [id3]: ['0.00', '14580.00'],
+    };
+    for (const [id, [desta, outras]] of Object.entries(esperado)) {
+      const { esp } = await detalhe(id);
+      for (const v of [
+        esp.valorTotal,
+        esp.saldoDisponivel,
+        esp.valorDestaOs,
+        esp.valorOutrasOs,
+      ])
+        expect(v).toMatch(VALOR);
+      expect(esp).toMatchObject({
+        valorTotal: '200000.00',
+        saldoDisponivel: '185420.00',
+        valorDestaOs: desta,
+        valorOutrasOs: outras,
+      });
+      expect(inteiro(esp.valorDestaOs) + inteiro(esp.valorOutrasOs)).toBe(
+        inteiro(esp.valorTotal) - inteiro(esp.saldoDisponivel),
+      );
+      expect(inteiro(esp.valorDestaOs) + inteiro(esp.valorOutrasOs)).toBe(
+        inteiro(comprometido),
+      );
+    }
+  });
+
+  it('horasLivres é o que a regra de saldo do item ainda aceita', async () => {
+    const livres = noContrato(
+      await detalhe(osId),
+      'Analista de Sistemas',
+    )?.horasLivres;
+    expect(livres).toBe('900.000000');
+
+    const res = await http()
+      .post('/api/ordens-servico')
+      .send({
+        ...base('2/2026'),
+        itens: [
+          { itemContratoId: ids['Analista de Sistemas'], horas: 900.000001 },
+        ],
+      })
+      .expect(422);
+    expect(res.body.codigo).toBe('OS_ITEM_SEM_SALDO');
+    await criarOs('2/2026', [
+      { itemContratoId: ids['Analista de Sistemas'], horas: 900 },
+    ]);
+
+    expect(noContrato(await detalhe(osId), 'Analista de Sistemas')).toEqual({
+      horasTotais: '1000.000000',
+      horasDestaOs: '100.000000',
+      horasOutrasOs: '900.000000',
+      horasLivres: '0.000000',
+    });
   });
 
   it('uuid inexistente é 404 e malformado é 400', async () => {
