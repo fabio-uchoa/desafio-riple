@@ -80,7 +80,7 @@
     <div class="tabela-rolagem" role="region" aria-label="Lançamentos pendentes" tabindex="0">
       <table class="tabela tabela--empilhada" role="table">
         <caption class="visualmente-oculto">
-          Lançamentos pendentes com pessoa, OS, horas e atividade
+          Lançamentos pendentes com pessoa, OS, horário, horas e atividade
         </caption>
         <thead role="rowgroup">
           <tr role="row">
@@ -122,7 +122,13 @@
               <td role="cell" data-rotulo="Pessoa">{{ linha.p.pessoa.nome }}</td>
               <td role="cell" data-rotulo="OS e perfil">{{ linha.item }}</td>
               <td role="cell" data-rotulo="Horas" class="numero">
-                <span class="numero-estreito aprovacao__horas">{{ linha.horas }}</span>
+                <!-- O horário fica junto das horas: uma coluna a mais faria a tabela rolar para o lado. -->
+                <span>
+                  <span class="numero-estreito aprovacao__horas">{{ linha.horas }}</span>
+                  <small class="aprovacao__horario">
+                    <span class="visualmente-oculto">Horário: </span>{{ linha.horario }}
+                  </small>
+                </span>
               </td>
               <td role="cell" data-rotulo="Atividade">
                 <span class="aprovacao__atividade">{{ linha.p.atividade }}</span>

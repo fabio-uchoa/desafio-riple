@@ -44,6 +44,8 @@ const MES: LancamentosDoMes = {
     {
       id: 'l1',
       data: '2026-12-22',
+      entrada: '08:00',
+      saida: '16:30',
       minutos: 450,
       atividade: 'Ajuste no relatório de horas',
       situacao: 'pendente',
@@ -55,6 +57,8 @@ const MES: LancamentosDoMes = {
     {
       id: 'l2',
       data: '2026-12-21',
+      entrada: '08:00',
+      saida: '17:00',
       minutos: 480,
       atividade: 'Revisão do cadastro',
       situacao: 'aprovado',
@@ -66,6 +70,8 @@ const MES: LancamentosDoMes = {
     {
       id: 'l3',
       data: '2026-12-18',
+      entrada: null,
+      saida: null,
       minutos: 480,
       atividade: 'Reunião',
       situacao: 'recusado',
@@ -227,11 +233,12 @@ describe('Lancamentos', () => {
     expect(linhas()[1].textContent).not.toContain('aguarde a decisão');
   });
 
-  it('lançar envia { itemOsId, data, minutos: 450, atividade } e recarrega o mês', async () => {
+  it('lançar envia { itemOsId, data, entrada, saida, atividade } e recarrega o mês', async () => {
     await montar();
     expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
     escolher('#campo-item', 'i1');
-    digitar('#campo-horas', '7:30');
+    digitar('#campo-entrada', '08:00');
+    digitar('#campo-saida', '16:30');
     digitar('#campo-atividade', '  Ajuste no relatório  ');
     await atualizar();
     expect(el.textContent).toContain('Cabem 112:00 h neste item');
@@ -242,7 +249,8 @@ describe('Lancamentos', () => {
     expect(req.request.body).toEqual({
       itemOsId: 'i1',
       data: '2026-12-22',
-      minutos: 450,
+      entrada: '08:00',
+      saida: '16:30',
       atividade: 'Ajuste no relatório',
     });
     req.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
@@ -251,49 +259,88 @@ describe('Lancamentos', () => {
     pedidoDoMes('2026-12').flush(MES);
     pedidoDosItens().flush(ITENS);
     await atualizar();
-    // O formulário fica pronto para o próximo lançamento: horas e atividade limpas.
-    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('');
+    // O formulário fica pronto para o próximo lançamento: horário e atividade limpos.
+    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('');
+    expect(campo<HTMLInputElement>('#campo-saida').value).toBe('');
     expect(campo<HTMLTextAreaElement>('#campo-atividade').value).toBe('');
   });
 
-  it('horas "8:60" mostram o erro e nenhuma requisição sai', async () => {
+  it('mostra a conta das horas enquanto a pessoa preenche', async () => {
+    await montar();
+    const conta = () => campo('#conta-horas').textContent?.replace(/\s+/g, ' ').trim();
+    expect(conta()).toBe('');
+    digitar('#campo-entrada', '08:00');
+    digitar('#campo-saida', '17:00');
+    await atualizar();
+    expect(conta()).toBe('9:00 menos 1:00 de almoço = 8:00');
+    digitar('#campo-saida', '14:00');
+    await atualizar();
+    expect(conta()).toBe('6:00, sem desconto de almoço');
+    digitar('#campo-saida', '07:00');
+    await atualizar();
+    expect(conta()).toBe('');
+  });
+
+  it('horário vazio, invertido ou acima de 20 h mostra o erro e nada é enviado', async () => {
     await montar();
     escolher('#campo-item', 'i1');
     digitar('#campo-atividade', 'Ajuste');
-
-    digitar('#campo-horas', '8:60');
     botao('Lançar').click();
     await atualizar();
-    expect(campo('#erro-horas').textContent).toContain('Use horas e minutos, como 7:30.');
-    expect(campo('#campo-horas').getAttribute('aria-invalid')).toBe('true');
+    expect(campo('#erro-entrada').textContent).toContain('Informe a entrada.');
+    expect(campo('#erro-saida').textContent).toContain('Informe a saída.');
+    expect(campo('#campo-entrada').getAttribute('aria-invalid')).toBe('true');
 
-    digitar('#campo-horas', '7h30');
+    digitar('#campo-entrada', '09:00');
+    digitar('#campo-saida', '09:00');
     botao('Lançar').click();
     await atualizar();
-    expect(campo('#erro-horas').textContent).toContain('Use horas e minutos, como 7:30.');
+    expect(el.querySelector('#erro-entrada')).toBeNull();
+    expect(campo('#erro-saida').textContent).toContain(
+      'A saída precisa ser depois da entrada, no mesmo dia.',
+    );
+    expect(campo('#campo-saida').getAttribute('aria-invalid')).toBe('true');
 
-    digitar('#campo-horas', '25:00');
+    // Corrigir a entrada também resolve o erro que aparece na saída.
+    digitar('#campo-entrada', '08:00');
+    await atualizar();
+    expect(el.querySelector('#erro-saida')).toBeNull();
+
+    digitar('#campo-entrada', '00:00');
+    digitar('#campo-saida', '21:01');
     botao('Lançar').click();
     await atualizar();
-    expect(campo('#erro-horas').textContent).toContain('O lançamento vai de 0:01 a 20:00 h.');
+    expect(campo('#erro-saida').textContent).toContain('O lançamento vai até 20:00 h.');
 
-    digitar('#campo-horas', '0:00');
-    botao('Lançar').click();
+    http.expectNone((r) => r.method !== 'GET');
+  });
+
+  it('mostra o horário no mês; o lançamento antigo aparece com "—"', async () => {
+    await montar();
+    const horario = (l: HTMLElement) =>
+      l.querySelector('[data-rotulo="Horário"]')?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(linhas().map(horario)).toEqual(['08:00 às 16:30', '08:00 às 17:00', '—']);
+  });
+
+  it('editar um lançamento antigo pede o horário', async () => {
+    await montar(ITENS, {
+      ...MES,
+      lancamentos: [{ ...MES.lancamentos[0], entrada: null, saida: null }],
+    });
+    botao('Editar', linhas()[0]).click();
     await atualizar();
-    expect(campo('#erro-horas').textContent).toContain('O lançamento vai de 0:01 a 20:00 h.');
-
-    digitar('#campo-horas', '');
-    botao('Lançar').click();
+    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('');
+    botao('Salvar alteração').click();
     await atualizar();
-    expect(el.querySelector('#erro-horas')).not.toBeNull();
-
+    expect(campo('#erro-entrada').textContent).toContain('Informe a entrada.');
     http.expectNone((r) => r.method !== 'GET');
   });
 
   it('422 mostra a mensagem do servidor junto do botão', async () => {
     await montar();
     escolher('#campo-item', 'i2');
-    digitar('#campo-horas', '20:00');
+    digitar('#campo-entrada', '00:00');
+    digitar('#campo-saida', '21:00');
     digitar('#campo-atividade', 'Correção');
     botao('Lançar').click();
     await atualizar();
@@ -311,7 +358,7 @@ describe('Lancamentos', () => {
     expect(fim.querySelector('[role="alert"]')?.textContent).toContain(mensagem);
     expect(fim.contains(botao('Lançar'))).toBe(true);
     // Os campos ficam como estavam, para a pessoa corrigir.
-    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('20:00');
+    expect(campo<HTMLInputElement>('#campo-saida').value).toBe('21:00');
   });
 
   it('editar pendente preenche o formulário e envia PUT', async () => {
@@ -321,7 +368,8 @@ describe('Lancamentos', () => {
 
     expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
     expect(campo<HTMLSelectElement>('#campo-item').value).toBe('i1');
-    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('7:30');
+    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('08:00');
+    expect(campo<HTMLInputElement>('#campo-saida').value).toBe('16:30');
     expect(campo<HTMLTextAreaElement>('#campo-atividade').value).toBe(
       'Ajuste no relatório de horas',
     );
@@ -331,14 +379,15 @@ describe('Lancamentos', () => {
     // O próprio lançamento volta ao saldo enquanto é editado: 112:00 + 7:30.
     expect(el.textContent).toContain('Cabem 119:30 h neste item');
 
-    digitar('#campo-horas', '8');
+    digitar('#campo-saida', '17:00');
     botao('Salvar alteração').click();
     await atualizar();
     const req = http.expectOne((r) => r.url === '/api/apontamentos/l1' && r.method === 'PUT');
     expect(req.request.body).toEqual({
       itemOsId: 'i1',
       data: '2026-12-22',
-      minutos: 480,
+      entrada: '08:00',
+      saida: '17:00',
       atividade: 'Ajuste no relatório de horas',
     });
     req.flush({ id: 'l1' });
@@ -370,7 +419,8 @@ describe('Lancamentos', () => {
     botao('Cancelar edição').click();
     await atualizar();
     expect(botao('Lançar')).toBeTruthy();
-    expect(campo<HTMLInputElement>('#campo-horas').value).toBe('');
+    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('');
+    expect(campo<HTMLInputElement>('#campo-saida').value).toBe('');
     expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
   });
 
@@ -406,7 +456,8 @@ describe('Lancamentos', () => {
     expect(el.textContent).toContain('Você não está alocado em nenhum item de OS ativa.');
     expect(campo<HTMLInputElement>('#campo-data').disabled).toBe(true);
     expect(campo<HTMLSelectElement>('#campo-item').disabled).toBe(true);
-    expect(campo<HTMLInputElement>('#campo-horas').disabled).toBe(true);
+    expect(campo<HTMLInputElement>('#campo-entrada').disabled).toBe(true);
+    expect(campo<HTMLInputElement>('#campo-saida').disabled).toBe(true);
     expect(campo<HTMLTextAreaElement>('#campo-atividade').disabled).toBe(true);
     expect(botao('Lançar').disabled).toBe(true);
     // Sem item, o pendente não pode ser editado aqui; o mês continua visível.
@@ -461,7 +512,8 @@ describe('Lancamentos', () => {
   it('durante o salvamento, Editar e Excluir das linhas ficam desabilitados', async () => {
     await montar();
     escolher('#campo-item', 'i1');
-    digitar('#campo-horas', '7:30');
+    digitar('#campo-entrada', '08:00');
+    digitar('#campo-saida', '16:30');
     digitar('#campo-atividade', 'Ajuste');
     botao('Lançar').click();
     await atualizar();
@@ -555,7 +607,8 @@ describe('Lancamentos', () => {
   it('o erro do servidor some ao mudar um campo ou trocar de mês', async () => {
     await montar();
     escolher('#campo-item', 'i2');
-    digitar('#campo-horas', '20:00');
+    digitar('#campo-entrada', '00:00');
+    digitar('#campo-saida', '21:00');
     digitar('#campo-atividade', 'Correção');
     const falhar = async () => {
       botao('Lançar').click();
@@ -571,7 +624,7 @@ describe('Lancamentos', () => {
     };
 
     await falhar();
-    digitar('#campo-horas', '19:00');
+    digitar('#campo-saida', '20:00');
     await atualizar();
     expect(campo('.lancar__fim').querySelector('[role="alert"]')).toBeNull();
 

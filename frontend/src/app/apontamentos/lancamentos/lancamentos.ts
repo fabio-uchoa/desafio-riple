@@ -22,7 +22,7 @@ import {
 } from '@angular/forms';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
-import { formatarData, formatarMinutos, lerMinutos } from '../../formatacao';
+import { formatarData, formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
 import { RELOGIO, ROTULOS_SITUACAO as ROTULOS_SITUACAO_OS } from '../../ordens-servico/situacao-os';
 import { Sessao } from '../../acesso/sessao';
@@ -34,19 +34,20 @@ import {
   LancamentosDoMes,
   SituacaoLancamento,
 } from '../apontamentos.api';
+import { calcularJornada, contaDaJornada, formatarHorario } from '../jornada';
 
-/** Um lançamento vai de 1 a 1200 minutos (0:01 a 20:00 h). */
-const MINUTOS_MIN = 1;
+/** Um lançamento vai até 1200 minutos (20:00 h), já sem o almoço. */
 const MINUTOS_MAX = 1200;
 const ATIVIDADE_MAX = 1000;
 
-const MSG_HORAS_FORMATO = 'Use horas e minutos, como 7:30.';
-const MSG_HORAS_FAIXA = 'O lançamento vai de 0:01 a 20:00 h.';
+const MSG_SAIDA_ORDEM = 'A saída precisa ser depois da entrada, no mesmo dia.';
+const MSG_HORAS_FAIXA = 'O lançamento vai até 20:00 h.';
 const MSG_ATIVIDADE_LONGA = 'A atividade vai até 1.000 caracteres.';
 const MSGS_OBRIGATORIO: Record<string, string> = {
   data: 'Informe a data.',
   itemOsId: 'Selecione o item.',
-  horas: 'Informe as horas.',
+  entrada: 'Informe a entrada.',
+  saida: 'Informe a saída.',
   atividade: 'Descreva a atividade.',
 };
 
@@ -71,13 +72,14 @@ const ROTULOS_SITUACAO: Record<SituacaoLancamento, string> = {
   recusado: 'Recusado',
 };
 
-/** Horas vazias, fora do formato H:MM ou fora da faixa de 0:01 a 20:00. */
-function horasValidas(c: AbstractControl): ValidationErrors | null {
-  const texto = typeof c.value === 'string' ? c.value : '';
-  if (!texto.trim()) return { required: true };
-  const minutos = lerMinutos(texto);
-  if (minutos === null) return { formato: true };
-  return minutos < MINUTOS_MIN || minutos > MINUTOS_MAX ? { faixa: true } : null;
+/** Saída vazia, até a entrada, ou que passa de 20:00 h de trabalho. */
+function saidaValida(c: AbstractControl<string>): ValidationErrors | null {
+  if (!c.value) return { required: true };
+  const entrada: unknown = c.parent?.get('entrada')?.value;
+  if (typeof entrada !== 'string' || !entrada) return null;
+  const jornada = calcularJornada(entrada, c.value);
+  if (!jornada) return { ordem: true };
+  return jornada.minutos > MINUTOS_MAX ? { faixa: true } : null;
 }
 
 /** Atividade de 1 a 1000 caracteres depois do trim, como o servidor confere. */
@@ -104,6 +106,7 @@ interface LinhaLancamento {
   l: Lancamento;
   dia: string;
   item: string;
+  horario: string;
   horas: string;
   rotuloSituacao: string;
   /** Complemento do nome dos botões: "o lançamento de 7:30 h em 22/12, 2/2026". */
@@ -117,7 +120,8 @@ interface LinhaLancamento {
 type Formulario = FormGroup<{
   data: FormControl<string>;
   itemOsId: FormControl<string>;
-  horas: FormControl<string>;
+  entrada: FormControl<string>;
+  saida: FormControl<string>;
   atividade: FormControl<string>;
 }>;
 type NomeCampo = keyof Formulario['controls'];
@@ -145,7 +149,8 @@ export class Lancamentos {
   protected readonly form: Formulario = new FormGroup({
     data: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     itemOsId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    horas: new FormControl('', { nonNullable: true, validators: [horasValidas] }),
+    entrada: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    saida: new FormControl('', { nonNullable: true, validators: [saidaValida] }),
     atividade: new FormControl('', { nonNullable: true, validators: [atividadeValida] }),
   });
 
@@ -186,7 +191,18 @@ export class Lancamentos {
     initialValue: '',
   });
 
+  private readonly entrada = toSignal(this.form.controls.entrada.valueChanges, {
+    initialValue: '',
+  });
+  private readonly saida = toSignal(this.form.controls.saida.valueChanges, { initialValue: '' });
+
   // ---- derivados ----
+
+  /** A conta das horas à vista enquanto a pessoa preenche; vazia sem um horário válido. */
+  protected readonly conta = computed(() => {
+    const jornada = calcularJornada(this.entrada(), this.saida());
+    return jornada ? contaDaJornada(jornada) : '';
+  });
 
   protected readonly semItens = computed(() => this.itens()?.length === 0);
 
@@ -241,6 +257,7 @@ export class Lancamentos {
         l,
         dia: formatarData(l.data).slice(0, 5),
         item: `${l.os.numero} · ${l.perfil}`,
+        horario: formatarHorario(l),
         horas: formatarMinutos(l.minutos),
         rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
         descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${formatarData(l.data).slice(0, 5)}, ${l.os.numero}`,
@@ -291,6 +308,10 @@ export class Lancamentos {
         this.dadosMes.set(dados);
       });
 
+    // O erro da saída depende da entrada: mudou uma, a outra é conferida de novo.
+    this.form.controls.entrada.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.saida.updateValueAndValidity());
     this.form.disable({ emitEvent: false });
     // A tela segue a conta: outra conta recarrega tudo, e sem conta (sessão encerrada) o estado
     // some. Sem a permissão, nada é pedido (seria 403): a guarda já leva a pessoa para outra tela.
@@ -380,7 +401,7 @@ export class Lancamentos {
 
   /** Formulário pronto para um lançamento novo: a data de hoje, o item dado, o resto vazio. */
   private limparFormulario(item: string): void {
-    this.form.reset({ data: this.hoje(), itemOsId: item, horas: '', atividade: '' });
+    this.form.reset({ data: this.hoje(), itemOsId: item, entrada: '', saida: '', atividade: '' });
     this.tentou.set(false);
   }
 
@@ -396,7 +417,7 @@ export class Lancamentos {
     const c = this.form.controls[nome];
     if (!this.visivel(c)) return null;
     if (c.hasError('required')) return MSGS_OBRIGATORIO[nome];
-    if (c.hasError('formato')) return MSG_HORAS_FORMATO;
+    if (c.hasError('ordem')) return MSG_SAIDA_ORDEM;
     if (c.hasError('faixa')) return MSG_HORAS_FAIXA;
     if (c.hasError('longa')) return MSG_ATIVIDADE_LONGA;
     return null;
@@ -423,7 +444,8 @@ export class Lancamentos {
     const entrada: EntradaLancamento = {
       itemOsId: v.itemOsId,
       data: v.data,
-      minutos: lerMinutos(v.horas) as number,
+      entrada: v.entrada,
+      saida: v.saida,
       atividade: v.atividade.trim(),
     };
     const editando = this.editando();
@@ -443,7 +465,9 @@ export class Lancamentos {
           this.dadosMes.set(null);
         }
         this.recarregarTudo();
-        this.focarDepois(editando ? [`#editar-${editando.id}`, '#campo-horas'] : ['#campo-horas']);
+        this.focarDepois(
+          editando ? [`#editar-${editando.id}`, '#campo-entrada'] : ['#campo-entrada'],
+        );
       },
       error: (e: unknown) => {
         if (geracao !== this.geracao) return;
@@ -465,10 +489,11 @@ export class Lancamentos {
     this.form.reset({
       data: l.data,
       itemOsId: l.itemOsId,
-      horas: formatarMinutos(l.minutos),
+      entrada: l.entrada ?? '',
+      saida: l.saida ?? '',
       atividade: l.atividade,
     });
-    this.focarDepois(['#campo-horas']);
+    this.focarDepois(['#campo-entrada']);
   }
 
   protected cancelarEdicao(): void {

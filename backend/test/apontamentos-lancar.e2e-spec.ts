@@ -8,7 +8,11 @@ import {
   comoAdmin,
 } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
-import { comCookie, sessoesDasPessoas } from './helpers/apontamentos.js';
+import {
+  comCookie,
+  inserirApontamento,
+  sessoesDasPessoas,
+} from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
 
 type Ids = Record<string, string>;
@@ -131,7 +135,8 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     return {
       itemOsId: itemA,
       data: '2026-12-01',
-      minutos: 450,
+      entrada: '08:00',
+      saida: '16:30',
       atividade: 'Levantamento de requisitos',
       ...extra,
     };
@@ -198,7 +203,7 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     return item;
   }
 
-  it('lança 450 minutos', async () => {
+  it('08:00 às 16:30 grava 450 minutos, já sem o almoço', async () => {
     const res = await lancar(entrada()).expect(201);
     expect(res.body).toEqual({ id: expect.any(String) });
 
@@ -210,6 +215,8 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
         {
           id: res.body.id,
           data: '2026-12-01',
+          entrada: '08:00',
+          saida: '16:30',
           minutos: 450,
           atividade: 'Levantamento de requisitos',
           situacao: 'pendente',
@@ -248,9 +255,11 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     ]);
   });
 
-  it('dois lançamentos no mesmo dia são aceitos', async () => {
-    await lancar(entrada({ minutos: 240 })).expect(201);
-    await lancar(entrada({ minutos: 120, itemOsId: itemD })).expect(201);
+  it('horários que se encostam no mesmo dia são aceitos', async () => {
+    await lancar(entrada({ entrada: '08:00', saida: '12:00' })).expect(201);
+    await lancar(
+      entrada({ entrada: '12:00', saida: '14:00', itemOsId: itemD }),
+    ).expect(201);
     const mes = await doMes('2026-12').expect(200);
     expect(mes.body.lancamentos).toHaveLength(2);
     expect(mes.body.totais.minutos).toBe(360);
@@ -259,12 +268,19 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
   it('o mês traz só os da própria pessoa e só do mês pedido', async () => {
     const bruno = ids['Bruno Lima'];
     await alocar(osId, itemA, bruno);
-    await lancar(entrada({ data: '2026-11-30', minutos: 60 })).expect(201);
-    await lancar(entrada({ data: '2026-12-01', minutos: 90 })).expect(201);
-    await lancar(entrada({ data: '2026-12-03', minutos: 30 })).expect(201);
-    await lancar(entrada({ data: '2026-12-02', minutos: 45 }), bruno).expect(
-      201,
-    );
+    await lancar(
+      entrada({ data: '2026-11-30', entrada: '08:00', saida: '09:00' }),
+    ).expect(201);
+    await lancar(
+      entrada({ data: '2026-12-01', entrada: '08:00', saida: '09:30' }),
+    ).expect(201);
+    await lancar(
+      entrada({ data: '2026-12-03', entrada: '08:00', saida: '08:30' }),
+    ).expect(201);
+    await lancar(
+      entrada({ data: '2026-12-02', entrada: '08:00', saida: '08:45' }),
+      bruno,
+    ).expect(201);
 
     const dez = await doMes('2026-12').expect(200);
     expect(dez.body.lancamentos.map((l: { data: string }) => l.data)).toEqual([
@@ -361,11 +377,14 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     expect(await contar()).toBe(antes);
   });
 
-  it('400 para minutos 0, 1201 e 7.5, atividade "   ", data "2026-13-01" e mes "2026-1"', async () => {
+  it('400 para hora fora de HH:MM ou ausente, atividade "   ", data "2026-13-01" e mes "2026-1"', async () => {
     for (const extra of [
-      { minutos: 0 },
-      { minutos: 1201 },
-      { minutos: 7.5 },
+      { entrada: '8:00' },
+      { entrada: '24:00' },
+      { saida: '16:60' },
+      { saida: '16:30:15' },
+      { saida: undefined },
+      { entrada: undefined, saida: undefined, minutos: 450 },
       { atividade: '   ' },
       { data: '2026-13-01' },
     ]) {
@@ -400,7 +419,12 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     const item = await osEmTornoDeHoje();
     const { amanha } = await datas();
     await esperarErro(
-      entrada({ itemOsId: item, data: amanha, minutos: 60 }),
+      entrada({
+        itemOsId: item,
+        data: amanha,
+        entrada: '08:00',
+        saida: '09:00',
+      }),
       'AP_DATA_FUTURA',
     );
   });
@@ -408,9 +432,9 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
   it('hoje em São Paulo é aceito', async () => {
     const item = await osEmTornoDeHoje();
     const { hoje } = await datas();
-    await lancar(entrada({ itemOsId: item, data: hoje, minutos: 60 })).expect(
-      201,
-    );
+    await lancar(
+      entrada({ itemOsId: item, data: hoje, entrada: '00:00', saida: '00:01' }),
+    ).expect(201);
   });
 
   it('AP_DATA_FORA_DA_VIGENCIA', async () => {
@@ -424,16 +448,23 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
   });
 
   it('AP_LIMITE_DO_DIA', async () => {
-    const primeiro = await lancar(entrada({ minutos: 720 })).expect(201);
+    const primeiro = await lancar(
+      entrada({ entrada: '00:00', saida: '13:00' }),
+    ).expect(201);
     const mensagem = await esperarErro(
-      entrada({ minutos: 540, itemOsId: itemD, atividade: 'Codificação' }),
+      entrada({
+        entrada: '13:00',
+        saida: '23:00',
+        itemOsId: itemD,
+        atividade: 'Codificação',
+      }),
       'AP_LIMITE_DO_DIA',
     );
     expect(mensagem).toBe(
       'Com este lançamento, o dia 01/12/2026 passa de 20:00 h. Já lançadas no dia: 12:00 h.',
     );
 
-    // Recusado não conta na soma do dia.
+    // Recusado não conta na soma do dia nem ocupa o horário.
     await ds.query(
       `UPDATE apontamentos
           SET situacao = 'recusado', motivo_recusa = 'Falta detalhar.',
@@ -441,18 +472,170 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
         WHERE id = $1`,
       [primeiro.body.id, ids['Ana Souza']],
     );
-    await lancar(entrada({ minutos: 540 })).expect(201);
+    await lancar(entrada({ entrada: '00:00', saida: '10:00' })).expect(201);
   });
 
   it('AP_SEM_SALDO', async () => {
-    await lancar(entrada({ itemOsId: itemD, minutos: 420 })).expect(201);
+    await lancar(
+      entrada({ itemOsId: itemD, entrada: '08:00', saida: '16:00' }),
+    ).expect(201);
     const mensagem = await esperarErro(
-      entrada({ itemOsId: itemD, minutos: 30, data: '2026-12-02' }),
+      entrada({
+        itemOsId: itemD,
+        entrada: '08:00',
+        saida: '08:30',
+        data: '2026-12-02',
+      }),
       'AP_SEM_SALDO',
     );
     expect(mensagem).toBe(
       'O lançamento passa do saldo do item. Cabem 0:15 h neste item.',
     );
+  });
+
+  // Uma transação do teste segura a tabela de lançamentos até todas as requisições
+  // estarem esperando no banco. Assim elas se cruzam de fato, e só as travas do
+  // serviço fazem a segunda conferir depois de a primeira gravar.
+  async function aoMesmoTempo(corpos: object[]) {
+    const bloqueio = ds.createQueryRunner();
+    await bloqueio.connect();
+    await bloqueio.startTransaction();
+    await bloqueio.query('LOCK TABLE apontamentos IN ACCESS EXCLUSIVE MODE');
+    const pedidos = Promise.all(corpos.map((c) => lancar(c)));
+    try {
+      await esperarAte(async () => {
+        const [{ n }] = await ds.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        return n >= corpos.length;
+      });
+    } finally {
+      await bloqueio.commitTransaction();
+      await bloqueio.release();
+    }
+    return pedidos;
+  }
+
+  const minutosDe = async (id: string): Promise<number> =>
+    (await ds.query('SELECT minutos FROM apontamentos WHERE id = $1', [id]))[0]
+      .minutos;
+
+  it.each([
+    ['08:00', '17:00', 480],
+    ['08:00', '14:00', 360],
+    ['08:00', '14:01', 301],
+  ])('%s às %s grava %i minutos', async (de, ate, minutos) => {
+    const res = await lancar(entrada({ entrada: de, saida: ate })).expect(201);
+    expect(await minutosDe(res.body.id)).toBe(minutos);
+  });
+
+  it.each([
+    ['09:00', '09:00'],
+    ['22:00', '02:00'],
+  ])('AP_SAIDA_ANTES_DA_ENTRADA: %s às %s', async (de, ate) => {
+    const mensagem = await esperarErro(
+      entrada({ entrada: de, saida: ate }),
+      'AP_SAIDA_ANTES_DA_ENTRADA',
+    );
+    expect(mensagem).toBe(
+      'A saída precisa ser depois da entrada, no mesmo dia.',
+    );
+  });
+
+  describe('AP_HORARIO_SOBREPOSTO', () => {
+    beforeEach(async () => {
+      await lancar(entrada({ entrada: '09:00', saida: '12:00' })).expect(201);
+    });
+
+    it.each([
+      ['o mesmo horário', '09:00', '12:00'],
+      ['começa dentro', '11:59', '13:00'],
+      ['termina dentro', '08:00', '09:01'],
+      ['fica dentro', '10:00', '11:00'],
+      ['cobre o outro', '08:00', '13:00'],
+    ])('%s, mesmo em outro item', async (_caso, de, ate) => {
+      const mensagem = await esperarErro(
+        entrada({ entrada: de, saida: ate, itemOsId: itemD }),
+        'AP_HORARIO_SOBREPOSTO',
+      );
+      expect(mensagem).toBe(
+        'O horário se sobrepõe a outro lançamento seu em 01/12/2026: 09:00 às 12:00.',
+      );
+    });
+
+    it('encostar antes e depois é aceito', async () => {
+      await lancar(entrada({ entrada: '08:00', saida: '09:00' })).expect(201);
+      await lancar(entrada({ entrada: '12:00', saida: '13:00' })).expect(201);
+    });
+
+    it('outro dia e outra pessoa não contam', async () => {
+      const mesmo = { entrada: '09:00', saida: '12:00' };
+      await lancar(entrada({ ...mesmo, data: '2026-12-02' })).expect(201);
+      const bruno = ids['Bruno Lima'];
+      await alocar(osId, itemA, bruno);
+      await lancar(entrada(mesmo), bruno).expect(201);
+    });
+  });
+
+  it('lançamento antigo, sem horário, aparece com null e não bloqueia o horário', async () => {
+    await inserirApontamento(ds, {
+      pessoaId: carla,
+      itemOsId: itemA,
+      data: '2026-12-01',
+      minutos: 60,
+    });
+    const mes = await doMes('2026-12').expect(200);
+    expect(mes.body.lancamentos[0]).toMatchObject({
+      entrada: null,
+      saida: null,
+      minutos: 60,
+    });
+    await lancar(entrada()).expect(201);
+  });
+
+  it('dois pedidos ao mesmo tempo no mesmo horário: só um entra', async () => {
+    const respostas = await aoMesmoTempo([
+      entrada({ entrada: '08:00', saida: '10:00' }),
+      entrada({ entrada: '09:00', saida: '11:00' }),
+    ]);
+    const recusadas = respostas.filter((r) => r.status === 422);
+    expect(respostas.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(recusadas.map((r) => r.body.codigo)).toEqual([
+      'AP_HORARIO_SOBREPOSTO',
+    ]);
+  });
+
+  it('AP_SAIDA_FUTURA: hoje, a saída não passa de agora', async () => {
+    const item = await osEmTornoDeHoje();
+    const [{ hoje, agora, depois }] = await ds.query(
+      `SELECT to_char(t, 'YYYY-MM-DD') AS hoje, to_char(t, 'HH24:MI') AS agora,
+              to_char(t + interval '2 minutes', 'HH24:MI') AS depois
+         FROM (SELECT now() AT TIME ZONE 'America/Sao_Paulo' AS t) x`,
+    );
+    // Nos dois últimos minutos do dia não há saída futura no mesmo dia.
+    if (depois > agora) {
+      const mensagem = await esperarErro(
+        entrada({
+          itemOsId: item,
+          data: hoje,
+          entrada: '00:00',
+          saida: depois,
+        }),
+        'AP_SAIDA_FUTURA',
+      );
+      expect(mensagem).toBe('A saída não pode ser depois de agora.');
+    }
+    // O lançamento de até 20 h cabe em qualquer hora do dia: usa o último minuto.
+    if (agora > '00:00') {
+      const [{ antes }] = await ds.query(
+        `SELECT to_char($1::time - interval '1 minute', 'HH24:MI') AS antes`,
+        [agora],
+      );
+      await lancar(
+        entrada({ itemOsId: item, data: hoje, entrada: antes, saida: agora }),
+      ).expect(201);
+    }
   });
 
   it('concorrência no saldo', async () => {
@@ -465,30 +648,20 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     const item = await itemOs(os, ids['Analista de Sistemas']);
     await alocar(os, item, carla);
 
-    // Uma transação do teste segura a tabela de lançamentos até as duas requisições
-    // estarem esperando no banco. Assim elas se cruzam de fato, e só a trava da OS
-    // faz a segunda ler o consumo depois de a primeira gravar.
-    const bloqueio = ds.createQueryRunner();
-    await bloqueio.connect();
-    await bloqueio.startTransaction();
-    await bloqueio.query('LOCK TABLE apontamentos IN ACCESS EXCLUSIVE MODE');
-    const pedidos = Promise.all([
-      lancar(entrada({ itemOsId: item, minutos: 360, data: '2026-12-01' })),
-      lancar(entrada({ itemOsId: item, minutos: 360, data: '2026-12-02' })),
+    const respostas = await aoMesmoTempo([
+      entrada({
+        itemOsId: item,
+        entrada: '08:00',
+        saida: '14:00',
+        data: '2026-12-01',
+      }),
+      entrada({
+        itemOsId: item,
+        entrada: '08:00',
+        saida: '14:00',
+        data: '2026-12-02',
+      }),
     ]);
-    try {
-      await esperarAte(async () => {
-        const [{ n }] = await ds.query(
-          `SELECT count(*)::int AS n FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        return n >= 2;
-      });
-    } finally {
-      await bloqueio.commitTransaction();
-      await bloqueio.release();
-    }
-    const respostas = await pedidos;
     const status = respostas.map((r) => r.status).sort((a, b) => a - b);
     expect(status).toEqual([201, 422]);
     const recusada = respostas.find((r) => r.status === 422)!;

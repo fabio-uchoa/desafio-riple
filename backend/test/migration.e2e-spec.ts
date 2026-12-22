@@ -167,6 +167,46 @@ describe('Migration da cadeia (e2e)', () => {
       }
     });
 
+    describe('entrada e saída', () => {
+      it.each([
+        ['08:00', '17:00', 480],
+        ['08:00', '14:00', 360],
+        ['08:00', '14:01', 301],
+        [undefined, undefined, 90],
+      ])('aceita %s às %s com %i minutos', async (entrada, saida, minutos) => {
+        const c = await cenario();
+        const id = await inserirApontamento(ds, {
+          pessoaId: c.pessoa,
+          itemOsId: c.item,
+          data: '2026-03-10',
+          minutos,
+          entrada,
+          saida,
+        });
+        expect(id).toMatch(/^[0-9a-f-]{36}$/);
+      });
+
+      it.each([
+        ['minutos sem o desconto', '08:00', '17:00', 540],
+        ['desconto em 6 h exatas', '08:00', '14:00', 300],
+        ['saída antes da entrada', '17:00', '08:00', 480],
+        ['só a entrada', '08:00', undefined, 60],
+        ['só a saída', undefined, '09:00', 60],
+      ])('recusa %s', async (_caso, entrada, saida, minutos) => {
+        const c = await cenario();
+        await expect(
+          inserirApontamento(ds, {
+            pessoaId: c.pessoa,
+            itemOsId: c.item,
+            data: '2026-03-10',
+            minutos,
+            entrada,
+            saida,
+          }),
+        ).rejects.toMatchObject({ code: '23514' });
+      });
+    });
+
     it('recusa recusado sem motivo', async () => {
       const c = await cenario();
       await expect(

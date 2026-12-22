@@ -5,6 +5,7 @@ import { ROTULO_SITUACAO, type SituacaoOs } from '../ordens-servico/regras.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 import type { EntradaApontamento } from './dto.js';
 import {
+  calcularJornada,
   formatarDataBr,
   formatarMinutos,
   LIMITE_MINUTOS_DIA,
@@ -27,6 +28,9 @@ export interface ItemDisponivel {
 export interface Lancamento {
   id: string;
   data: string;
+  /** HH:MM; nulos nos lançamentos anteriores à entrada e saída (DN-26). */
+  entrada: string | null;
+  saida: string | null;
   minutos: number;
   atividade: string;
   situacao: SituacaoApontamento;
@@ -48,8 +52,9 @@ export interface LancamentosDoMes {
   lancamentos: Lancamento[];
 }
 
-/** Data de hoje no servidor, sempre no fuso de São Paulo e calculada pelo banco. */
-const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+/** Data e hora de agora no servidor, sempre no fuso de São Paulo e calculadas pelo banco. */
+const AGORA = `(now() AT TIME ZONE 'America/Sao_Paulo')`;
+const HOJE = `${AGORA}::date`;
 
 @Injectable()
 export class ApontamentosService {
@@ -98,6 +103,8 @@ export class ApontamentosService {
     const lancamentos: Lancamento[] = await this.ds.query(
       `SELECT a.id,
               to_char(a.data, 'YYYY-MM-DD') AS data,
+              to_char(a.hora_entrada, 'HH24:MI') AS entrada,
+              to_char(a.hora_saida, 'HH24:MI') AS saida,
               a.minutos,
               a.atividade,
               a.situacao,
@@ -118,22 +125,23 @@ export class ApontamentosService {
 
   /**
    * Lança horas num item de OS. Trava a OS, depois a pessoa, e confere na ordem:
-   * alocação, OS ativa, data futura, vigência, limite do dia (DN-11) e saldo (DN-14).
+   * alocação, OS ativa, data futura, vigência, saída depois da entrada (DN-25), saída futura
+   * (RN-39), sobreposição (RN-38), limite do dia (DN-11) e saldo (DN-14).
    */
   lancar(p: PessoaAgindo, e: EntradaApontamento): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      await this.conferir(m, p.id, e, null);
+      const minutos = await this.conferir(m, p.id, e, null);
       const [{ id }]: { id: string }[] = await m.query(
-        `INSERT INTO apontamentos (pessoa_id, item_os_id, data, minutos, atividade)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [p.id, e.itemOsId, e.data, e.minutos, e.atividade],
+        `INSERT INTO apontamentos (pessoa_id, item_os_id, data, hora_entrada, hora_saida, minutos, atividade)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [p.id, e.itemOsId, e.data, e.entrada, e.saida, minutos, e.atividade],
       );
       return { id };
     });
   }
 
   /**
-   * Edita horas, data, atividade e item de um lançamento pendente (DN-12).
+   * Edita horário, data, atividade e item de um lançamento pendente (DN-12).
    * Trava a OS atual e a do item novo em ordem de id, depois a pessoa e o lançamento.
    */
   editar(
@@ -159,16 +167,17 @@ export class ApontamentosService {
       }
       await this.exigirOsAtiva(m, atual.osId);
 
-      await this.conferir(m, p.id, e, {
+      const minutos = await this.conferir(m, p.id, e, {
         id,
         minutos: atual.minutos,
         itemOsId: atual.itemOsId,
       });
       await m.query(
         `UPDATE apontamentos
-            SET item_os_id = $2, data = $3, minutos = $4, atividade = $5
+            SET item_os_id = $2, data = $3, hora_entrada = $4, hora_saida = $5,
+                minutos = $6, atividade = $7
           WHERE id = $1`,
-        [id, e.itemOsId, e.data, e.minutos, e.atividade],
+        [id, e.itemOsId, e.data, e.entrada, e.saida, minutos, e.atividade],
       );
       return { id };
     });
@@ -267,14 +276,15 @@ export class ApontamentosService {
 
   /**
    * As conferências de lançar e editar, na ordem. `proprio` é o lançamento que está
-   * sendo editado: ele não conta na soma do dia nem no saldo do item.
+   * sendo editado: ele não conta na sobreposição, na soma do dia nem no saldo do item.
+   * Devolve os minutos do horário, já sem o almoço.
    */
   private async conferir(
     m: EntityManager,
     pessoaId: string,
     e: EntradaApontamento,
     proprio: { id: string; minutos: number; itemOsId: string } | null,
-  ): Promise<void> {
+  ): Promise<number> {
     // 1. A trava da OS serializa o saldo do item com outros lançamentos e com a edição da OS.
     const oss: {
       numero: string;
@@ -282,18 +292,20 @@ export class ApontamentosService {
       inicio: string;
       fim: string;
       futura: boolean;
+      saidaFutura: boolean;
       fora: boolean;
     }[] = await m.query(
       `SELECT o.numero, o.situacao,
               to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS inicio,
               to_char(o.vigencia_fim, 'YYYY-MM-DD') AS fim,
               $2::date > ${HOJE} AS futura,
+              $2::date + $3::time > ${AGORA} AS "saidaFutura",
               $2::date NOT BETWEEN o.vigencia_inicio AND o.vigencia_fim AS fora
          FROM itens_os io
          JOIN ordens_servico o ON o.id = io.os_id
         WHERE io.id = $1
           FOR UPDATE OF o`,
-      [e.itemOsId, e.data],
+      [e.itemOsId, e.data, e.saida],
     );
     if (oss.length === 0) {
       throw new ErroRegra(
@@ -303,7 +315,7 @@ export class ApontamentosService {
     }
     const os = oss[0];
 
-    // 2. A trava da pessoa serializa a soma do dia.
+    // 2. A trava da pessoa serializa os horários e a soma do dia.
     await m.query('SELECT 1 FROM pessoas WHERE id = $1 FOR UPDATE', [pessoaId]);
 
     // 3. RN-19
@@ -340,7 +352,44 @@ export class ApontamentosService {
       );
     }
 
-    // 7. RN-26, DN-11: recusados não contam.
+    // 7. DN-25: no formato HH:MM, a ordem do texto é a do relógio.
+    if (e.saida <= e.entrada) {
+      throw new ErroRegra(
+        'AP_SAIDA_ANTES_DA_ENTRADA',
+        'A saída precisa ser depois da entrada, no mesmo dia.',
+      );
+    }
+    const { minutos } = calcularJornada(e.entrada, e.saida);
+
+    // 8. RN-39
+    if (os.saidaFutura) {
+      throw new ErroRegra(
+        'AP_SAIDA_FUTURA',
+        'A saída não pode ser depois de agora.',
+      );
+    }
+
+    // 9. RN-38: encostar pode; recusados e lançamentos sem horário não ocupam o dia.
+    const sobrepostos: { entrada: string; saida: string }[] = await m.query(
+      `SELECT to_char(hora_entrada, 'HH24:MI') AS entrada,
+              to_char(hora_saida, 'HH24:MI') AS saida
+         FROM apontamentos
+        WHERE pessoa_id = $1 AND data = $2 AND situacao IN ('pendente','aprovado')
+          AND id IS DISTINCT FROM $3
+          AND hora_entrada < $5::time AND hora_saida > $4::time
+        ORDER BY hora_entrada
+        LIMIT 1`,
+      [pessoaId, e.data, proprio?.id ?? null, e.entrada, e.saida],
+    );
+    if (sobrepostos.length > 0) {
+      const [outro] = sobrepostos;
+      throw new ErroRegra(
+        'AP_HORARIO_SOBREPOSTO',
+        `O horário se sobrepõe a outro lançamento seu em ${formatarDataBr(e.data)}: ${outro.entrada} às ${outro.saida}.`,
+      );
+    }
+
+    // 10. RN-26, DN-11: recusados não contam.
     const [{ noDia }]: { noDia: number }[] = await m.query(
       `SELECT COALESCE(sum(minutos), 0)::int AS "noDia"
          FROM apontamentos
@@ -348,14 +397,14 @@ export class ApontamentosService {
             AND id IS DISTINCT FROM $3`,
       [pessoaId, e.data, proprio?.id ?? null],
     );
-    if (noDia + e.minutos > LIMITE_MINUTOS_DIA) {
+    if (noDia + minutos > LIMITE_MINUTOS_DIA) {
       throw new ErroRegra(
         'AP_LIMITE_DO_DIA',
         `Com este lançamento, o dia ${formatarDataBr(e.data)} passa de ${formatarMinutos(LIMITE_MINUTOS_DIA)} h. Já lançadas no dia: ${formatarMinutos(noDia)} h.`,
       );
     }
 
-    // 8. RN-27, DN-14
+    // 11. RN-27, DN-14
     const [{ saldo }]: { saldo: number }[] = await m.query(
       `SELECT (floor(io.horas * 60) - c.minutos)::int AS saldo
          FROM itens_os io
@@ -366,11 +415,12 @@ export class ApontamentosService {
     // O próprio lançamento, se está no mesmo item, não conta no saldo.
     const livre =
       saldo + (proprio?.itemOsId === e.itemOsId ? proprio.minutos : 0);
-    if (e.minutos > livre) {
+    if (minutos > livre) {
       throw new ErroRegra(
         'AP_SEM_SALDO',
         `O lançamento passa do saldo do item. Cabem ${formatarMinutos(Math.max(livre, 0))} h neste item.`,
       );
     }
+    return minutos;
   }
 }

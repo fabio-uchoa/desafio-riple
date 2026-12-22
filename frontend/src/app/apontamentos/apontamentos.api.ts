@@ -23,6 +23,9 @@ export interface Lancamento {
   id: string;
   /** `YYYY-MM-DD`. */
   data: string;
+  /** `HH:MM`; nulos nos lançamentos anteriores à entrada e saída. */
+  entrada: string | null;
+  saida: string | null;
   minutos: number;
   atividade: string;
   situacao: SituacaoLancamento;
@@ -44,7 +47,9 @@ export interface LancamentosDoMes {
 export interface EntradaLancamento {
   itemOsId: string;
   data: string;
-  minutos: number;
+  /** `HH:MM`; o servidor calcula os minutos. */
+  entrada: string;
+  saida: string;
   atividade: string;
 }
 
@@ -79,6 +84,9 @@ export interface Pendente {
   id: string;
   /** `YYYY-MM-DD`. */
   data: string;
+  /** `HH:MM`; nulos nos lançamentos anteriores à entrada e saída. */
+  entrada: string | null;
+  saida: string | null;
   minutos: number;
   atividade: string;
   pessoa: { id: string; nome: string };

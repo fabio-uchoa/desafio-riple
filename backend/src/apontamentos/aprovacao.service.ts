@@ -6,6 +6,9 @@ import type { PessoaAgindo } from './pessoa-agindo.js';
 export interface Pendente {
   id: string;
   data: string;
+  /** HH:MM; nulos nos lançamentos anteriores à entrada e saída (DN-26). */
+  entrada: string | null;
+  saida: string | null;
   minutos: number;
   atividade: string;
   pessoa: { id: string; nome: string };
@@ -37,6 +40,8 @@ export class AprovacaoService {
       `${ARVORE}
        SELECT a.id,
               to_char(a.data, 'YYYY-MM-DD') AS data,
+              to_char(a.hora_entrada, 'HH24:MI') AS entrada,
+              to_char(a.hora_saida, 'HH24:MI') AS saida,
               a.minutos,
               a.atividade,
               json_build_object('id', p.id, 'nome', p.nome) AS pessoa,
