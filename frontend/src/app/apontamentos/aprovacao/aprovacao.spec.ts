@@ -134,7 +134,7 @@ describe('Aprovacao', () => {
   it('lista os pendentes com o resumo', async () => {
     await montar();
     expect(texto(el.querySelector('h1'))).toBe('Aprovação');
-    expect(texto(el)).toContain('Pendentes das OS da Unidade A e abaixo');
+    expect(texto(el)).toContain('Pendentes das OS da unidade Unidade A e das abaixo dela');
     expect(texto(campo('.aprovacao__resumo'))).toBe('3 lançamentos · 23:30 h');
 
     expect(linhas().length).toBe(3);
@@ -218,6 +218,41 @@ describe('Aprovacao', () => {
     await atualizar();
     expect(linhas().some((l) => caixaDa(l).checked)).toBe(false);
     expect(botao('Aprovar selecionados').disabled).toBe(true);
+  });
+
+  it('o lote seleciona no máximo 200 e avisa; as demais caixas ficam desabilitadas', async () => {
+    const muitos: Pendente[] = Array.from({ length: 250 }, (_, i) => ({
+      ...PENDENTES[0],
+      id: `m${i}`,
+    }));
+    await montar(muitos);
+    expect(el.textContent).toContain('O lote aprova até 200 lançamentos de cada vez.');
+    const todos = campo<HTMLInputElement>('.folha__ferramentas input[type="checkbox"]');
+    marcar(todos);
+    await atualizar();
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (200)');
+    expect(todos.checked).toBe(true);
+    expect(caixaDa(linhas()[199]).checked).toBe(true);
+    expect(caixaDa(linhas()[199]).disabled).toBe(false);
+    expect(caixaDa(linhas()[200]).checked).toBe(false);
+    expect(caixaDa(linhas()[200]).disabled).toBe(true);
+
+    // Desmarcar uma libera as demais.
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    expect(caixaDa(linhas()[200]).disabled).toBe(false);
+    expect(todos.indeterminate).toBe(true);
+
+    marcar(caixaDa(linhas()[0]));
+    await atualizar();
+    marcar(todos);
+    await atualizar();
+    expect(texto(botao('Aprovar selecionados'))).toBe('Aprovar selecionados (0)');
+  });
+
+  it('sem passar de 200 na fila, não mostra o aviso do lote', async () => {
+    await montar();
+    expect(el.textContent).not.toContain('O lote aprova até 200');
   });
 
   it('recusar sem motivo não envia e mostra o erro do campo', async () => {
@@ -475,7 +510,7 @@ describe('Aprovacao', () => {
     await atualizar();
     const novo = pedidoDosPendentes();
     expect(novo.request.headers.get('X-Pessoa-Id')).toBe('p4');
-    expect(texto(el)).toContain('Pendentes das OS da Unidade B e abaixo');
+    expect(texto(el)).toContain('Pendentes das OS da unidade Unidade B e das abaixo dela');
 
     // A resposta atrasada do gestor anterior não mexe na tela nem pede outra recarga.
     antigo.flush({ aprovados: 1 });

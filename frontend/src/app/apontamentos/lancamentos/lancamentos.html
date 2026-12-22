@@ -11,8 +11,8 @@
   @if (semPessoa()) {
     <div class="alerta alerta--erro" role="alert">
       <p class="alerta__texto">
-        <svg appIcone="alerta"></svg>Não foi possível saber quem está agindo. Escolha com quem
-        agir no seletor "Agindo como".
+        <svg appIcone="alerta"></svg>Não foi possível saber quem está agindo. Escolha com quem agir
+        no seletor "Agindo como".
       </p>
     </div>
   } @else if (itens() === null) {
@@ -195,7 +195,11 @@
       <div class="tabela-rolagem" role="region" aria-labelledby="titulo-mes" tabindex="0">
         <table class="tabela tabela--empilhada" role="table">
           <caption class="visualmente-oculto">
-            Lançamentos de {{ nomeMes() }} com horas e situação
+            Lançamentos de
+            {{
+              nomeMes()
+            }}
+            com horas e situação
           </caption>
           <thead role="rowgroup">
             <tr role="row">
@@ -218,7 +222,8 @@
                 <td role="cell" data-rotulo="Data" class="mes__dia">{{ linha.dia }}</td>
                 <td role="cell" data-rotulo="OS e perfil" class="mes__item">
                   <span
-                    >{{ linha.item }}<small class="mes__atividade">{{ linha.l.atividade }}</small></span
+                    >{{ linha.item
+                    }}<small class="mes__atividade">{{ linha.l.atividade }}</small></span
                   >
                 </td>
                 <td role="cell" data-rotulo="Horas" class="numero">
@@ -234,6 +239,9 @@
                 </td>
                 <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
                 <td role="cell" class="mes__acoes">
+                  @if (linha.avisoOs; as aviso) {
+                    <small class="mes__aviso-os">{{ aviso }}</small>
+                  }
                   @if (linha.podeEditar) {
                     <button
                       type="button"

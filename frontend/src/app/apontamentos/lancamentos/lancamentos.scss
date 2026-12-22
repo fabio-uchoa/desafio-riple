@@ -148,6 +148,13 @@
   margin-top: 3px;
 }
 
+.tabela small.mes__aviso-os {
+  display: block;
+  max-width: 28ch;
+  margin-left: auto;
+  color: var(--cor-texto-2);
+}
+
 .mes__acoes {
   text-align: right;
   white-space: nowrap;

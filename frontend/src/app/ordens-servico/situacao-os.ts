@@ -6,11 +6,16 @@ import { SituacaoOs } from './ordens-servico.api';
 // Relógio: a data de hoje, referência do prazo e da vigência.
 // ---------------------------------------------------------------------------------------------
 
-/** Data local de `data` no formato da API, `YYYY-MM-DD`. */
+const FORMATO_SAO_PAULO = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Data de `data` em São Paulo, no formato da API, `YYYY-MM-DD`, qualquer que seja o fuso do navegador. */
 export function dataLocalIso(data: Date): string {
-  const mes = String(data.getMonth() + 1).padStart(2, '0');
-  const dia = String(data.getDate()).padStart(2, '0');
-  return `${data.getFullYear()}-${mes}-${dia}`;
+  return FORMATO_SAO_PAULO.format(data);
 }
 
 export interface Relogio {
@@ -21,14 +26,18 @@ export interface Relogio {
   hoje(): string;
 }
 
-/** Milissegundos de `agora` até a próxima meia-noite local, com uma folga de meio segundo. */
+const DIA_MS = 24 * 60 * 60 * 1000;
+/** São Paulo está em UTC-3 o ano todo (sem horário de verão desde 2019). */
+const DESLOCAMENTO_SP_MS = 3 * 60 * 60 * 1000;
+
+/** Milissegundos de `agora` até a próxima meia-noite de São Paulo, com uma folga de meio segundo. */
 function ateAMeiaNoite(agora: Date): number {
-  const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
-  return amanha.getTime() - agora.getTime() + 500;
+  const emSp = agora.getTime() - DESLOCAMENTO_SP_MS;
+  return DIA_MS - (((emSp % DIA_MS) + DIA_MS) % DIA_MS) + 500;
 }
 
 /**
- * Relógio do navegador: a data local num signal que se atualiza à meia-noite. Também confere a
+ * Relógio do navegador: a data de São Paulo num signal que se atualiza à meia-noite. Também confere a
  * data quando a aba volta a ficar visível, porque o computador pode ter dormido e o temporizador
  * atrasado.
  */

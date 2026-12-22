@@ -24,7 +24,7 @@ import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos, lerMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
-import { RELOGIO } from '../../ordens-servico/situacao-os';
+import { RELOGIO, ROTULOS_SITUACAO as ROTULOS_SITUACAO_OS } from '../../ordens-servico/situacao-os';
 import { PerfilAtual } from '../../perfis/perfil-atual';
 import {
   ApontamentosApi,
@@ -110,6 +110,8 @@ interface LinhaLancamento {
   descricao: string;
   podeEditar: boolean;
   podeExcluir: boolean;
+  /** Pendente de OS suspensa, concluída ou cancelada: só o gestor pode decidir. */
+  avisoOs: string | null;
 }
 
 type Formulario = FormGroup<{
@@ -230,16 +232,23 @@ export class Lancamentos {
 
   protected readonly linhas = computed<LinhaLancamento[]>(() => {
     const comItens = !this.semItens();
-    return (this.dadosMes()?.lancamentos ?? []).map((l) => ({
-      l,
-      dia: formatarData(l.data).slice(0, 5),
-      item: `${l.os.numero} · ${l.perfil}`,
-      horas: formatarMinutos(l.minutos),
-      rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
-      descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${formatarData(l.data).slice(0, 5)}, ${l.os.numero}`,
-      podeEditar: comItens && l.situacao === 'pendente',
-      podeExcluir: l.situacao === 'pendente' || l.situacao === 'recusado',
-    }));
+    return (this.dadosMes()?.lancamentos ?? []).map((l) => {
+      const osAtiva = l.os.situacao === 'ativa';
+      return {
+        l,
+        dia: formatarData(l.data).slice(0, 5),
+        item: `${l.os.numero} · ${l.perfil}`,
+        horas: formatarMinutos(l.minutos),
+        rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
+        descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${formatarData(l.data).slice(0, 5)}, ${l.os.numero}`,
+        podeEditar: comItens && l.situacao === 'pendente' && osAtiva,
+        podeExcluir: l.situacao === 'recusado' || (l.situacao === 'pendente' && osAtiva),
+        avisoOs:
+          l.situacao === 'pendente' && !osAtiva
+            ? `OS ${ROTULOS_SITUACAO_OS[l.os.situacao].toLowerCase()}: aguarde a decisão do gestor.`
+            : null,
+      };
+    });
   });
 
   constructor() {
@@ -289,9 +298,7 @@ export class Lancamentos {
       this.semPessoa.set(this.perfil.atual() === null);
     });
     // 5: o erro do servidor era sobre o que estava no formulário; mexeu, ele some.
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.erroServidor.set(null));
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.erroServidor.set(null));
   }
 
   // ---- carga ----

@@ -26,6 +26,8 @@ import { PerfilAtual } from '../../perfis/perfil-atual';
 import { AprovacaoApi, Pendente } from '../apontamentos.api';
 
 /** O motivo da recusa vai de 1 a 500 caracteres depois do trim, como o servidor confere. */
+/** O servidor aprova até 200 lançamentos por pedido. */
+const LOTE_MAX = 200;
 const MOTIVO_MAX = 500;
 const MSG_MOTIVO_OBRIGATORIO = 'Informe o motivo da recusa.';
 const MSG_MOTIVO_LONGO = 'O motivo tem até 500 caracteres.';
@@ -136,8 +138,10 @@ export class Aprovacao {
   });
 
   protected readonly quantosSelecionados = computed(() => this.selecionados().size);
+  protected readonly passaDoLote = computed(() => (this.pendentes()?.length ?? 0) > LOTE_MAX);
+  protected readonly loteCheio = computed(() => this.selecionados().size >= LOTE_MAX);
   protected readonly todosMarcados = computed(() => {
-    const n = this.pendentes()?.length ?? 0;
+    const n = Math.min(this.pendentes()?.length ?? 0, LOTE_MAX);
     return n > 0 && this.selecionados().size === n;
   });
   protected readonly algunsMarcados = computed(
@@ -232,7 +236,9 @@ export class Aprovacao {
 
   protected alternarTodos(): void {
     this.selecionados.set(
-      this.todosMarcados() ? new Set() : new Set((this.pendentes() ?? []).map((p) => p.id)),
+      this.todosMarcados()
+        ? new Set()
+        : new Set((this.pendentes() ?? []).slice(0, LOTE_MAX).map((p) => p.id)),
     );
   }
 

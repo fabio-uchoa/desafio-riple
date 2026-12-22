@@ -202,3 +202,11 @@
     }
   }
 }
+
+// Aviso do limite do lote, entre "Selecionar todos" e "Aprovar selecionados".
+.aprovacao__nota {
+  margin: 0;
+  flex: 1;
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+}

@@ -9,6 +9,7 @@ import { fixarHoje } from '../../ordens-servico/situacao-os';
 import { cabecalhoPessoa } from '../../perfis/cabecalho-pessoa.interceptor';
 import { PerfilAtual } from '../../perfis/perfil-atual';
 import { PESSOAS } from '../../perfis/pessoas.fixture';
+import { SituacaoOs } from '../../ordens-servico/ordens-servico.api';
 import { ItemDisponivel, LancamentosDoMes } from '../apontamentos.api';
 import { Lancamentos } from './lancamentos';
 
@@ -150,8 +151,8 @@ describe('Lancamentos', () => {
   }
 
   function botao(texto: string, dentro: ParentNode = el): HTMLButtonElement {
-    const achado = Array.from(dentro.querySelectorAll<HTMLButtonElement>('button')).find(
-      (b) => b.textContent?.replace(/\s+/g, ' ').trim().startsWith(texto),
+    const achado = Array.from(dentro.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.replace(/\s+/g, ' ').trim().startsWith(texto),
     );
     if (!achado) throw new Error(`não achei o botão ${texto}`);
     return achado;
@@ -197,6 +198,30 @@ describe('Lancamentos', () => {
     expect(acoes(pendente)).toEqual(['Editar', 'Excluir']);
     expect(acoes(aprovado)).toEqual([]);
     expect(acoes(recusado)).toEqual(['Excluir']);
+  });
+
+  it('pendente de OS que não está ativa perde Editar e Excluir e mostra o aviso; recusado mantém Excluir', async () => {
+    const os = (situacao: SituacaoOs) => ({ id: 'os2', numero: '2/2026', situacao });
+    const [pendente, aprovado, recusado] = MES.lancamentos;
+    await montar(ITENS, {
+      ...MES,
+      lancamentos: [
+        { ...pendente, os: os('suspensa') },
+        aprovado,
+        { ...recusado, os: os('suspensa') },
+        { ...pendente, id: 'l4', os: os('concluida') },
+      ],
+    });
+    const acoes = (l: HTMLElement) =>
+      Array.from(l.querySelectorAll('button')).map((b) => b.textContent?.trim().split(/\s/)[0]);
+    const [suspensa, , recusadoSuspensa, concluida] = linhas();
+    expect(acoes(suspensa)).toEqual([]);
+    expect(suspensa.textContent).toContain('OS suspensa: aguarde a decisão do gestor.');
+    expect(acoes(concluida)).toEqual([]);
+    expect(concluida.textContent).toContain('OS concluída: aguarde a decisão do gestor.');
+    expect(acoes(recusadoSuspensa)).toEqual(['Excluir']);
+    expect(recusadoSuspensa.textContent).not.toContain('aguarde a decisão');
+    expect(linhas()[1].textContent).not.toContain('aguarde a decisão');
   });
 
   it('lançar envia { itemOsId, data, minutos: 450, atividade } e recarrega o mês', async () => {

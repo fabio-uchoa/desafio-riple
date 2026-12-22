@@ -2,7 +2,7 @@
   <div>
     <h1 id="titulo-aprovacao" tabindex="-1">Aprovação</h1>
     @if (unidade(); as nome) {
-      <p class="aprovacao__sub">Pendentes das OS da {{ nome }} e abaixo</p>
+      <p class="aprovacao__sub">Pendentes das OS da unidade {{ nome }} e das abaixo dela</p>
     }
   </div>
   @if (resumo(); as r) {
@@ -61,6 +61,9 @@
         />
         <span aria-hidden="true">Selecionar todos</span>
       </label>
+      @if (passaDoLote()) {
+        <p class="aprovacao__nota">O lote aprova até 200 lançamentos de cada vez.</p>
+      }
       <button
         type="button"
         class="botao botao--principal"
@@ -106,7 +109,7 @@
                     class="aprovacao__caixa"
                     [attr.aria-label]="'Selecionar ' + linha.descricao"
                     [checked]="selecionados().has(linha.p.id)"
-                    [disabled]="ocupado()"
+                    [disabled]="ocupado() || (loteCheio() && !selecionados().has(linha.p.id))"
                     (change)="alternar(linha.p.id)"
                   />
                   <span class="aprovacao__selecionar-texto" aria-hidden="true">Selecionar</span>

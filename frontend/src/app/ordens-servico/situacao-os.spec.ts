@@ -229,8 +229,13 @@ describe('RELOGIO', () => {
   afterEach(() => vi.useRealTimers());
 
   it('dataLocalIso escreve a data local em YYYY-MM-DD', () => {
-    expect(dataLocalIso(new Date(2026, 11, 21, 23, 59))).toBe('2026-12-21');
-    expect(dataLocalIso(new Date(2027, 0, 5, 0, 0))).toBe('2027-01-05');
+    expect(dataLocalIso(new Date('2026-12-22T01:59:00-03:00'))).toBe('2026-12-22');
+    expect(dataLocalIso(new Date('2027-01-05T00:00:00-03:00'))).toBe('2027-01-05');
+  });
+
+  it('dataLocalIso usa o fuso de São Paulo, não o do navegador', () => {
+    expect(dataLocalIso(new Date('2026-12-23T02:00:00Z'))).toBe('2026-12-22');
+    expect(dataLocalIso(new Date('2026-12-23T03:00:00Z'))).toBe('2026-12-23');
   });
 
   it('o relógio padrão devolve a data local de hoje', () => {
@@ -238,7 +243,7 @@ describe('RELOGIO', () => {
   });
 
   it('o relógio padrão vira o dia à meia-noite, sem recarregar a página', () => {
-    vi.useFakeTimers({ now: new Date(2026, 11, 21, 23, 59, 30) });
+    vi.useFakeTimers({ now: new Date('2026-12-21T23:59:30-03:00') });
     const relogio = TestBed.inject(RELOGIO);
     expect(relogio.hoje()).toBe('2026-12-21');
     vi.advanceTimersByTime(29_000);
@@ -251,11 +256,11 @@ describe('RELOGIO', () => {
   });
 
   it('confere a data quando a aba volta a ficar visível', () => {
-    vi.useFakeTimers({ now: new Date(2026, 11, 21, 10, 0) });
+    vi.useFakeTimers({ now: new Date('2026-12-21T10:00:00-03:00') });
     const relogio = TestBed.inject(RELOGIO);
     expect(relogio.hoje()).toBe('2026-12-21');
     // O computador dormiu: o relógio do sistema andou sem o temporizador disparar.
-    vi.setSystemTime(new Date(2026, 11, 23, 8, 0));
+    vi.setSystemTime(new Date('2026-12-23T08:00:00-03:00'));
     document.dispatchEvent(new Event('visibilitychange'));
     expect(relogio.hoje()).toBe('2026-12-23');
   });
