@@ -32,7 +32,7 @@ Reconstrução, do zero, do Riple: plataforma de apontamento de horas de terceir
 
 ## Brand Commitments
 
-Identidade própria e sóbria do projeto (escolha do Fabio em 21/12/2026). Não imitar o visual do Riple nem a identidade do Governo de SP. Textos em português do Brasil, no vocabulário do domínio: OS, item, perfil, ESP, saldo, alocação, situação.
+Identidade própria do projeto, prática e com voz tipográfica: Archivo variável com números estreitos e pesados, casco grafite, papel branco frio e cobalto só na ação e no consumo. Escolha do Fabio em 21/12/2026, depois de achar a primeira versão, sóbria demais, "sem graça": nada de cartões de métrica nem cara de painel de IA, e nada de rosa. Não imitar o visual do Riple nem a identidade do Governo de SP. Textos em português do Brasil, no vocabulário do domínio: OS, item, perfil, ESP, saldo, alocação, situação.
 
 ## Evidence on Hand
 

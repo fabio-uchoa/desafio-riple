@@ -59,25 +59,29 @@ O front encaminha toda chamada `/api` para a API (`frontend/proxy.conf.json`), e
 
 ## O que já funciona: Ordem de Serviço
 
-Ainda não há login: toda tela age como administrador. Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`.
+Ainda não há login: toda tela age como administrador. Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
+
+Ainda não existe apontamento, então as horas consumidas valem 0 em toda OS e as barras de consumo aparecem vazias.
 
 ### Telas
 
 | Endereço | O que a pessoa faz |
 | --- | --- |
-| `/ordens-servico` | Vê as OS, a mais recente primeiro, com situação, saldo de horas, projeto e fornecedor |
+| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas reservadas, consumidas e saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
-| `/ordens-servico/:id` | Vê o quadro de horas, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
+| `/ordens-servico/:id` | Compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
 ### Roteiro de demonstração (com os dados de exemplo)
 
-1. Em "Nova OS", crie a OS `1/2026` no contrato `0001`, projeto `PRJ-001`, ESP `ESP-001`, com dois itens. O saldo da ESP cai no valor da OS.
-2. Tente o contrato `0002`: o fornecedor dele está inativo e a tela não deixa escolher. Na API, a criação é recusada com `OS_FORNECEDOR_INATIVO`.
-3. No detalhe, aloque uma pessoa num item. Só aparecem pessoas da unidade da OS ou de unidades abaixo dela.
-4. Suspenda, reative e cancele: o valor volta para a ESP e a OS cancelada fica só para consulta.
+1. Na lista, mostre a conta das OS em andamento, o gráfico de horas por OS e os filtros da tabela.
+2. Abra a OS `2/2026`: prazo quase no fim e nenhuma hora consumida, e a parte dela no contrato `0001` e na `ESP-001`.
+3. Em "Nova OS", crie a OS `7/2026` no contrato `0001`, projeto `PRJ-001`, ESP `ESP-001`, com dois itens. O saldo da ESP cai no valor da OS.
+4. Tente o contrato `0002`: o fornecedor dele está inativo e a tela não deixa escolher. Na API, a criação é recusada com `OS_FORNECEDOR_INATIVO`.
+5. No detalhe, aloque uma pessoa num item. Só aparecem pessoas da unidade da OS ou de unidades abaixo dela.
+6. Suspenda, reative e cancele: o valor volta para a ESP e a OS cancelada fica só para consulta.
 
 ### API
 
@@ -90,8 +94,8 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/projetos` | Projetos com as ESPs e o saldo disponível de cada uma |
 | `GET /api/unidades` | Unidades com a unidade-mãe |
 | `GET /api/pessoas` | Pessoas com a unidade de lotação |
-| `GET /api/ordens-servico` | Lista de OS |
-| `GET /api/ordens-servico/:id` | Detalhe da OS, com itens e pessoas alocadas |
+| `GET /api/ordens-servico` | Lista de OS, com vigência e totais de horas e valor |
+| `GET /api/ordens-servico/:id` | Detalhe da OS, com itens, pessoas alocadas e a parte da OS em cada item de contrato e na ESP (esta OS, outras OS e livre) |
 | `POST /api/ordens-servico` | Cria a OS e compromete o valor na ESP |
 | `PUT /api/ordens-servico/:id` | Edita a OS e acerta a diferença na ESP |
 | `PATCH /api/ordens-servico/:id/situacao` | Muda a situação (ativa, suspensa, concluída, cancelada) |

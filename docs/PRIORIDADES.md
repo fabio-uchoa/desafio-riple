@@ -24,6 +24,8 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | Alerta de consumo da OS só na tela (atenção a partir de 70%, crítico a partir de 85%, RN-22), sem notificação nem e-mail | Os números vêm do Riple e cabem nas telas novas sem custo; notificação e e-mail seguem fora |
+| 21/12/2026 | Identidade visual nova: Archivo com números estreitos, casco grafite e cobalto, conta de horas e gráficos no lugar de cartões de métrica. Substitui o visual sóbrio da primeira versão | O Fabio achou a primeira versão "sem graça". Das direções propostas, escolheu a prática (C) com tipografia mais ousada, e depois a paleta grafite e cobalto no lugar do rosa |
 | 21/12/2026 | Visual próprio e sóbrio, com o saldo de horas e a situação da OS em destaque | Escolha do Fabio. As telas são da reconstrução, não cópia das do Riple |
 | 21/12/2026 | Perfis do contrato sem grupos (DN-08) | Simplificação para caber na semana; todo perfil pode receber alocação |
 | 21/12/2026 | Sem login até o módulo "Acesso e perfis": a API não exige login e a tela age como administrador | A OS vem antes; login e permissões são um módulo próprio |
