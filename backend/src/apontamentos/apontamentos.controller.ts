@@ -6,7 +6,6 @@ import {
   HttpCode,
   Param,
   Post,
-  Put,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -24,7 +23,8 @@ import {
 } from './dto.js';
 import { pessoaDaConta } from './pessoa-agindo.js';
 
-// Só o ATE ligado a uma pessoa lança e consulta as próprias horas.
+// Só o ATE ligado a uma pessoa lança e consulta as próprias horas. Quem edita é o gestor, em
+// `/aprovacao/:id` (RN-40).
 @Can(ApontamentosPolitica, 'lancar')
 @Controller('apontamentos')
 export class ApontamentosController {
@@ -55,19 +55,6 @@ export class ApontamentosController {
   ) {
     return this.apontamentos.lancar(
       await pessoaDaConta(this.ds, usuario),
-      entrada,
-    );
-  }
-
-  @Put(':id')
-  async editar(
-    @CurrentUser() usuario: Usuario,
-    @Param('id', uuidNaRota('id')) id: string,
-    @Body({ schema: entradaApontamentoSchema }) entrada: EntradaApontamento,
-  ) {
-    return this.apontamentos.editar(
-      await pessoaDaConta(this.ds, usuario),
-      id,
       entrada,
     );
   }

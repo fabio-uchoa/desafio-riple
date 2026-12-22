@@ -11,3 +11,11 @@ export function mensagemDeErro(erro: unknown): string {
   }
   return 'Ocorreu um erro inesperado. Tente de novo.';
 }
+
+/** O `codigo` da regra que o servidor devolveu; null se o erro não veio de uma regra. */
+export function codigoDeErro(erro: unknown): string | null {
+  if (!(erro instanceof HttpErrorResponse)) return null;
+  const corpo: unknown = erro.error;
+  if (!corpo || typeof corpo !== 'object' || !('codigo' in corpo)) return null;
+  return typeof corpo.codigo === 'string' ? corpo.codigo : null;
+}

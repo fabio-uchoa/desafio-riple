@@ -24,6 +24,10 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | O gestor corrige o lançamento enviado, inclusive o aprovado, com justificativa; o ATE deixa de editar e de excluir o pendente | Plano do acompanhamento 1, aprovado pelo Fabio. Aproxima do Riple (RN-40) |
+| 22/12/2026 | O recusado excluído fica guardado no banco com o histórico, e a aprovação avisa quando o lançamento mudou com a tela aberta. Fora: tela para consultar os excluídos | Respostas do Fabio às duas dúvidas da conversa 3 (DN-31 e DN-32) |
+| 22/12/2026 | Aviso da alteração só na tela Apontamentos, com a última alteração. Fora: notificação, e-mail e tela de histórico | O histórico completo já fica no banco; a tela pode vir depois sem refazer nada |
+| 22/12/2026 | Aprovação com abas e filtros por OS e período. Fora: filtro por pessoa, aba de recusados e paginação | O plano pediu OS e período. Com o volume dos exemplos, a paginação não muda o uso |
 | 22/12/2026 | A lista de OS nova entra na linha "Confortável": 7 colunas, 20 por página, busca pelo número. Saem o gráfico "Horas por OS" e o quadro "Por situação". A paginação é só na tela (DN-29) | O Guilherme aprovou o protótipo. As abas já mostram a contagem por situação |
 | 22/12/2026 | O ATE perde a lista de OS e ganha uma tela própria da OS, sem valores (DN-27 e DN-28). Ele abre a OS pelo número, no próprio lançamento | Pedido da reunião de 22/12 |
 | 22/12/2026 | A nova lista de OS (sem gráficos, 7 colunas, 20 por página) fica só em protótipo até a aprovação do Guilherme | Decidir o visual antes de gastar código |

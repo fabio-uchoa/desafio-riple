@@ -221,6 +221,7 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
           atividade: 'Levantamento de requisitos',
           situacao: 'pendente',
           motivoRecusa: null,
+          alteracao: null,
           itemOsId: itemA,
           os: { id: osId, numero: '1/2026', situacao: 'ativa' },
           perfil: 'Analista de Sistemas',
@@ -316,12 +317,11 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
 
   const NEGADO = { codigo: 'ERRO_HTTP_403', mensagem: 'Acesso negado.' };
 
-  // As três rotas de lançamento, com o cliente dado.
+  // As rotas de lançamento, com o cliente dado.
   const rotas = (cliente: () => ReturnType<typeof semLogin>) => [
     cliente().post('/api/apontamentos').send(entrada()),
     cliente().get('/api/apontamentos/itens'),
     cliente().get('/api/apontamentos?mes=2026-12'),
-    cliente().put(`/api/apontamentos/${INEXISTENTE}`).send(entrada()),
     cliente().delete(`/api/apontamentos/${INEXISTENTE}`),
   ];
 

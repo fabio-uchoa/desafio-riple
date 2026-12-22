@@ -9,6 +9,7 @@ import {
 } from '../apontamentos/pessoa-agindo.js';
 
 const TABELAS = [
+  'apontamentos_alteracoes',
   'apontamentos',
   'sessoes',
   'usuarios_perfis',
@@ -358,6 +359,8 @@ async function itemDaOs(
   return linhas[0].id;
 }
 
+const nuncaAlterado = (id: string) => ({ id, versao: 0 });
+
 // Lançamentos de exemplo nas três situações, pelos mesmos serviços da API.
 async function semearApontamentos(ds: DataSource): Promise<void> {
   const lancamentos = new ApontamentosService(ds);
@@ -393,7 +396,7 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
     });
     idsCarla.push(id);
   }
-  await aprovacao.aprovar(ana, idsCarla.slice(0, 10));
+  await aprovacao.aprovar(ana, idsCarla.slice(0, 10).map(nuncaAlterado));
   const recusado = await lancamentos.lancar(carla, {
     itemOsId: analista,
     data: '2026-12-16',
@@ -401,7 +404,10 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
     saida: '12:00',
     atividade: 'Ajustes diversos',
   });
-  await aprovacao.recusar(ana, recusado.id, 'Falta detalhar a atividade.');
+  await aprovacao.recusar(ana, recusado.id, {
+    motivo: 'Falta detalhar a atividade.',
+    versao: 0,
+  });
 
   // Bruno: um aprovado e três pendentes, em duas OS.
   const dev3 = await itemDaOs(ds, '3/2026', 'Desenvolvedor');
@@ -413,7 +419,7 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
     saida: '18:00',
     atividade: 'Implementação da consulta de protocolos',
   });
-  await aprovacao.aprovar(ana, [aprovado.id]);
+  await aprovacao.aprovar(ana, [nuncaAlterado(aprovado.id)]);
   await lancamentos.lancar(bruno, {
     itemOsId: dev3,
     data: '2026-12-15',

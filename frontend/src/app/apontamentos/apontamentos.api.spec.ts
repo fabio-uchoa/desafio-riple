@@ -44,13 +44,6 @@ describe('ApontamentosApi', () => {
     expect(req.request.body).toEqual(entrada);
   });
 
-  it('editar: PUT /api/apontamentos/:id com a entrada', () => {
-    api.editar('a1', entrada).subscribe();
-    const req = http.expectOne('/api/apontamentos/a1');
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual(entrada);
-  });
-
   it('excluir: DELETE /api/apontamentos/:id', () => {
     api.excluir('a1').subscribe();
     expect(http.expectOne('/api/apontamentos/a1').request.method).toBe('DELETE');
@@ -71,22 +64,64 @@ describe('AprovacaoApi', () => {
 
   afterEach(() => http.verify());
 
-  it('pendentes: GET /api/aprovacao/pendentes', () => {
-    api.pendentes().subscribe();
-    expect(http.expectOne('/api/aprovacao/pendentes').request.method).toBe('GET');
+  it('fila: GET /api/aprovacao com a situação e só os filtros preenchidos', () => {
+    api.fila({ situacao: 'pendente', os: '', inicio: '', fim: '' }).subscribe();
+    const semFiltro = http.expectOne((r) => r.url === '/api/aprovacao').request;
+    expect(semFiltro.method).toBe('GET');
+    expect(semFiltro.params.toString()).toBe('situacao=pendente');
+
+    api
+      .fila({ situacao: 'aprovado', os: '2/2026', inicio: '2026-12-01', fim: '2026-12-31' })
+      .subscribe();
+    const { params } = http.expectOne((r) => r.url === '/api/aprovacao').request;
+    expect(params.get('situacao')).toBe('aprovado');
+    expect(params.get('os')).toBe('2/2026');
+    expect(params.get('inicio')).toBe('2026-12-01');
+    expect(params.get('fim')).toBe('2026-12-31');
   });
 
-  it('aprovar: POST /api/aprovacao/aprovar com { ids }', () => {
-    api.aprovar(['a1', 'a2']).subscribe();
+  it('aprovar: POST /api/aprovacao/aprovar com o id e a versão de cada um', () => {
+    api
+      .aprovar([
+        { id: 'a1', versao: 0 },
+        { id: 'a2', versao: 2 },
+      ])
+      .subscribe();
     const req = http.expectOne('/api/aprovacao/aprovar');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ ids: ['a1', 'a2'] });
+    expect(req.request.body).toEqual({
+      lancamentos: [
+        { id: 'a1', versao: 0 },
+        { id: 'a2', versao: 2 },
+      ],
+    });
   });
 
-  it('recusar: POST /api/aprovacao/:id/recusar com { motivo }', () => {
-    api.recusar('a1', 'Falta detalhar').subscribe();
+  it('itens: GET /api/aprovacao/:id/itens', () => {
+    api.itens('a1').subscribe();
+    expect(http.expectOne('/api/aprovacao/a1/itens').request.method).toBe('GET');
+  });
+
+  it('editar: PUT /api/aprovacao/:id com o lançamento e a justificativa', () => {
+    const corpo = {
+      itemOsId: 'i1',
+      data: '2026-12-22',
+      entrada: '08:00',
+      saida: '16:30',
+      atividade: 'Ajuste no relatório',
+      justificativa: 'Saída corrigida conforme a portaria',
+      versao: 1,
+    };
+    api.editar('a1', corpo).subscribe();
+    const req = http.expectOne('/api/aprovacao/a1');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(corpo);
+  });
+
+  it('recusar: POST /api/aprovacao/:id/recusar com o motivo e a versão', () => {
+    api.recusar({ id: 'a1', versao: 1 }, 'Falta detalhar').subscribe();
     const req = http.expectOne('/api/aprovacao/a1/recusar');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ motivo: 'Falta detalhar' });
+    expect(req.request.body).toEqual({ motivo: 'Falta detalhar', versao: 1 });
   });
 });

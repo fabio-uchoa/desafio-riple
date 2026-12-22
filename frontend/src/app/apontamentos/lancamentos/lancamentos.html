@@ -5,7 +5,7 @@
 <!-- Lançar horas: data, item, entrada, saída e atividade numa faixa só. -->
 <section class="lancar" aria-labelledby="titulo-lancar">
   <div class="secao-cabecalho">
-    <h2 id="titulo-lancar">{{ editando() ? 'Editar lançamento' : 'Lançar horas' }}</h2>
+    <h2 id="titulo-lancar">Lançar horas</h2>
   </div>
 
   @if (semPessoa()) {
@@ -34,7 +34,7 @@
       </div>
     }
   } @else {
-    @if (semItens() && !editando()) {
+    @if (semItens()) {
       <div class="alerta lancar__aviso" role="status">
         <p class="alerta__texto">Você não está alocado em nenhum item de OS ativa.</p>
       </div>
@@ -148,14 +148,9 @@
               @if (salvando()) {
                 Salvando...
               } @else {
-                {{ editando() ? 'Salvar alteração' : 'Lançar' }}
+                Lançar
               }
             </button>
-            @if (editando()) {
-              <button type="button" class="botao" (click)="cancelarEdicao()">
-                Cancelar edição
-              </button>
-            }
           </div>
         </div>
       </div>
@@ -234,11 +229,7 @@
           </thead>
           <tbody role="rowgroup">
             @for (linha of linhas(); track linha.l.id) {
-              <tr
-                class="linha-lancamento"
-                [class.linha-lancamento--editando]="editando()?.id === linha.l.id"
-                role="row"
-              >
+              <tr class="linha-lancamento" role="row">
                 <td role="cell" data-rotulo="Data" class="mes__dia">{{ linha.dia }}</td>
                 <td role="cell" data-rotulo="OS e perfil" class="mes__item">
                   <span
@@ -262,25 +253,15 @@
                   @if (linha.l.motivoRecusa; as motivo) {
                     <small class="mes__motivo">“{{ motivo }}”</small>
                   }
-                </td>
-                <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
-                <td role="cell" class="mes__acoes">
-                  @if (linha.avisoOs; as aviso) {
-                    <small class="mes__aviso-os">{{ aviso }}</small>
-                  }
-                  @if (linha.podeEditar) {
-                    <button
-                      type="button"
-                      class="botao botao--compacto"
-                      [id]="'editar-' + linha.l.id"
-                      [attr.aria-current]="editando()?.id === linha.l.id ? 'true' : null"
-                      [disabled]="salvando()"
-                      (click)="editar(linha.l)"
+                  @if (linha.alterado; as alterado) {
+                    <small class="mes__alteracao"
+                      >{{ alterado }}: “{{ linha.l.alteracao?.justificativa }}”</small
                     >
-                      Editar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
-                    </button>
                   }
-                  @if (linha.podeExcluir) {
+                </td>
+                <!-- Sem data-rotulo: no celular o botão diz o que faz. -->
+                <td role="cell" class="mes__acoes">
+                  @if (linha.l.situacao === 'recusado') {
                     <button
                       type="button"
                       class="botao botao--compacto botao--perigo"

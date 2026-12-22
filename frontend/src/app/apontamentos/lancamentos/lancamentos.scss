@@ -153,17 +153,10 @@
   font-size: var(--fonte-xl);
 }
 
-.tabela small.mes__motivo {
+.tabela small.mes__motivo,
+.tabela small.mes__alteracao {
   max-width: 40ch;
   margin-top: 3px;
-}
-
-.tabela small.mes__aviso-os {
-  display: block;
-  max-width: 28ch;
-  margin-left: auto;
-  white-space: normal;
-  color: var(--cor-texto-2);
 }
 
 .mes__acoes {
@@ -173,18 +166,6 @@
   .botao + .botao {
     margin-left: var(--esp-2);
   }
-}
-
-// A linha em edição fica com o fundo da linha sob o ponteiro, e o Editar dela, com a cor da
-// seleção (aria-current): sem tarja de lado.
-.linha-lancamento--editando td {
-  background: var(--cor-linha-hover);
-}
-
-.mes__acoes .botao[aria-current='true'] {
-  border-color: var(--cor-acao);
-  color: var(--cor-acao);
-  font-weight: 600;
 }
 
 .linha-confirmacao td {

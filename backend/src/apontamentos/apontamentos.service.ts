@@ -2,12 +2,20 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { ROTULO_SITUACAO, type SituacaoOs } from '../ordens-servico/regras.js';
+import {
+  ARVORE,
+  VERSAO,
+  alteradoAgora,
+  foraDaUnidade,
+  proprioLancamento,
+} from './alcance.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
-import type { EntradaApontamento } from './dto.js';
+import type { EdicaoGestor, EntradaApontamento } from './dto.js';
 import {
   calcularJornada,
   formatarDataBr,
   formatarMinutos,
+  JUSTIFICATIVA_MINIMA,
   LIMITE_MINUTOS_DIA,
 } from './regras.js';
 
@@ -35,6 +43,8 @@ export interface Lancamento {
   atividade: string;
   situacao: SituacaoApontamento;
   motivoRecusa: string | null;
+  /** A última edição do gestor (RN-41); `em` é a data em São Paulo, AAAA-MM-DD. */
+  alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
@@ -52,6 +62,28 @@ export interface LancamentosDoMes {
   lancamentos: Lancamento[];
 }
 
+/** Fotografia do lançamento no registro da alteração (RN-41). */
+interface Foto {
+  itemOsId: string;
+  os: string;
+  perfil: string;
+  data: string;
+  entrada: string | null;
+  saida: string | null;
+  minutos: number;
+  atividade: string;
+}
+
+/** O lançamento que o gestor quer editar, com a OS dele e se ela está nas unidades do gestor. */
+interface LancamentoDoGestor {
+  pessoaId: string;
+  situacao: SituacaoApontamento;
+  versao: number;
+  osId: string;
+  dentro: boolean;
+  foto: Foto;
+}
+
 /** Data e hora de agora no servidor, sempre no fuso de São Paulo e calculadas pelo banco. */
 const AGORA = `(now() AT TIME ZONE 'America/Sao_Paulo')`;
 const HOJE = `${AGORA}::date`;
@@ -62,8 +94,26 @@ export class ApontamentosService {
 
   /** Itens onde a pessoa está alocada, em OS ativa, com o saldo de cada um. */
   itensDisponiveis(p: PessoaAgindo): Promise<ItemDisponivel[]> {
+    return this.itensDaPessoa(p.id, null);
+  }
+
+  /** Os itens da pessoa do lançamento, só das OS que o gestor alcança. */
+  async itensParaEditar(
+    g: PessoaAgindo,
+    id: string,
+  ): Promise<ItemDisponivel[]> {
+    const { pessoaId } = await this.doGestor(this.ds.manager, g, id);
+    return this.itensDaPessoa(pessoaId, g.unidadeId);
+  }
+
+  /** Com `unidadeId`, só as OS dessa unidade e das abaixo dela. */
+  private itensDaPessoa(
+    pessoaId: string,
+    unidadeId: string | null,
+  ): Promise<ItemDisponivel[]> {
     return this.ds.query(
-      `SELECT io.id AS "itemOsId",
+      `${ARVORE}
+       SELECT io.id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero) AS os,
               ic.perfil,
               to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
@@ -77,11 +127,12 @@ export class ApontamentosService {
          JOIN ordens_servico o ON o.id = io.os_id
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
          JOIN consumo_itens_os c ON c.item_os_id = io.id
-        WHERE a.pessoa_id = $1 AND o.situacao = 'ativa'
+        WHERE a.pessoa_id = $2 AND o.situacao = 'ativa'
+          AND ($1::uuid IS NULL OR o.unidade_id IN (SELECT id FROM arvore))
         -- Número da OS em ordem natural (ano, depois número): "2/2026" antes de "10/2026".
         ORDER BY split_part(o.numero, '/', 2), length(split_part(o.numero, '/', 1)),
                  o.numero, ic.perfil, io.id`,
-      [p.id],
+      [unidadeId, pessoaId],
     );
   }
 
@@ -89,6 +140,7 @@ export class ApontamentosService {
   async doMes(p: PessoaAgindo, mes: string): Promise<LancamentosDoMes> {
     const params = [p.id, `${mes}-01`];
     const filtro = `a.pessoa_id = $1
+       AND a.excluido_em IS NULL
        AND a.data >= $2::date
        AND a.data < ($2::date + interval '1 month')`;
     const [totais]: LancamentosDoMes['totais'][] = await this.ds.query(
@@ -109,6 +161,7 @@ export class ApontamentosService {
               a.atividade,
               a.situacao,
               a.motivo_recusa AS "motivoRecusa",
+              alt.alteracao,
               a.item_os_id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
               ic.perfil
@@ -116,6 +169,17 @@ export class ApontamentosService {
          JOIN itens_os io ON io.id = a.item_os_id
          JOIN ordens_servico o ON o.id = io.os_id
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+         LEFT JOIN LATERAL (
+           SELECT json_build_object(
+                    'por', g.nome,
+                    'em', to_char(x.alterado_em AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'),
+                    'justificativa', x.justificativa) AS alteracao
+             FROM apontamentos_alteracoes x
+             JOIN pessoas g ON g.id = x.alterado_por
+            WHERE x.apontamento_id = a.id
+            ORDER BY x.alterado_em DESC
+            LIMIT 1
+         ) alt ON true
         WHERE ${filtro}
         ORDER BY a.data DESC, a.criado_em DESC, a.id`,
       params,
@@ -141,36 +205,65 @@ export class ApontamentosService {
   }
 
   /**
-   * Edita horário, data, atividade e item de um lançamento pendente (DN-12).
+   * O gestor edita um lançamento pendente ou aprovado, sem mudar a situação (RN-40), e a alteração
+   * fica registrada (RN-41). As conferências são as de lançar, com a pessoa dona do lançamento.
    * Trava a OS atual e a do item novo em ordem de id, depois a pessoa e o lançamento.
    */
   editar(
-    p: PessoaAgindo,
+    g: PessoaAgindo,
     id: string,
-    e: EntradaApontamento,
+    { justificativa, versao, ...e }: EdicaoGestor,
   ): Promise<{ id: string }> {
+    const motivo = justificativa.trim();
     return this.ds.transaction(async (m) => {
-      const antes = await this.localizar(m, p.id, id);
+      const { osId, pessoaId } = await this.doGestor(m, g, id);
+      // Por caractere, como o banco conta: um emoji vale 1, não 2.
+      if ([...motivo].length < JUSTIFICATIVA_MINIMA) {
+        throw new ErroRegra(
+          'AP_JUSTIFICATIVA_CURTA',
+          `A justificativa precisa ter pelo menos ${JUSTIFICATIVA_MINIMA} caracteres.`,
+        );
+      }
       const novas: { osId: string }[] = await m.query(
         'SELECT os_id AS "osId" FROM itens_os WHERE id = $1',
         [e.itemOsId],
       );
-      await this.travarOs(m, [antes.osId, ...novas.map((n) => n.osId)]);
-      const atual = await this.travarPessoaELancamento(m, p.id, id);
-
-      // DN-12: só o pendente muda, e isso vem antes da situação da OS.
-      if (atual.situacao !== 'pendente') {
+      await this.travarOs(m, [osId, ...novas.map((n) => n.osId)]);
+      await this.travarPessoa(m, pessoaId);
+      await m.query('SELECT 1 FROM apontamentos WHERE id = $1 FOR UPDATE', [
+        id,
+      ]);
+      // Pode ter sido decidido, editado ou excluído enquanto esperava as travas.
+      const atual = await this.doGestor(m, g, id);
+      // RN-29: o recusado não muda, e isso vem antes da situação da OS.
+      if (atual.situacao === 'recusado') {
         throw new ErroRegra(
           'AP_NAO_EDITAVEL',
-          `O lançamento está ${atual.situacao} e não pode ser editado: só o pendente.`,
+          'O lançamento está recusado e não pode ser editado: a pessoa exclui e lança de novo.',
         );
       }
+      // Alterado depois que o gestor abriu a tela (DN-31). Se foi para uma terceira OS, ela nem
+      // está travada.
+      if (atual.versao !== versao || atual.osId !== osId) throw alteradoAgora();
       await this.exigirOsAtiva(m, atual.osId);
+      const antes = atual.foto;
+      if (
+        antes.itemOsId === e.itemOsId &&
+        antes.data === e.data &&
+        antes.entrada === e.entrada &&
+        antes.saida === e.saida &&
+        antes.atividade === e.atividade
+      ) {
+        throw new ErroRegra(
+          'AP_SEM_ALTERACAO',
+          'Nada mudou no lançamento: altere algum campo antes de salvar.',
+        );
+      }
 
-      const minutos = await this.conferir(m, p.id, e, {
+      const minutos = await this.conferir(m, pessoaId, e, {
         id,
-        minutos: atual.minutos,
-        itemOsId: atual.itemOsId,
+        minutos: antes.minutos,
+        itemOsId: antes.itemOsId,
       });
       await m.query(
         `UPDATE apontamentos
@@ -179,26 +272,42 @@ export class ApontamentosService {
           WHERE id = $1`,
         [id, e.itemOsId, e.data, e.entrada, e.saida, minutos, e.atividade],
       );
+      // Já com o item novo: a OS de destino também precisa estar nas unidades do gestor.
+      const { foto: depois } = await this.doGestor(m, g, id);
+      await m.query(
+        `INSERT INTO apontamentos_alteracoes
+           (apontamento_id, alterado_por, justificativa, antes, depois)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [id, g.id, motivo, JSON.stringify(antes), JSON.stringify(depois)],
+      );
       return { id };
     });
   }
 
-  /** Exclui o lançamento: pendente só com a OS ativa, recusado sempre, aprovado nunca. */
+  /**
+   * A pessoa exclui só o próprio lançamento recusado, em qualquer situação da OS (DN-30). Ele sai
+   * das telas, mas fica no banco com o motivo da recusa e as alterações (DN-32).
+   */
   excluir(p: PessoaAgindo, id: string): Promise<void> {
     return this.ds.transaction(async (m) => {
-      const antes = await this.localizar(m, p.id, id);
-      await this.travarOs(m, [antes.osId]);
-      const atual = await this.travarPessoaELancamento(m, p.id, id);
-      if (atual.situacao === 'aprovado') {
+      const linhas: { situacao: SituacaoApontamento }[] = await m.query(
+        `SELECT situacao FROM apontamentos
+          WHERE id = $1 AND pessoa_id = $2 AND excluido_em IS NULL
+            FOR UPDATE`,
+        [id, p.id],
+      );
+      if (linhas.length === 0) throw this.naoEncontrado();
+      const { situacao } = linhas[0];
+      if (situacao !== 'recusado') {
         throw new ErroRegra(
           'AP_NAO_EXCLUIVEL',
-          'O lançamento aprovado não pode ser excluído.',
+          `O lançamento está ${situacao} e não pode ser excluído: só o recusado.`,
         );
       }
-      if (atual.situacao === 'pendente') {
-        await this.exigirOsAtiva(m, atual.osId);
-      }
-      await m.query('DELETE FROM apontamentos WHERE id = $1', [id]);
+      await m.query(
+        'UPDATE apontamentos SET excluido_em = now() WHERE id = $1',
+        [id],
+      );
     });
   }
 
@@ -206,21 +315,44 @@ export class ApontamentosService {
     return new NotFoundException('Lançamento não encontrado.');
   }
 
-  /** Lançamento da pessoa, sem travar: dá a OS a travar. Outra pessoa ou id inexistente: 404. */
-  private async localizar(
+  /**
+   * O lançamento, se o gestor pode mexer nele: não é dele (DN-23) e a OS está na unidade dele ou
+   * abaixo (RN-28). Não trava nada.
+   */
+  private async doGestor(
     m: EntityManager,
-    pessoaId: string,
+    g: PessoaAgindo,
     id: string,
-  ): Promise<{ osId: string }> {
-    const rows: { osId: string }[] = await m.query(
-      `SELECT io.os_id AS "osId"
+  ): Promise<LancamentoDoGestor> {
+    const linhas: LancamentoDoGestor[] = await m.query(
+      `${ARVORE}
+       SELECT a.pessoa_id AS "pessoaId",
+              a.situacao,
+              ${VERSAO} AS versao,
+              o.id AS "osId",
+              (o.unidade_id IN (SELECT id FROM arvore)) AS dentro,
+              json_build_object(
+                'itemOsId', a.item_os_id,
+                'os', o.numero,
+                'perfil', ic.perfil,
+                'data', to_char(a.data, 'YYYY-MM-DD'),
+                'entrada', to_char(a.hora_entrada, 'HH24:MI'),
+                'saida', to_char(a.hora_saida, 'HH24:MI'),
+                'minutos', a.minutos,
+                'atividade', a.atividade) AS foto
          FROM apontamentos a
          JOIN itens_os io ON io.id = a.item_os_id
-        WHERE a.id = $1 AND a.pessoa_id = $2`,
-      [id, pessoaId],
+         JOIN ordens_servico o ON o.id = io.os_id
+         JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+        WHERE a.id = $2 AND a.excluido_em IS NULL`,
+      [g.unidadeId, id],
     );
-    if (rows.length === 0) throw this.naoEncontrado();
-    return rows[0];
+    if (linhas.length === 0) throw this.naoEncontrado();
+    if (linhas[0].pessoaId === g.id) {
+      throw proprioLancamento('Ninguém altera os próprios lançamentos.');
+    }
+    if (!linhas[0].dentro) throw foraDaUnidade();
+    return linhas[0];
   }
 
   /** Trava as OS em ordem de id, sem repetir. */
@@ -231,34 +363,15 @@ export class ApontamentosService {
     );
   }
 
-  /** Depois das OS: trava a pessoa e o lançamento, e lê o estado atual dele. */
-  private async travarPessoaELancamento(
-    m: EntityManager,
-    pessoaId: string,
-    id: string,
-  ): Promise<{
-    situacao: SituacaoApontamento;
-    minutos: number;
-    itemOsId: string;
-    osId: string;
-  }> {
-    await m.query('SELECT 1 FROM pessoas WHERE id = $1 FOR UPDATE', [pessoaId]);
-    // O lançamento pode ter sido decidido ou excluído enquanto esperava as travas.
-    const rows: {
-      situacao: SituacaoApontamento;
-      minutos: number;
-      itemOsId: string;
-      osId: string;
-    }[] = await m.query(
-      `SELECT a.situacao, a.minutos, a.item_os_id AS "itemOsId", io.os_id AS "osId"
-         FROM apontamentos a
-         JOIN itens_os io ON io.id = a.item_os_id
-        WHERE a.id = $1 AND a.pessoa_id = $2
-          FOR UPDATE OF a`,
-      [id, pessoaId],
-    );
-    if (rows.length === 0) throw this.naoEncontrado();
-    return rows[0];
+  /**
+   * Depois das OS: serializa os horários e a soma do dia da pessoa. Sem bloquear as chaves
+   * estrangeiras que apontam para ela (`NO KEY`): dois gestores que também lançam podem editar um
+   * o lançamento do outro ao mesmo tempo.
+   */
+  private async travarPessoa(m: EntityManager, id: string): Promise<void> {
+    await m.query('SELECT 1 FROM pessoas WHERE id = $1 FOR NO KEY UPDATE', [
+      id,
+    ]);
   }
 
   private async exigirOsAtiva(m: EntityManager, osId: string): Promise<void> {
@@ -316,7 +429,7 @@ export class ApontamentosService {
     const os = oss[0];
 
     // 2. A trava da pessoa serializa os horários e a soma do dia.
-    await m.query('SELECT 1 FROM pessoas WHERE id = $1 FOR UPDATE', [pessoaId]);
+    await this.travarPessoa(m, pessoaId);
 
     // 3. RN-19
     const alocada: unknown[] = await m.query(
@@ -385,7 +498,7 @@ export class ApontamentosService {
       const [outro] = sobrepostos;
       throw new ErroRegra(
         'AP_HORARIO_SOBREPOSTO',
-        `O horário se sobrepõe a outro lançamento seu em ${formatarDataBr(e.data)}: ${outro.entrada} às ${outro.saida}.`,
+        `O horário se sobrepõe a outro lançamento ${proprio ? 'da pessoa' : 'seu'} em ${formatarDataBr(e.data)}: ${outro.entrada} às ${outro.saida}.`,
       );
     }
 

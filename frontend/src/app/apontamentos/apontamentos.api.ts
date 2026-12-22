@@ -30,6 +30,8 @@ export interface Lancamento {
   atividade: string;
   situacao: SituacaoLancamento;
   motivoRecusa: string | null;
+  /** A última edição feita pelo gestor; `em` é `YYYY-MM-DD`. */
+  alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
@@ -43,7 +45,7 @@ export interface LancamentosDoMes {
   lancamentos: Lancamento[];
 }
 
-/** Corpo de lançar e editar. */
+/** Corpo de lançar. */
 export interface EntradaLancamento {
   itemOsId: string;
   data: string;
@@ -51,6 +53,13 @@ export interface EntradaLancamento {
   entrada: string;
   saida: string;
   atividade: string;
+}
+
+/** Corpo da edição pelo gestor. */
+export interface EntradaEdicao extends EntradaLancamento {
+  justificativa: string;
+  /** A versão que o formulário mostrou. */
+  versao: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -70,17 +79,13 @@ export class ApontamentosApi {
     return this.http.post<{ id: string }>(this.base, e);
   }
 
-  editar(id: string, e: EntradaLancamento): Observable<{ id: string }> {
-    return this.http.put<{ id: string }>(`${this.base}/${id}`, e);
-  }
-
   excluir(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 }
 
-/** Lançamento pendente na fila do gestor: das OS da unidade dele e das unidades abaixo. */
-export interface Pendente {
+/** Lançamento na tela do gestor: das OS da unidade dele e das unidades abaixo. */
+export interface LancamentoDaFila {
   id: string;
   /** `YYYY-MM-DD`. */
   data: string;
@@ -89,9 +94,33 @@ export interface Pendente {
   saida: string | null;
   minutos: number;
   atividade: string;
+  /** Quantas vezes já foi alterado: volta nas ações, e o servidor avisa se mudou. */
+  versao: number;
   pessoa: { id: string; nome: string };
-  os: { id: string; numero: string };
+  itemOsId: string;
+  os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
+}
+
+/** O lançamento como a tela o mostrou. */
+export type LancamentoVisto = Pick<LancamentoDaFila, 'id' | 'versao'>;
+
+/** Filtros da tela do gestor; texto vazio não filtra. */
+export interface FiltrosFila {
+  situacao: 'pendente' | 'aprovado';
+  /** Número da OS, `N/AAAA`. */
+  os: string;
+  /** `YYYY-MM-DD`, inclusivas. */
+  inicio: string;
+  fim: string;
+}
+
+export interface Fila {
+  lancamentos: LancamentoDaFila[];
+  /** As OS com lançamento pendente ou aprovado, para o seletor: não dependem dos filtros. */
+  os: { id: string; numero: string }[];
+  /** Quantos há em cada aba com os mesmos filtros de OS e de data. */
+  contagens: { pendentes: number; aprovados: number };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -99,16 +128,27 @@ export class AprovacaoApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/aprovacao';
 
-  pendentes(): Observable<Pendente[]> {
-    return this.http.get<Pendente[]>(`${this.base}/pendentes`);
+  fila(f: FiltrosFila): Observable<Fila> {
+    const params = Object.fromEntries(Object.entries(f).filter(([, valor]) => valor !== ''));
+    return this.http.get<Fila>(this.base, { params });
   }
 
-  /** Tudo ou nada: se um dos ids não pode ser aprovado, nenhum é (422). */
-  aprovar(ids: string[]): Observable<{ aprovados: number }> {
-    return this.http.post<{ aprovados: number }>(`${this.base}/aprovar`, { ids });
+  /** Tudo ou nada: se um não pode ser aprovado, ou mudou desde que foi visto, nenhum é (422). */
+  aprovar(vistos: LancamentoVisto[]): Observable<{ aprovados: number }> {
+    const lancamentos = vistos.map(({ id, versao }) => ({ id, versao }));
+    return this.http.post<{ aprovados: number }>(`${this.base}/aprovar`, { lancamentos });
   }
 
-  recusar(id: string, motivo: string): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo });
+  recusar({ id, versao }: LancamentoVisto, motivo: string): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo, versao });
+  }
+
+  /** Itens para onde o lançamento pode ir: os da pessoa dona, nas OS que o gestor alcança. */
+  itens(id: string): Observable<ItemDisponivel[]> {
+    return this.http.get<ItemDisponivel[]>(`${this.base}/${id}/itens`);
+  }
+
+  editar(id: string, e: EntradaEdicao): Observable<{ id: string }> {
+    return this.http.put<{ id: string }>(`${this.base}/${id}`, e);
   }
 }

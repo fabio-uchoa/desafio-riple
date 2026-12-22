@@ -51,6 +51,7 @@ const MES: LancamentosDoMes = {
       atividade: 'Ajuste no relatório de horas',
       situacao: 'pendente',
       motivoRecusa: null,
+      alteracao: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
@@ -64,6 +65,11 @@ const MES: LancamentosDoMes = {
       atividade: 'Revisão do cadastro',
       situacao: 'aprovado',
       motivoRecusa: null,
+      alteracao: {
+        por: 'Ana Souza',
+        em: '2026-12-22',
+        justificativa: 'Saída corrigida conforme a portaria',
+      },
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
@@ -77,6 +83,7 @@ const MES: LancamentosDoMes = {
       atividade: 'Reunião',
       situacao: 'recusado',
       motivoRecusa: 'falta detalhar a atividade',
+      alteracao: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
@@ -214,36 +221,21 @@ describe('Lancamentos', () => {
     );
     expect(recusado.textContent).toContain('falta detalhar a atividade');
 
-    // Editar e Excluir no pendente; só Excluir no recusado; nada no aprovado.
+    // Depois de enviado, a pessoa não edita nem exclui (RN-40, DN-30): só o recusado sai.
     const acoes = (l: HTMLElement) =>
       Array.from(l.querySelectorAll('button')).map((b) => b.textContent?.trim().split(/\s/)[0]);
-    expect(acoes(pendente)).toEqual(['Editar', 'Excluir']);
+    expect(acoes(pendente)).toEqual([]);
     expect(acoes(aprovado)).toEqual([]);
     expect(acoes(recusado)).toEqual(['Excluir']);
   });
 
-  it('pendente de OS que não está ativa perde Editar e Excluir e mostra o aviso; recusado mantém Excluir', async () => {
-    const os = (situacao: SituacaoOs) => ({ id: 'os2', numero: '2/2026', situacao });
-    const [pendente, aprovado, recusado] = MES.lancamentos;
-    await montar(ITENS, {
-      ...MES,
-      lancamentos: [
-        { ...pendente, os: os('suspensa') },
-        aprovado,
-        { ...recusado, os: os('suspensa') },
-        { ...pendente, id: 'l4', os: os('concluida') },
-      ],
-    });
-    const acoes = (l: HTMLElement) =>
-      Array.from(l.querySelectorAll('button')).map((b) => b.textContent?.trim().split(/\s/)[0]);
-    const [suspensa, , recusadoSuspensa, concluida] = linhas();
-    expect(acoes(suspensa)).toEqual([]);
-    expect(suspensa.textContent).toContain('OS suspensa: aguarde a decisão do gestor.');
-    expect(acoes(concluida)).toEqual([]);
-    expect(concluida.textContent).toContain('OS concluída: aguarde a decisão do gestor.');
-    expect(acoes(recusadoSuspensa)).toEqual(['Excluir']);
-    expect(recusadoSuspensa.textContent).not.toContain('aguarde a decisão');
-    expect(linhas()[1].textContent).not.toContain('aguarde a decisão');
+  it('o lançamento alterado diz quem alterou, quando e por quê', async () => {
+    await montar();
+    const [pendente, aprovado] = linhas();
+    expect(
+      aprovado.querySelector('.mes__alteracao')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('Alterado por Ana Souza em 22/12: “Saída corrigida conforme a portaria”');
+    expect(pendente.querySelector('.mes__alteracao')).toBeNull();
   });
 
   it('lançar envia { itemOsId, data, entrada, saida, atividade } e recarrega o mês', async () => {
@@ -335,20 +327,6 @@ describe('Lancamentos', () => {
     expect(linhas().map(horario)).toEqual(['08:00 às 16:30', '08:00 às 17:00', '—']);
   });
 
-  it('editar um lançamento antigo pede o horário', async () => {
-    await montar(ITENS, {
-      ...MES,
-      lancamentos: [{ ...MES.lancamentos[0], entrada: null, saida: null }],
-    });
-    botao('Editar', linhas()[0]).click();
-    await atualizar();
-    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('');
-    botao('Salvar alteração').click();
-    await atualizar();
-    expect(campo('#erro-entrada').textContent).toContain('Informe a entrada.');
-    http.expectNone((r) => r.method !== 'GET');
-  });
-
   it('422 mostra a mensagem do servidor junto do botão', async () => {
     await montar();
     escolher('#campo-item', 'i2');
@@ -372,69 +350,6 @@ describe('Lancamentos', () => {
     expect(fim.contains(botao('Lançar'))).toBe(true);
     // Os campos ficam como estavam, para a pessoa corrigir.
     expect(campo<HTMLInputElement>('#campo-saida').value).toBe('21:00');
-  });
-
-  it('editar pendente preenche o formulário e envia PUT', async () => {
-    await montar();
-    botao('Editar', linhas()[0]).click();
-    await atualizar();
-
-    expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
-    expect(campo<HTMLSelectElement>('#campo-item').value).toBe('i1');
-    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('08:00');
-    expect(campo<HTMLInputElement>('#campo-saida').value).toBe('16:30');
-    expect(campo<HTMLTextAreaElement>('#campo-atividade').value).toBe(
-      'Ajuste no relatório de horas',
-    );
-    expect(() => botao('Lançar')).toThrow();
-    expect(botao('Salvar alteração')).toBeTruthy();
-    expect(botao('Cancelar edição')).toBeTruthy();
-    // O próprio lançamento volta ao saldo enquanto é editado: 112:00 + 7:30.
-    expect(el.textContent).toContain('Cabem 119:30 h neste item');
-
-    digitar('#campo-saida', '17:00');
-    botao('Salvar alteração').click();
-    await atualizar();
-    const req = http.expectOne((r) => r.url === '/api/apontamentos/l1' && r.method === 'PUT');
-    expect(req.request.body).toEqual({
-      itemOsId: 'i1',
-      data: '2026-12-22',
-      entrada: '08:00',
-      saida: '17:00',
-      atividade: 'Ajuste no relatório de horas',
-    });
-    req.flush({ id: 'l1' });
-    await atualizar();
-    pedidoDoMes('2026-12').flush(MES);
-    pedidoDosItens().flush(ITENS);
-    await atualizar();
-    expect(botao('Lançar')).toBeTruthy();
-    expect(() => botao('Cancelar edição')).toThrow();
-  });
-
-  it('a linha em edição marca o Editar dela com aria-current, sem tarja de lado', async () => {
-    await montar();
-    botao('Editar', linhas()[0]).click();
-    await atualizar();
-    expect(linhas()[0].classList).toContain('linha-lancamento--editando');
-    expect(botao('Editar', linhas()[0]).getAttribute('aria-current')).toBe('true');
-    expect(el.querySelectorAll('[aria-current="true"]').length).toBe(1);
-
-    botao('Cancelar edição').click();
-    await atualizar();
-    expect(botao('Editar', linhas()[0]).hasAttribute('aria-current')).toBe(false);
-  });
-
-  it('cancelar edição volta ao formulário de lançar, sem requisição', async () => {
-    await montar();
-    botao('Editar', linhas()[0]).click();
-    await atualizar();
-    botao('Cancelar edição').click();
-    await atualizar();
-    expect(botao('Lançar')).toBeTruthy();
-    expect(campo<HTMLInputElement>('#campo-entrada').value).toBe('');
-    expect(campo<HTMLInputElement>('#campo-saida').value).toBe('');
-    expect(campo<HTMLInputElement>('#campo-data').value).toBe('2026-12-22');
   });
 
   it('excluir pede confirmação e envia DELETE', async () => {
@@ -473,9 +388,8 @@ describe('Lancamentos', () => {
     expect(campo<HTMLInputElement>('#campo-saida').disabled).toBe(true);
     expect(campo<HTMLTextAreaElement>('#campo-atividade').disabled).toBe(true);
     expect(botao('Lançar').disabled).toBe(true);
-    // Sem item, o pendente não pode ser editado aqui; o mês continua visível.
+    // O mês continua visível.
     expect(linhas().length).toBe(3);
-    expect(() => botao('Editar', linhas()[0])).toThrow();
   });
 
   it('mês anterior pede mes=2026-11', async () => {
@@ -522,7 +436,7 @@ describe('Lancamentos', () => {
     expect(opcoes).not.toContain('2/2026 · Analista de Sistemas');
   });
 
-  it('durante o salvamento, Editar e Excluir das linhas ficam desabilitados', async () => {
+  it('durante o salvamento, o Excluir das linhas fica desabilitado', async () => {
     await montar();
     escolher('#campo-item', 'i1');
     digitar('#campo-entrada', '08:00');
@@ -532,22 +446,18 @@ describe('Lancamentos', () => {
     await atualizar();
     const post = http.expectOne((r) => r.url === '/api/apontamentos' && r.method === 'POST');
 
-    expect(botao('Editar', linhas()[0]).disabled).toBe(true);
-    expect(botao('Excluir', linhas()[0]).disabled).toBe(true);
     expect(botao('Excluir', linhas()[2]).disabled).toBe(true);
-    // O clique não abre edição nem confirmação enquanto o POST está no ar.
-    botao('Editar', linhas()[0]).dispatchEvent(new Event('click'));
+    // O clique não abre a confirmação enquanto o POST está no ar.
     botao('Excluir', linhas()[2]).dispatchEvent(new Event('click'));
     await atualizar();
     expect(el.querySelector('.confirmacao')).toBeNull();
-    expect(() => botao('Cancelar edição')).toThrow();
 
     post.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
     await atualizar();
     pedidoDoMes('2026-12').flush(MES);
     pedidoDosItens().flush(ITENS);
     await atualizar();
-    expect(botao('Editar', linhas()[0]).disabled).toBe(false);
+    expect(botao('Excluir', linhas()[2]).disabled).toBe(false);
   });
 
   it('trocar para um gestor não faz requisição de apontamentos', async () => {
@@ -583,9 +493,6 @@ describe('Lancamentos', () => {
   it('o nome dos botões da linha diz horas, dia e OS', async () => {
     await montar();
     const nome = (b: HTMLButtonElement) => b.textContent?.replace(/\s+/g, ' ').trim();
-    expect(nome(botao('Editar', linhas()[0]))).toBe(
-      'Editar o lançamento de 7:30 h em 22/12, 2/2026',
-    );
     expect(nome(botao('Excluir', linhas()[2]))).toBe(
       'Excluir o lançamento de 8:00 h em 18/12, 2/2026',
     );
