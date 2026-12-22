@@ -268,7 +268,7 @@ describe('ListaOs', () => {
       expect(textos(resumo, '.numero-grande__valor')).toEqual(['2', '127,25', '30,75', '96,50']);
       // "Alocadas", não "reservadas": o servidor também reserva as horas da OS concluída.
       expect(textos(resumo, 'dt')).toEqual([
-        'OS em andamento ativas e suspensas',
+        'OS em andamento: ativas e suspensas',
         'Horas alocadas',
         'Horas consumidas',
         'Horas de saldo',

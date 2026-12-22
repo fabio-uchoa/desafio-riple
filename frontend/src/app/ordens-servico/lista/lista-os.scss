@@ -136,12 +136,24 @@
   gap: 3px;
 }
 
+// O trilho do prazo tem o comprimento da barra da OS e fecha com um traço: 97% se lê perto
+// do fim sem precisar do número. O fundo cobre as linhas da grade de horas atrás dele.
 .horas-os__prazo {
-  height: 3px;
-  background: none;
+  height: 5px;
+  background: var(--cor-fio);
 
   &::before {
     content: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: 0;
+    bottom: -3px;
+    width: 2px;
+    background: var(--cor-serie-tempo);
   }
 }
 

@@ -35,7 +35,7 @@
     <dl class="resumo__lista">
       <div class="numero-grande resumo__item">
         <dt class="numero-grande__rotulo">
-          <span class="visualmente-oculto">OS </span>em andamento <br />ativas e suspensas
+          <span class="visualmente-oculto">OS em andamento: </span>ativas e suspensas
         </dt>
         <dd>
           <span class="numero-grande__valor">{{ r.quantidade }}</span><span
@@ -153,8 +153,8 @@
                     >
                   }
                 </span>
-                <!-- A barra mede as horas totais na escala; o traço grafite embaixo, o prazo
-                     decorrido, em % da própria barra. -->
+                <!-- A barra mede as horas totais na escala; embaixo, um trilho do mesmo comprimento
+                     com o prazo decorrido em grafite e um traço no fim (100% do prazo). -->
                 <span class="horas-os__barra" [style.width]="b.larguraTotal">
                   <span class="barra barra--grossa horas-os__horas">
                     <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
