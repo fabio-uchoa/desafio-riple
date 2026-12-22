@@ -3,10 +3,11 @@
   margin-top: var(--esp-7);
 }
 
-// Cabeçalho de seção: h2 à esquerda e, à direita, a meta (contagem, período) ou a chave da legenda.
+// Cabeçalho de seção (C2 .h2-linha): h2 à esquerda (17px, 110%, peso 680) e, à direita,
+// a meta (contagem, período) em 13px secundário, ou a chave da legenda.
 // <div class="secao-cabecalho">
 //   <h2>Horas por OS <span class="secao-cabecalho__sub">ativas e suspensas</span></h2>
-//   <span class="secao-cabecalho__meta">6 OS</span>
+//   <span class="secao-cabecalho__meta">Ativas e suspensas, de 0 a 340 h</span>
 // </div>
 .secao-cabecalho {
   display: flex;
@@ -14,7 +15,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--esp-2) var(--esp-4);
-  margin-bottom: 0.875rem;
+  margin-bottom: 1.125rem;
 }
 
 .secao-cabecalho__sub {

@@ -1,4 +1,5 @@
-// Botões: normal (folha com fio), principal (cobalto) e perigo (texto e fio vermelhos).
+// Botões (C2 .btn): 40px de altura, raio de 6px, peso 560. Normal (folha com fio),
+// principal (cobalto, peso 600) e perigo (texto e fio vermelhos); compacto com 34px.
 // Serve em <button> e em <a>. Ícone: <svg appIcone="mais"></svg> antes do texto.
 // Desabilitado (disabled ou aria-disabled) fica a meia opacidade e não reage ao hover.
 $habilitado: ":not(:disabled, [aria-disabled='true'])";
@@ -7,7 +8,7 @@ $habilitado: ":not(:disabled, [aria-disabled='true'])";
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--esp-2);
+  gap: 7px;
   height: var(--altura-controle);
   padding: 0 var(--esp-4);
   border: 1px solid var(--cor-botao-borda);
@@ -17,7 +18,7 @@ $habilitado: ":not(:disabled, [aria-disabled='true'])";
   font: inherit;
   font-size: var(--fonte-md);
   font-stretch: var(--largura-normal);
-  font-weight: 580;
+  font-weight: 560;
   line-height: 1;
   white-space: nowrap;
   text-decoration: none;
@@ -51,6 +52,7 @@ $habilitado: ":not(:disabled, [aria-disabled='true'])";
   background: var(--cor-acao);
   border-color: var(--cor-acao);
   color: var(--cor-acao-texto);
+  font-weight: 600;
 
   &:hover {
     color: var(--cor-acao-texto);
@@ -94,6 +96,6 @@ $habilitado: ":not(:disabled, [aria-disabled='true'])";
 
 .botao--compacto {
   height: var(--altura-controle-compacto);
-  padding: 0 var(--esp-3);
-  font-size: var(--fonte-sm);
+  padding: 0 0.8125rem;
+  font-size: 0.84375rem;
 }

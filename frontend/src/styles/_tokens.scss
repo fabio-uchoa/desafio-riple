@@ -1,18 +1,21 @@
-// Tokens do Desafio Riple: paleta grafite e cobalto, Archivo variável (wght 100-900, wdth 62-125%).
+// Tokens do Desafio Riple: paleta grafite e cobalto, Archivo variável (wght 100-900, wdth 62-125%),
+// organização e componentes da variação C2 (esboço em .impeccable/mocks/decision/c2-archivo/).
 // Contrato de direção: frontend/.impeccable/surfaces/ordens-servico.md.
-// Todo par de texto abaixo passa AA (4,5:1) sobre o papel e sobre a folha; as marcas
-// (pontos de situação, contorno do trilho) passam 3:1. Celular: abaixo de 48rem.
+// Todo par de texto abaixo passa AA (4,5:1) sobre o papel, a folha e o cabeçalho da tabela.
+// As marcas de cor (pontos de situação, amostras, saldo, livre) só reforçam o texto ao lado;
+// nunca são o único meio de dizer o estado ou o valor. Celular: abaixo de 48rem.
 :root {
-  // Casco: trilho lateral grafite.
+  // Casco: coluna lateral grafite; o link ativo vira uma aba no papel.
   --cor-casco: #161a20;
   --cor-casco-hover: #252b34;
   --cor-casco-fio: #2c333d;
   --cor-casco-texto: #ffffff;
   --cor-casco-texto-2: #a9b1bd;
 
-  // Superfícies: o papel é o fundo de trabalho; a folha branca é o único contêiner (a tabela).
+  // Superfícies: o papel é o fundo de trabalho; a folha branca é o contêiner da tabela.
   --cor-papel: #f4f5f7;
   --cor-folha: #ffffff;
+  --cor-th: #f9fafb;
 
   // Texto e fios.
   --cor-texto: #14181f;
@@ -30,27 +33,36 @@
   // Controles.
   --cor-botao-borda: #c5cad2;
   --cor-botao-borda-hover: #a6aeb9;
-  --cor-botao-hover: #f8f9fb;
+  --cor-botao-hover: #eef0f3;
   --cor-campo-borda: #858c97;
   --cor-campo-borda-hover: #626a76;
   --cor-linha-hover: #f8f9fb;
 
-  // Séries das barras: consumido (cobalto), outras OS (cinza), tempo (grafite), trilho vazio.
+  // Séries das barras: consumido (cobalto), outras OS (cinza), tempo (grafite).
+  // O trilho vazio é cinza preenchido, sem contorno. Saldo: o resto das horas, azul bem claro.
+  // Livre: o que sobra na distribuição (ESP, contrato), claro e com contorno leve.
   --cor-serie-consumo: var(--cor-acao);
   --cor-serie-outras: #7d8694;
   --cor-serie-tempo: #2a3038;
-  --cor-trilho: var(--cor-folha);
+  --cor-trilho: #e6e8ec;
+  --cor-saldo: #cddaf0;
+  --cor-saldo-borda: #aebfe0;
+  --cor-livre: #eef0f3;
+  --cor-livre-borda: #b6bdc8;
+  // Contorno de "sem cor" (situação desconhecida na tela de serviços).
   --cor-trilho-borda: #858c97;
 
-  // Situação da OS: o ponto é a marca de cor; o texto, quando vai em cor, usa a versão -texto.
-  // Cancelada não tem cor: quadradinho vazio contornado (trilho e borda do trilho).
+  // Situação da OS: ponto redondo de cor mais texto na cor do estado (versão -texto, AA).
+  // Cancelada: ponto cinza claro e texto secundário.
   --cor-ativa-ponto: #2e9e55;
+  --cor-ativa-texto: #1d6b38;
   --cor-suspensa-ponto: #c27c00;
   --cor-suspensa-texto: #8a5300;
   --cor-concluida-ponto: #3a414b;
+  --cor-concluida-texto: #3a414b;
+  --cor-cancelada-ponto: #b6bdc8;
 
   // Alertas (RN-22): atenção a partir de 70% das horas, crítico a partir de 85%.
-  --cor-atencao: #c27c00;
   --cor-atencao-texto: #8a5300;
   --cor-critico: #c8281c;
   --cor-critico-texto: #b42318;
@@ -62,19 +74,20 @@
   // títulos um pouco largos, interface em largura normal.
   --fonte-familia: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --fonte-2xs: 0.6875rem; // 11px: cabeçalho de tabela em caixa alta
-  --fonte-xs: 0.75rem; // 12px: texto de apoio, eixos
-  --fonte-sm: 0.8125rem; // 13px: meta, legenda, botão compacto
+  --fonte-2xs: 0.6875rem; // 11px: rótulo em caixa alta (formulário, detalhe)
+  --fonte-xs: 0.78125rem; // 12,5px: cabeçalho de tabela, segunda linha da célula, legenda
+  --fonte-sm: 0.8125rem; // 13px: meta, botão compacto
   --fonte-md: 0.875rem; // 14px: corpo, botões, células
-  --fonte-lg: 0.96875rem; // 15,5px: h2, título de seção e de grupo
-  --fonte-xl: 1.1875rem; // 19px: marca, número da OS na tabela
+  --fonte-lg: 1.0625rem; // 17px: h2, título de seção e de grupo
+  --fonte-xl: 1.1875rem; // 19px: número da OS na tabela
   --fonte-2xl: 1.375rem; // 22px: percentual, data no casco
-  --fonte-3xl: 2.125rem; // 34px: h1
+  --fonte-3xl: 2.5rem; // 40px: h1
 
   --numero-sm: 1.625rem; // 26px: horas por item
-  --numero-md: 3.5rem; // 56px: par prazo x saldo no detalhe
-  --numero-lg: 4.25rem; // 68px: linha de resumo da lista
-  --numero-xl: 5rem; // 80px: número da OS no título do detalhe
+  --numero-md: 3.5rem; // 56px: par prazo x saldo no detalhe (sai com .numero-grande)
+  --numero-lg: 4.25rem; // 68px: linha de resumo da lista (sai com .numero-grande)
+  --numero-xl: 5rem; // 80px: valor da conta (.conta__valor)
+  --numero-2xl: 5.75rem; // 92px: número da OS no título do detalhe
 
   --largura-estreita: 66%;
   --largura-dado: 92%;
@@ -105,19 +118,21 @@
   --esp-8: 2rem;
   --esp-10: 2.5rem;
   --esp-11: 2.75rem;
+  --esp-12: 3rem;
   --esp-14: 3.5rem;
 
   // Medidas.
-  --largura-casco: 14.25rem;
-  --altura-controle: 2.375rem;
-  --altura-controle-compacto: 2rem;
-  --altura-linha-tabela: 2.9375rem;
-  --altura-cabecalho-tabela: 2.25rem;
+  --largura-casco: 14.5rem; // 232px
+  --altura-controle: 2.5rem; // 40px
+  --altura-controle-compacto: 2.125rem; // 34px
+  --altura-linha-tabela: 3rem; // 48px
+  --altura-cabecalho-tabela: 2.375rem; // 38px
 
-  // Raios: pequenos e retos; barras e quadradinhos não têm raio.
-  --raio-nav: 3px;
-  --raio-controle: 4px;
-  --raio-folha: 4px;
+  // Raios: controles 6px, folha 8px, barras 3px; a aba do casco, 7px do lado do casco.
+  --raio-nav: 7px;
+  --raio-controle: 6px;
+  --raio-folha: 8px;
+  --raio-barra: 3px;
 
   // Movimento: curto, saída exponencial.
   --transicao: 140ms;

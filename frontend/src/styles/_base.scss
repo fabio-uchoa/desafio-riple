@@ -44,6 +44,7 @@ dd {
   margin: 0;
 }
 
+// Título da página: 40px, um pouco largo (112%) e pesado (C2 h1 com Archivo).
 h1 {
   font-size: var(--fonte-3xl);
   font-stretch: var(--largura-titulo);
@@ -53,11 +54,12 @@ h1 {
   text-wrap: balance;
 }
 
+// Título de seção: 17px a 110% de largura, peso 680 (C2 h2 com Archivo).
 h2 {
   font-size: var(--fonte-lg);
   font-stretch: var(--largura-secao);
   font-weight: 680;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.006em;
   text-wrap: balance;
 }

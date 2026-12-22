@@ -1,9 +1,9 @@
-// Área de trabalho: o papel branco frio ao lado do casco.
+// Área de trabalho: o papel branco frio ao lado do casco (C2 .area).
 .conteudo {
   min-width: 0;
   width: 100%;
   max-width: 100rem;
-  padding: var(--esp-7) var(--esp-11) var(--esp-8);
+  padding: 1.875rem var(--esp-12) var(--esp-8);
 }
 
 // Título da página (h1) com as ações à direita (ex.: "Nova OS").
@@ -22,7 +22,28 @@
   gap: var(--esp-2);
 }
 
-// Trilha de volta (substitui o topo do esboço): links, seta e a página atual com aria-current.
+// Volta para a página de cima, acima do título (C2 .voltar). O ícone "voltar" é a seta
+// para a esquerda; a margem negativa alinha a ponta dela com a borda do texto abaixo.
+// <a class="voltar" routerLink="/ordens-servico"><svg appIcone="voltar"></svg>Ordens de serviço</a>
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  margin: 0 0 0.875rem -3px;
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--cor-texto);
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 3px;
+  }
+}
+
+// Trilha com mais de um nível (formulário de edição: Ordens de serviço > OS 2/2026 > Editar).
+// Onde só há um nível acima, use .voltar.
 // <nav class="trilha" aria-label="Trilha"><a routerLink="...">Ordens de serviço</a>
 //   <svg appIcone="seta"></svg><span aria-current="page">OS 2/2026</span></nav>
 .trilha {
@@ -30,8 +51,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2);
-  margin-bottom: var(--esp-4);
-  font-size: var(--fonte-sm);
+  margin-bottom: 0.875rem;
+  font-size: var(--fonte-md);
   color: var(--cor-texto-2);
 
   a {

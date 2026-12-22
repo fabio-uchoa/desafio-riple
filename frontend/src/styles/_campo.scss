@@ -1,5 +1,7 @@
 // Campo de formulário: rótulo, controle (input, select, textarea), ajuda e erro.
 // Fora de formulário (filtro de projeto, "Alocar pessoa" na tabela), o select usa .seletor.
+// Controles com raio de 6px (C2); a borda dos campos fica mais escura que a do C2 para passar
+// 3:1 contra a folha e o papel.
 $seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234a525e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
 %controle {
@@ -46,7 +48,7 @@ $seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
   padding-right: 2.125rem;
   background-image: $seta-select;
   background-repeat: no-repeat;
-  background-position: right 0.625rem center;
+  background-position: right 0.6875rem center;
   cursor: pointer;
 }
 
@@ -99,16 +101,16 @@ textarea.campo__controle {
   color: var(--cor-critico-texto);
 }
 
-// Select solto (filtro na barra da tabela, alocação na linha).
+// Select solto (filtro na barra da tabela: 36px; alocação na linha: compacto, 34px).
 .seletor {
   @extend %controle;
   @extend %seta;
-  height: 2.125rem;
+  height: 2.25rem;
   max-width: 100%;
-  font-size: 0.84375rem;
+  font-size: var(--fonte-md);
 }
 
 .seletor--compacto {
   height: var(--altura-controle-compacto);
-  font-size: var(--fonte-sm);
+  font-size: 0.84375rem;
 }

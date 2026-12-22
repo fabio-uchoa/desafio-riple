@@ -15,6 +15,7 @@
 
 .esqueleto__linha {
   height: 1.125rem;
+  border-radius: var(--raio-barra);
   background: var(--cor-fio-2);
   animation: esqueleto-pulso 1.2s var(--curva) infinite alternate;
 

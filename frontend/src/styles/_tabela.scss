@@ -1,5 +1,7 @@
-// A folha: o único contêiner branco da tela, o da tabela. Quando há barra de ferramentas
-// (abas de situação, filtro de projeto), ela fica dentro da folha, acima da rolagem.
+// A folha (C2 .tabela): o contêiner branco da tabela, com raio de 8px e fio. Quando há barra de
+// ferramentas (abas de situação, filtro de projeto), ela fica dentro da folha, acima da rolagem.
+// A folha não recorta o conteúdo (o foco dos links e das abas não é cortado): quem arredonda os
+// cantos de dentro é a .tabela-rolagem, que já recorta por causa da rolagem horizontal.
 // <section class="folha">
 //   <div class="folha__ferramentas"><div class="abas" role="group">...</div><select class="seletor">...</select></div>
 //   <div class="tabela-rolagem" ...><table class="tabela">...</table></div>
@@ -17,31 +19,37 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--esp-2) var(--esp-4);
-  min-height: 3.25rem;
-  padding: 0 var(--esp-4) 0 var(--esp-2);
+  min-height: 3.375rem;
+  padding: 0 var(--esp-4);
   border-bottom: 1px solid var(--cor-fio);
 }
 
-// Abas de filtro com contagem. A aba ativa leva aria-current (botão ou link).
+// Abas de filtro com contagem (C2 .abas): 26px entre os textos, a ativa em peso 600 com um fio
+// cobalto de 2px embaixo, sobre o fio da folha. A contagem é um numeral estreito.
+// A aba ativa leva aria-current (botão ou link), aria-pressed ou aria-selected.
 // <div class="abas" role="group" aria-label="Filtrar por situação">
 //   <button type="button" class="abas__aba" aria-current="true">Todas <span class="abas__contagem">6</span></button>
 // </div>
 .abas {
   display: flex;
   align-self: stretch;
+  gap: 1.125rem;
   min-width: 0;
+  // Desce 1px para o fio da aba ativa cobrir o fio de baixo da barra de ferramentas.
+  margin-bottom: -1px;
   overflow-x: auto;
   scrollbar-width: thin;
 }
 
+// 4px de respiro dos lados (o foco fica dentro da aba): com o vão de 18px, são os 26px do C2.
 .abas__aba {
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
   gap: 7px;
-  min-height: 3.25rem;
-  padding: 0 0.875rem;
+  min-height: 3.375rem;
+  padding: 2px var(--esp-1) 0;
   border: 0;
   background: none;
   font: inherit;
@@ -63,26 +71,27 @@
 
   &:is([aria-current]:not([aria-current='false']), [aria-pressed='true'], [aria-selected='true']) {
     color: var(--cor-texto);
-    font-weight: var(--peso-forte);
+    font-weight: 600;
 
     .abas__contagem {
       color: var(--cor-acao);
+      font-weight: 600;
     }
 
     &::after {
       content: '';
       position: absolute;
-      right: 0.625rem;
+      right: var(--esp-1);
       bottom: 0;
-      left: 0.625rem;
-      height: 3px;
+      left: var(--esp-1);
+      height: 2px;
       background: var(--cor-acao);
     }
   }
 }
 
 .abas__contagem {
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-stretch: var(--largura-estreita);
   font-style: normal;
   font-weight: var(--peso-titulo);
@@ -100,12 +109,19 @@
   border-radius: var(--raio-folha);
 }
 
-// Dentro da folha, a rolagem não repete a borda.
+// Dentro da folha, a rolagem não repete a borda e arredonda só os cantos que tocam a folha
+// (raio de dentro: o da folha menos o fio).
 .folha > .tabela-rolagem {
   border: 0;
-  border-radius: 0 0 var(--raio-folha) var(--raio-folha);
+  border-radius: 0 0 calc(var(--raio-folha) - 1px) calc(var(--raio-folha) - 1px);
 }
 
+.folha > .tabela-rolagem:first-child {
+  border-radius: calc(var(--raio-folha) - 1px);
+}
+
+// Tabela (C2): cabeçalho em caixa normal, 12,5px, fundo levemente cinza e 38px de altura;
+// linhas de 48px; a primeira e a última coluna com 20px de respiro.
 .tabela {
   width: 100%;
   border-collapse: collapse;
@@ -120,22 +136,21 @@
 
   th:first-child,
   td:first-child {
-    padding-left: var(--esp-4);
+    padding-left: var(--esp-5);
   }
 
   th:last-child,
   td:last-child {
-    padding-right: var(--esp-4);
+    padding-right: var(--esp-5);
   }
 
   th {
     height: var(--altura-cabecalho-tabela);
-    font-size: var(--fonte-2xs);
-    font-weight: 620;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: var(--fonte-xs);
+    font-weight: 500;
     white-space: nowrap;
     color: var(--cor-texto-2);
+    background: var(--cor-th);
     border-bottom: 1px solid var(--cor-fio);
   }
 
@@ -160,7 +175,7 @@
   td small {
     display: block;
     font-size: var(--fonte-xs);
-    line-height: 1.25;
+    line-height: 1.3;
     color: var(--cor-texto-2);
   }
 
@@ -233,13 +248,13 @@
       white-space: normal;
     }
 
+    // Rótulo da célula: como o <th> no computador (e o <dt> do C2), 12,5px secundário.
     tbody td[data-rotulo]::before {
       content: attr(data-rotulo);
       align-self: center;
-      font-size: var(--fonte-2xs);
-      font-weight: 620;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      font-size: var(--fonte-xs);
+      font-weight: 500;
+      line-height: 1.3;
       color: var(--cor-texto-2);
       grid-column: 1;
       grid-row: 1;

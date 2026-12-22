@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /** Ícones do app, desenhados à mão numa grade de 24 com traço de 1,8 (classe global `.icone`). */
-export type NomeIcone = 'mais' | 'alerta' | 'pausa' | 'seta';
+export type NomeIcone = 'mais' | 'alerta' | 'pausa' | 'seta' | 'voltar';
 
 /**
  * Ícone SVG inline e decorativo: o texto ao lado diz o que ele quer dizer.
@@ -30,6 +30,10 @@ export type NomeIcone = 'mais' | 'alerta' | 'pausa' | 'seta';
       }
       @case ('seta') {
         <svg:path d="m9 6 6 6-6 6" />
+      }
+      @case ('voltar') {
+        <!-- O espelho da seta, apontando para a esquerda (link .voltar). -->
+        <svg:path d="m15 6-6 6 6 6" />
       }
     }
   `,
