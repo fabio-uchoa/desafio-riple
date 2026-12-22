@@ -64,27 +64,27 @@
 }
 
 .fechamento__col-os {
-  width: 24%;
+  width: 22%;
 }
 
 .fechamento__col-pendentes {
-  width: 11%;
+  width: 13%;
 }
 
 .fechamento__col-horas {
-  width: 12%;
+  width: 13%;
 }
 
 .fechamento__col-valor {
-  width: 14%;
+  width: 15%;
 }
 
 .fechamento__col-situacao {
-  width: 17%;
+  width: 16%;
 }
 
 .fechamento__col-acoes {
-  width: 22%;
+  width: 21%;
 }
 
 .fechamento__numero,
@@ -221,6 +221,7 @@
     font-weight: 400;
   }
 
+  .linha-os--aberta,
   .linha-confirmacao,
   .linha-detalhe {
     background: var(--cor-linha-hover);

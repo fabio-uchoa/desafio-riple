@@ -64,7 +64,7 @@ Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem r
 | Perfil | E-mail | Senha | O que faz |
 | --- | --- | --- | --- |
 | Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera. Não lança nem aprova horas |
-| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova ou corrige as horas das OS da unidade dela e das abaixo |
+| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova ou corrige as horas e fecha o período das OS da unidade dela e das abaixo |
 | Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Entra, mas ainda não tem telas |
 | ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Lança as horas dele e abre só as OS em que está alocado (3/2026 e 6/2026), sem valores |
 | ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Lança as horas dela e abre só a OS em que está alocada (2/2026), sem valores |
@@ -98,13 +98,15 @@ As migrations rodam sozinhas ao subir. O acesso exige login, com as mesmas conta
 
 Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) pela migration, e a conta da Carla entra com as outras contas que faltarem. Os lançamentos de exemplo, porém, só aparecem depois de recarregar os dados de exemplo (seed sem `--se-vazio`), o que apaga os dados.
 
-## O que já funciona: Ordem de Serviço, Apontamento e Aprovação
+## O que já funciona: Ordem de Serviço, Apontamento, Aprovação e Fechamento
 
 ### Dados de exemplo
 
 Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
 
 O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Ana, Bruno e Carla têm login (veja [Logins de teste](#logins-de-teste)); a conta do Diego é a inativa, então ele não entra. Há lançamentos de exemplo, todos com entrada e saída, nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96,00 h consumidas de 127,25 h, 75%, em atenção.
+
+Os períodos de fechamento também vêm do seed: 13, de 21/12/2025 a 20/01/2027. Cada um vai do dia 21 ao dia 20 e leva o nome do mês em que termina. Num banco que já tem dados, `CARREGAR_EXEMPLOS=true` cria os períodos que faltarem, sem mexer no resto.
 
 ### Telas
 
@@ -118,6 +120,7 @@ O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno
 | `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, vê quem alterou e por quê, e exclui o recusado |
 | `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
+| `/fechamento` | O gestor escolhe o período e vê, em cada OS da unidade dele e das abaixo, os pendentes, as horas aprovadas, o valor e a situação. Abre as horas por item e por pessoa e fecha uma OS por vez. Com pendentes, um link leva à Aprovação já filtrada |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
@@ -142,6 +145,16 @@ Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Ent
 6. Volte à "Aprovação", abra a aba "Aprovados" e filtre pela OS `2/2026`. Edite o lançamento da Carla: troque a saída para uma hora antes e escreva uma justificativa de pelo menos 20 caracteres. Na OS `2/2026`, o consumo cai de 104,00 h para 103,00 h.
 7. Na aba "Pendentes", escolha uma OS no filtro, clique em "Selecionar todos" e aprove: só os lançamentos dela mudam. Clique em "Limpar filtros" para conferir os outros.
 8. Saia e entre de novo como Carla: o lançamento aparece como aprovado, com "Alterado por Ana Souza" e o motivo. Ela não tem mais como editar.
+
+#### Fechamento
+
+Rode `npm run seed` de novo antes, para partir dos dados de exemplo.
+
+1. Entre como Ana Souza e abra "Fechamento". A tela já vem em dezembro de 2026 (21/11 a 20/12). A OS `2/2026` tem 80:00 h aprovadas e 2 pendentes que impedem fechar.
+2. Clique em "Ver pendentes" na linha dela: a Aprovação abre com a OS e as datas no filtro. Aprove os dois.
+3. Volte a "Fechamento": a OS tem 96:00 h e R$ 9.600,00. Veja em "Detalhar" as horas por item e por pessoa. Clique em "Fechar" e confirme.
+4. Na Aprovação, aba "Aprovados", os lançamentos da `2/2026` mostram "Período fechado" no lugar de Editar.
+5. Entre como Carla Dias e tente lançar das 18:00 às 19:00 em 10/12/2026 na `2/2026`: a API recusa porque o período está fechado. Em 21/12/2026, que já é do período de janeiro, o mesmo lançamento entra.
 
 ### API
 
@@ -175,8 +188,11 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/aprovacao/:id/itens` | Itens para onde o lançamento pode ir: os da pessoa dona, nas OS ativas que o gestor alcança (`apontamento:aprovar`) |
 | `PUT /api/aprovacao/:id` | Edita um lançamento pendente ou aprovado, com `justificativa` de 20 a 500 caracteres e a `versao`, e registra a alteração (`apontamento:aprovar`) |
 | `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com `motivo` obrigatório e a `versao` (`apontamento:aprovar`) |
+| `GET /api/fechamento?periodo=<id>` | Os períodos, o escolhido (sem `periodo`, o último que terminou) e as OS dele, com pendentes, minutos aprovados, valor e quem fechou (`periodo:fechar`) |
+| `GET /api/fechamento/:periodoId/ordens/:osId` | Horas e valor por item da OS no período, com as horas de cada pessoa (`periodo:fechar`) |
+| `POST /api/fechamento/:periodoId/ordens/:osId` | Fecha a OS no período, com `{ minutos, valor }` que a tela mostrou. Com pendentes, responde `FE_COM_PENDENTES`; se os números mudaram, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
 
-As rotas de consulta de OS, de apontamento e de aprovação pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` é só do gestor; o administrador não tem nenhuma das duas, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
+As rotas de consulta de OS, de apontamento, de aprovação e de fechamento pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor; o administrador não tem nenhuma das três, porque não tem pessoa nem unidade. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
 Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
 
