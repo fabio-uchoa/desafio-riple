@@ -14,6 +14,19 @@ export function foraDaUnidade(): ErroRegra {
   );
 }
 
+/**
+ * Versão do lançamento `a`: quantas vezes o gestor já o alterou. A tela devolve a que mostrou, e a
+ * ação só vale se ainda for a mesma (DN-31).
+ */
+export const VERSAO = `(SELECT count(*)::int FROM apontamentos_alteracoes x
+                WHERE x.apontamento_id = a.id)`;
+
+export function alteradoAgora(
+  mensagem = 'Este lançamento foi alterado depois que você abriu a tela. Confira os valores novos e tente de novo.',
+): ErroRegra {
+  return new ErroRegra('AP_ALTERADO_AGORA', mensagem);
+}
+
 /** DN-23: vale para aprovar, recusar e editar. */
 export function proprioLancamento(mensagem: string): ErroRegra {
   return new ErroRegra('AP_PROPRIO_LANCAMENTO', mensagem);

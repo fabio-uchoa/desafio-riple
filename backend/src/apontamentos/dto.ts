@@ -20,9 +20,13 @@ export const entradaApontamentoSchema = z.object({
 
 export type EntradaApontamento = z.infer<typeof entradaApontamentoSchema>;
 
+/** Quantas alterações o lançamento tinha quando a tela o mostrou (DN-31). */
+const versaoSchema = z.int().min(0);
+
 // O mínimo de 20 caracteres da justificativa é regra de negócio (422) e fica no serviço.
 export const edicaoGestorSchema = entradaApontamentoSchema.extend({
   justificativa: z.string().max(500),
+  versao: versaoSchema,
 });
 
 export type EdicaoGestor = z.infer<typeof edicaoGestorSchema>;
@@ -44,7 +48,10 @@ export const filtrosFilaSchema = z.object({
 export type FiltrosFila = z.infer<typeof filtrosFilaSchema>;
 
 export const aprovarSchema = z.object({
-  ids: z.array(z.uuid()).min(1).max(200),
+  lancamentos: z
+    .array(z.object({ id: z.uuid(), versao: versaoSchema }))
+    .min(1)
+    .max(200),
 });
 
 export type EntradaAprovar = z.infer<typeof aprovarSchema>;
@@ -52,6 +59,7 @@ export type EntradaAprovar = z.infer<typeof aprovarSchema>;
 // Motivo vazio depois do trim é regra de negócio (422) e fica no serviço.
 export const recusarSchema = z.object({
   motivo: z.string().max(500),
+  versao: versaoSchema,
 });
 
 export type EntradaRecusar = z.infer<typeof recusarSchema>;

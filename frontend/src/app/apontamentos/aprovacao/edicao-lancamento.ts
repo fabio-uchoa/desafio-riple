@@ -21,7 +21,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { mensagemDeErro } from '../../erro-api';
+import { codigoDeErro, mensagemDeErro } from '../../erro-api';
 import { formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
 import { RELOGIO } from '../../ordens-servico/situacao-os';
@@ -61,7 +61,8 @@ function mensagemDaJustificativa(c: AbstractControl): string {
 /**
  * Formulário com que o gestor corrige um lançamento, aberto abaixo da linha na tela "Aprovação".
  * Saldo, horário da pessoa e alcance do gestor quem confere é o servidor; o erro dele aparece aqui
- * dentro, com o que foi preenchido mantido.
+ * dentro, com o que foi preenchido mantido. Só o lançamento que mudou enquanto o formulário estava
+ * aberto fecha o formulário: os valores nele já não valem.
  */
 @Component({
   selector: 'app-edicao-lancamento',
@@ -77,6 +78,8 @@ export class EdicaoLancamento implements OnInit {
   readonly ocupado = input(false);
   readonly salvo = output();
   readonly cancelado = output();
+  /** O lançamento mudou depois que o formulário abriu; leva o erro para a tela mostrar. */
+  readonly desatualizado = output<unknown>();
 
   private readonly api = inject(AprovacaoApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -102,6 +105,8 @@ export class EdicaoLancamento implements OnInit {
   protected readonly erroItens = signal(false);
   protected readonly erroServidor = signal<string | null>(null);
   private readonly tentou = signal(false);
+  /** A versão dos valores no formulário: a fila pode recarregar embaixo dele com outra. */
+  private versao = 0;
 
   /** O item atual entra sempre, mesmo antes de os outros chegarem. */
   protected readonly opcoes = computed(() => {
@@ -146,6 +151,7 @@ export class EdicaoLancamento implements OnInit {
 
   ngOnInit(): void {
     const l = this.lancamento();
+    this.versao = l.versao;
     this.form.patchValue({
       data: l.data,
       itemOsId: l.itemOsId,
@@ -199,6 +205,7 @@ export class EdicaoLancamento implements OnInit {
         ...v,
         atividade: v.atividade.trim(),
         justificativa: v.justificativa.trim(),
+        versao: this.versao,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -208,6 +215,10 @@ export class EdicaoLancamento implements OnInit {
         },
         error: (e: unknown) => {
           this.salvando.set(false);
+          if (codigoDeErro(e) === 'AP_ALTERADO_AGORA') {
+            this.desatualizado.emit(e);
+            return;
+          }
           this.erroServidor.set(mensagemDeErro(e));
           // O botão estava desabilitado durante o envio: sem isto, o foco cairia no body.
           this.cdr.detectChanges();

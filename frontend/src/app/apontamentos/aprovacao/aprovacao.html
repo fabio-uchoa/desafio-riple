@@ -311,6 +311,7 @@
                       [(salvando)]="gravandoEdicao"
                       [ocupado]="ocupado()"
                       (salvo)="edicaoSalva()"
+                      (desatualizado)="edicaoDesatualizada($event)"
                       (cancelado)="cancelarEdicao()"
                     />
                   </td>

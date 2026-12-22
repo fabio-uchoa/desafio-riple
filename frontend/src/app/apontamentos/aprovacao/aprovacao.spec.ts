@@ -20,6 +20,7 @@ const PENDENTES: LancamentoDaFila[] = [
     saida: '16:30',
     minutos: 450,
     atividade: 'Ajuste no relatório de horas',
+    versao: 1,
     pessoa: { id: 'p3', nome: 'Carla Dias' },
     itemOsId: 'i1',
     os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
@@ -32,6 +33,7 @@ const PENDENTES: LancamentoDaFila[] = [
     saida: '18:00',
     minutos: 480,
     atividade: 'Correção do cadastro',
+    versao: 0,
     pessoa: { id: 'p2', nome: 'Bruno Lima' },
     itemOsId: 'i2',
     os: { id: 'os3', numero: '3/2026', situacao: 'ativa' },
@@ -44,6 +46,7 @@ const PENDENTES: LancamentoDaFila[] = [
     saida: null,
     minutos: 480,
     atividade: 'Reunião de alinhamento',
+    versao: 0,
     pessoa: { id: 'p3', nome: 'Carla Dias' },
     itemOsId: 'i1',
     os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
@@ -205,7 +208,7 @@ describe('Aprovacao', () => {
     botao('Aprovar', linhas()[1]).click();
     await atualizar();
     const req = pedidoDeAprovar();
-    expect(req.request.body).toEqual({ ids: ['a2'] });
+    expect(req.request.body).toEqual({ lancamentos: [{ id: 'a2', versao: 0 }] });
     req.flush({ aprovados: 1 });
     await atualizar();
 
@@ -227,7 +230,12 @@ describe('Aprovacao', () => {
     lote.click();
     await atualizar();
     const req = pedidoDeAprovar();
-    expect(req.request.body).toEqual({ ids: ['a1', 'a3'] });
+    expect(req.request.body).toEqual({
+      lancamentos: [
+        { id: 'a1', versao: 1 },
+        { id: 'a3', versao: 0 },
+      ],
+    });
     req.flush({ aprovados: 2 });
     await atualizar();
 
@@ -354,7 +362,7 @@ describe('Aprovacao', () => {
     botao('Confirmar recusa').click();
     await atualizar();
     const req = pedidoDeRecusar('a1');
-    expect(req.request.body).toEqual({ motivo: 'falta detalhar a atividade' });
+    expect(req.request.body).toEqual({ motivo: 'falta detalhar a atividade', versao: 1 });
     req.flush({ id: 'a1' });
     await atualizar();
 
@@ -632,7 +640,12 @@ describe('Aprovacao', () => {
     botao('Aprovar selecionados').click();
     await atualizar();
     const aprovar = pedidoDeAprovar();
-    expect(aprovar.request.body).toEqual({ ids: ['a1', 'a3'] });
+    expect(aprovar.request.body).toEqual({
+      lancamentos: [
+        { id: 'a1', versao: 1 },
+        { id: 'a3', versao: 0 },
+      ],
+    });
     aprovar.flush({ aprovados: 2 });
     await atualizar();
     // A recarga depois da ação mantém o filtro.
@@ -881,6 +894,39 @@ describe('Aprovacao', () => {
     expect(texto(campo('.aprovacao__status'))).toBe('Lançamento alterado.');
     expect(document.activeElement).toBe(campo('#titulo-aprovacao'));
     expect(botao('Aprovar', linhas()[1]).disabled).toBe(false);
+  });
+
+  it('se o lançamento mudou, a edição fecha, a tela avisa e a fila traz os valores novos', async () => {
+    await montar();
+    await abrirEdicao(0);
+    pedidoDosItens('a1').flush([]);
+    const c = campo<HTMLTextAreaElement>('#edicao-justificativa');
+    c.value = 'Saída corrigida conforme a portaria';
+    c.dispatchEvent(new Event('input'));
+    botao('Salvar alteração').click();
+    await atualizar();
+    http
+      .expectOne((r) => r.url === '/api/aprovacao/a1' && r.method === 'PUT')
+      .flush({ codigo: 'AP_ALTERADO_AGORA', mensagem: 'Este lançamento foi alterado.' }, ERRO_422);
+    await atualizar();
+    const novo = { ...PENDENTES[0], minutos: 240, versao: 2 };
+    pedidoDosPendentes().flush(filaDe([novo, PENDENTES[1], PENDENTES[2]]));
+    await atualizar();
+    expect(el.querySelector('.linha-edicao')).toBeNull();
+    const alerta = campo('.aprovacao__erro[role="alert"]');
+    expect(texto(alerta)).toContain('Este lançamento foi alterado.');
+    expect(document.activeElement).toBe(alerta);
+    expect(botao('Aprovar', linhas()[0]).disabled).toBe(false);
+
+    // Aprovar de novo manda a versão que agora está na tela.
+    botao('Aprovar', linhas()[0]).click();
+    await atualizar();
+    const req = pedidoDeAprovar();
+    expect(req.request.body).toEqual({ lancamentos: [{ id: 'a1', versao: 2 }] });
+    req.flush({ aprovados: 1 });
+    await atualizar();
+    pedidoDosPendentes().flush(filaDe([PENDENTES[1], PENDENTES[2]]));
+    await atualizar();
   });
 
   it('cancelar a edição fecha e devolve o foco ao Editar da linha', async () => {

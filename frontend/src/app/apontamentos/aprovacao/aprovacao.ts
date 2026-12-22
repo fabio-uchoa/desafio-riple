@@ -377,22 +377,24 @@ export class Aprovacao {
   // ---- aprovar ----
 
   protected aprovarLinha(p: LancamentoDaFila): void {
-    this.aprovar([p.id], false);
+    this.aprovar([p], false);
   }
 
   protected aprovarSelecionados(): void {
     const marcados = this.selecionados();
     // Na ordem da fila, não na ordem dos cliques.
-    const ids = (this.lancamentos() ?? []).filter((p) => marcados.has(p.id)).map((p) => p.id);
-    this.aprovar(ids, true);
+    this.aprovar(
+      (this.lancamentos() ?? []).filter((p) => marcados.has(p.id)),
+      true,
+    );
   }
 
-  private aprovar(ids: string[], emLote: boolean): void {
-    if (this.ocupado() || ids.length === 0) return;
+  private aprovar(vistos: LancamentoDaFila[], emLote: boolean): void {
+    if (this.ocupado() || vistos.length === 0) return;
     const geracao = this.comecarAcao();
     this.aprovandoLote.set(emLote);
     this.api
-      .aprovar(ids)
+      .aprovar(vistos)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ aprovados }) => {
@@ -456,7 +458,7 @@ export class Aprovacao {
     const motivo = this.motivo.value.trim();
     const geracao = this.comecarAcao();
     this.api
-      .recusar(p.id, motivo)
+      .recusar(p, motivo)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -485,6 +487,12 @@ export class Aprovacao {
     this.fecharEdicao();
     this.erroAcao.set(null);
     this.terminarAcao('Lançamento alterado.');
+  }
+
+  /** O formulário mostrava valores velhos: fecha, e a tela avisa e traz os novos. */
+  protected edicaoDesatualizada(e: unknown): void {
+    this.fecharEdicao();
+    this.falharAcao(e);
   }
 
   protected cancelarEdicao(): void {
@@ -517,7 +525,7 @@ export class Aprovacao {
     this.focarDepois(['#titulo-aprovacao']);
   }
 
-  /** No 422 (já decidido em outra aba, por exemplo) a fila na tela está velha: recarrega. */
+  /** No 422 (já decidido ou alterado por outro gestor, por exemplo) a fila na tela está velha: recarrega. */
   private falharAcao(e: unknown): void {
     this.enviando.set(false);
     this.aprovandoLote.set(false);

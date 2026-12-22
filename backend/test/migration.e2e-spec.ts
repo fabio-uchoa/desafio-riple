@@ -309,6 +309,22 @@ describe('Migration da cadeia (e2e)', () => {
     });
   });
 
+  describe('exclusão de apontamento', () => {
+    it('apagar um lançamento com alterações é barrado, e só o recusado pode ser marcado', async () => {
+      const [{ acao }] = await ds.query(
+        `SELECT confdeltype AS acao FROM pg_constraint
+          WHERE conrelid = 'apontamentos_alteracoes'::regclass
+            AND confrelid = 'apontamentos'::regclass`,
+      );
+      expect(acao).toBe('a');
+      const [{ def }] = await ds.query(
+        `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+          WHERE conname = 'apontamentos_excluido_recusado'`,
+      );
+      expect(def).toContain('recusado');
+    });
+  });
+
   describe('papéis de exemplo', () => {
     async function pessoas(): Promise<Record<string, string>> {
       const [{ id: unidade }] = await ds.query(

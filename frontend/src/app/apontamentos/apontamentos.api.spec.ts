@@ -80,11 +80,21 @@ describe('AprovacaoApi', () => {
     expect(params.get('fim')).toBe('2026-12-31');
   });
 
-  it('aprovar: POST /api/aprovacao/aprovar com { ids }', () => {
-    api.aprovar(['a1', 'a2']).subscribe();
+  it('aprovar: POST /api/aprovacao/aprovar com o id e a versão de cada um', () => {
+    api
+      .aprovar([
+        { id: 'a1', versao: 0 },
+        { id: 'a2', versao: 2 },
+      ])
+      .subscribe();
     const req = http.expectOne('/api/aprovacao/aprovar');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ ids: ['a1', 'a2'] });
+    expect(req.request.body).toEqual({
+      lancamentos: [
+        { id: 'a1', versao: 0 },
+        { id: 'a2', versao: 2 },
+      ],
+    });
   });
 
   it('itens: GET /api/aprovacao/:id/itens', () => {
@@ -100,6 +110,7 @@ describe('AprovacaoApi', () => {
       saida: '16:30',
       atividade: 'Ajuste no relatório',
       justificativa: 'Saída corrigida conforme a portaria',
+      versao: 1,
     };
     api.editar('a1', corpo).subscribe();
     const req = http.expectOne('/api/aprovacao/a1');
@@ -107,10 +118,10 @@ describe('AprovacaoApi', () => {
     expect(req.request.body).toEqual(corpo);
   });
 
-  it('recusar: POST /api/aprovacao/:id/recusar com { motivo }', () => {
-    api.recusar('a1', 'Falta detalhar').subscribe();
+  it('recusar: POST /api/aprovacao/:id/recusar com o motivo e a versão', () => {
+    api.recusar({ id: 'a1', versao: 1 }, 'Falta detalhar').subscribe();
     const req = http.expectOne('/api/aprovacao/a1/recusar');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ motivo: 'Falta detalhar' });
+    expect(req.request.body).toEqual({ motivo: 'Falta detalhar', versao: 1 });
   });
 });

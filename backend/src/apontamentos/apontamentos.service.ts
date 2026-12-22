@@ -2,7 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { ROTULO_SITUACAO, type SituacaoOs } from '../ordens-servico/regras.js';
-import { ARVORE, foraDaUnidade, proprioLancamento } from './alcance.js';
+import {
+  ARVORE,
+  VERSAO,
+  alteradoAgora,
+  foraDaUnidade,
+  proprioLancamento,
+} from './alcance.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 import type { EdicaoGestor, EntradaApontamento } from './dto.js';
 import {
@@ -72,6 +78,7 @@ interface Foto {
 interface LancamentoDoGestor {
   pessoaId: string;
   situacao: SituacaoApontamento;
+  versao: number;
   osId: string;
   dentro: boolean;
   foto: Foto;
@@ -133,6 +140,7 @@ export class ApontamentosService {
   async doMes(p: PessoaAgindo, mes: string): Promise<LancamentosDoMes> {
     const params = [p.id, `${mes}-01`];
     const filtro = `a.pessoa_id = $1
+       AND a.excluido_em IS NULL
        AND a.data >= $2::date
        AND a.data < ($2::date + interval '1 month')`;
     const [totais]: LancamentosDoMes['totais'][] = await this.ds.query(
@@ -204,7 +212,7 @@ export class ApontamentosService {
   editar(
     g: PessoaAgindo,
     id: string,
-    { justificativa, ...e }: EdicaoGestor,
+    { justificativa, versao, ...e }: EdicaoGestor,
   ): Promise<{ id: string }> {
     const motivo = justificativa.trim();
     return this.ds.transaction(async (m) => {
@@ -227,14 +235,6 @@ export class ApontamentosService {
       ]);
       // Pode ter sido decidido, editado ou excluído enquanto esperava as travas.
       const atual = await this.doGestor(m, g, id);
-      // Outro gestor levou para uma terceira OS: ela não está travada, então não dá para seguir.
-      if (atual.osId !== osId) {
-        throw new ErroRegra(
-          'AP_ALTERADO_AGORA',
-          'Outra pessoa acabou de alterar este lançamento. Confira e tente de novo.',
-        );
-      }
-
       // RN-29: o recusado não muda, e isso vem antes da situação da OS.
       if (atual.situacao === 'recusado') {
         throw new ErroRegra(
@@ -242,6 +242,9 @@ export class ApontamentosService {
           'O lançamento está recusado e não pode ser editado: a pessoa exclui e lança de novo.',
         );
       }
+      // Alterado depois que o gestor abriu a tela (DN-31). Se foi para uma terceira OS, ela nem
+      // está travada.
+      if (atual.versao !== versao || atual.osId !== osId) throw alteradoAgora();
       await this.exigirOsAtiva(m, atual.osId);
       const antes = atual.foto;
       if (
@@ -281,12 +284,15 @@ export class ApontamentosService {
     });
   }
 
-  /** A pessoa exclui só o próprio lançamento recusado, em qualquer situação da OS (DN-30). */
+  /**
+   * A pessoa exclui só o próprio lançamento recusado, em qualquer situação da OS (DN-30). Ele sai
+   * das telas, mas fica no banco com o motivo da recusa e as alterações (DN-32).
+   */
   excluir(p: PessoaAgindo, id: string): Promise<void> {
     return this.ds.transaction(async (m) => {
       const linhas: { situacao: SituacaoApontamento }[] = await m.query(
         `SELECT situacao FROM apontamentos
-          WHERE id = $1 AND pessoa_id = $2
+          WHERE id = $1 AND pessoa_id = $2 AND excluido_em IS NULL
             FOR UPDATE`,
         [id, p.id],
       );
@@ -298,7 +304,10 @@ export class ApontamentosService {
           `O lançamento está ${situacao} e não pode ser excluído: só o recusado.`,
         );
       }
-      await m.query('DELETE FROM apontamentos WHERE id = $1', [id]);
+      await m.query(
+        'UPDATE apontamentos SET excluido_em = now() WHERE id = $1',
+        [id],
+      );
     });
   }
 
@@ -319,6 +328,7 @@ export class ApontamentosService {
       `${ARVORE}
        SELECT a.pessoa_id AS "pessoaId",
               a.situacao,
+              ${VERSAO} AS versao,
               o.id AS "osId",
               (o.unidade_id IN (SELECT id FROM arvore)) AS dentro,
               json_build_object(
@@ -334,7 +344,7 @@ export class ApontamentosService {
          JOIN itens_os io ON io.id = a.item_os_id
          JOIN ordens_servico o ON o.id = io.os_id
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
-        WHERE a.id = $2`,
+        WHERE a.id = $2 AND a.excluido_em IS NULL`,
       [g.unidadeId, id],
     );
     if (linhas.length === 0) throw this.naoEncontrado();

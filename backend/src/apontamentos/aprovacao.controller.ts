@@ -55,7 +55,7 @@ export class AprovacaoController {
   ) {
     return this.aprovacao.aprovar(
       await pessoaDaConta(this.ds, usuario),
-      corpo.ids,
+      corpo.lancamentos,
     );
   }
 
@@ -69,7 +69,7 @@ export class AprovacaoController {
     return this.aprovacao.recusar(
       await pessoaDaConta(this.ds, usuario),
       id,
-      corpo.motivo,
+      corpo,
     );
   }
 

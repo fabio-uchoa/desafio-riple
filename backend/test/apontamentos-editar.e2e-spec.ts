@@ -130,11 +130,11 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
 
   const lancar = (corpo: object, pessoa = carla) =>
     comoPessoa(pessoa).post('/api/apontamentos').send(corpo);
-  // Quem edita é o gestor, com a justificativa.
+  // Quem edita é o gestor, com a justificativa e a versão que ele viu: 0 é o nunca alterado.
   const editar = (id: string, corpo: object, pessoa = ana) =>
     comoPessoa(pessoa)
       .put(`/api/aprovacao/${id}`)
-      .send({ justificativa: JUSTIFICATIVA, ...corpo });
+      .send({ versao: 0, justificativa: JUSTIFICATIVA, ...corpo });
   const excluir = (id: string, pessoa = carla) =>
     comoPessoa(pessoa).delete(`/api/apontamentos/${id}`);
 
@@ -227,14 +227,24 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     // Passar do saldo continua recusado.
     const res = await editar(
       id,
-      entrada({ itemOsId: itemD, entrada: '08:00', saida: '16:16' }),
+      entrada({
+        itemOsId: itemD,
+        entrada: '08:00',
+        saida: '16:16',
+        versao: 1,
+      }),
     );
     expect(res.status).toBe(422);
     expect(res.body.codigo).toBe('AP_SEM_SALDO');
     // O tamanho exato do saldo cabe.
     await editar(
       id,
-      entrada({ itemOsId: itemD, entrada: '08:00', saida: '16:15' }),
+      entrada({
+        itemOsId: itemD,
+        entrada: '08:00',
+        saida: '16:15',
+        versao: 1,
+      }),
     ).expect(200);
   });
 
@@ -290,7 +300,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     await editar(id, entrada({ entrada: '10:30', saida: '12:30' })).expect(200);
     const res = await editar(
       id,
-      entrada({ entrada: '09:59', saida: '12:00' }),
+      entrada({ versao: 1, entrada: '09:59', saida: '12:00' }),
     ).expect(422);
     expect(res.body.codigo).toBe('AP_HORARIO_SOBREPOSTO');
     expect(await linha(id)).toMatchObject({
@@ -497,6 +507,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
           entrada: '09:00',
           saida: '11:00',
           atividade: 'Codificação',
+          versao: 1,
           justificativa: 'A pessoa saiu uma hora mais tarde.',
         }),
       ).expect(200);
@@ -558,6 +569,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
         id,
         entrada({
           saida: '11:00',
+          versao: 1,
           justificativa: 'A pessoa saiu uma hora mais tarde.',
         }),
       ).expect(200);
@@ -658,7 +670,11 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
 
   it('aprovar e recusar esperam a troca de item em curso e valem para o lançamento novo', async () => {
     const decisoes = [
-      { sufixo: '', corpo: { motivo: 'Falta detalhar' }, situacao: 'recusado' },
+      {
+        sufixo: '',
+        corpo: { motivo: 'Falta detalhar', versao: 0 },
+        situacao: 'recusado',
+      },
       { sufixo: 'aprovar', corpo: {}, situacao: 'aprovado' },
     ];
     for (const [i, d] of decisoes.entries()) {
@@ -671,7 +687,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
           (d.sufixo === 'aprovar'
             ? comoPessoa(ana)
                 .post('/api/aprovacao/aprovar')
-                .send({ ids: [id] })
+                .send({ lancamentos: [{ id, versao: 0 }] })
             : comoPessoa(ana).post(`/api/aprovacao/${id}/recusar`).send(d.corpo)
           ).then((r) => r),
       );
@@ -696,9 +712,54 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     expect(res.body).toEqual({
       codigo: 'AP_ALTERADO_AGORA',
       mensagem:
-        'Outra pessoa acabou de alterar este lançamento. Confira e tente de novo.',
+        'Este lançamento foi alterado depois que você abriu a tela. Confira os valores novos e tente de novo.',
     });
     expect(await alteracoes(id)).toHaveLength(0);
+  });
+
+  it('quem editou a versão velha não grava por cima da edição do outro gestor', async () => {
+    const id = await lancado({ saida: '09:00' });
+    await editar(id, entrada({ saida: '10:00' })).expect(200);
+    const res = await editar(id, entrada({ saida: '11:00' })).expect(422);
+    expect(res.body.codigo).toBe('AP_ALTERADO_AGORA');
+    expect((await linha(id)).minutos).toBe(120);
+    expect(await alteracoes(id)).toHaveLength(1);
+    await editar(id, entrada({ saida: '11:00', versao: 1 })).expect(200);
+    await editar(id, entrada({ versao: undefined })).expect(400);
+  });
+
+  it('duas edições do mesmo lançamento ao mesmo tempo: só a primeira grava', async () => {
+    const id = await lancado({ saida: '09:00' });
+    const respostas = await cruzar('apontamentos', () =>
+      ['10:00', '11:00'].map((saida) =>
+        editar(id, entrada({ saida })).then((r) => r),
+      ),
+    );
+    expect(respostas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      200, 422,
+    ]);
+    expect(respostas.find((r) => r.status === 422)!.body.codigo).toBe(
+      'AP_ALTERADO_AGORA',
+    );
+    expect(await alteracoes(id)).toHaveLength(1);
+  });
+
+  it('aprovar que esperou uma edição em curso não aprova o valor novo sem o gestor ver', async () => {
+    const id = await lancado({ saida: '09:00' });
+    const res = await mudarEnquantoEspera(
+      'SELECT 1 FROM apontamentos FOR UPDATE',
+      `INSERT INTO apontamentos_alteracoes
+         (apontamento_id, alterado_por, justificativa, antes, depois)
+       VALUES ($1, $2, $3, '{}', '{}')`,
+      [id, ana, JUSTIFICATIVA],
+      () =>
+        comoPessoa(ana)
+          .post('/api/aprovacao/aprovar')
+          .send({ lancamentos: [{ id, versao: 0 }] })
+          .then((r) => r),
+    );
+    expect(res.body.codigo).toBe('AP_ALTERADO_AGORA');
+    expect((await linha(id)).situacao).toBe('pendente');
   });
 
   it('emoji conta como um caractere na justificativa', async () => {
@@ -706,7 +767,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     const com = (justificativa: string) =>
       comoPessoa(ana)
         .put(`/api/aprovacao/${id}`)
-        .send({ ...entrada({ saida: '10:00' }), justificativa });
+        .send({ ...entrada({ saida: '10:00' }), versao: 0, justificativa });
     const res = await com(`${'x'.repeat(18)}\u{1F600}`).expect(422);
     expect(res.body.codigo).toBe('AP_JUSTIFICATIVA_CURTA');
     await com(`${'x'.repeat(19)}\u{1F600}`).expect(200);
@@ -782,15 +843,78 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     expect(await consumoMinutos(itemA)).toBe(60);
   });
 
-  it('exclui o recusado que o gestor tinha alterado, com o registro', async () => {
+  it('exclui o recusado que o gestor tinha alterado, e o histórico fica guardado', async () => {
     const id = await lancado();
     await editar(id, entrada({ saida: '09:00' })).expect(200);
     await decidir(id, 'recusado');
     await excluir(id, ids['Bruno Lima']).expect(404);
+    expect((await linha(id)).excluido_em).toBeNull();
     await excluir(id).expect(204);
-    expect(await linha(id)).toBeUndefined();
-    expect(await alteracoes(id)).toHaveLength(0);
+    expect(await linha(id)).toMatchObject({
+      situacao: 'recusado',
+      minutos: 60,
+      motivo_recusa: 'Falta detalhar.',
+      decidido_por: ana,
+      excluido_em: expect.any(Date),
+    });
+    expect(await alteracoes(id)).toMatchObject([
+      { alterado_por: ana, justificativa: JUSTIFICATIVA },
+    ]);
+  });
+
+  it('o excluído some para a pessoa e para o gestor, como se não existisse', async () => {
+    const id = await lancado({ saida: '09:00' });
+    await decidir(id, 'recusado');
+    const doMes = async () =>
+      (
+        await comoPessoa(carla)
+          .get('/api/apontamentos')
+          .query({ mes: '2026-12' })
+          .expect(200)
+      ).body;
+    expect((await doMes()).totais.recusados).toBe(60);
+    await excluir(id).expect(204);
+    const mes = await doMes();
+    expect(mes.lancamentos).toEqual([]);
+    expect(mes.totais.recusados).toBe(0);
+
     await excluir(id).expect(404);
+    const gestor = comoPessoa(ana);
+    await gestor.get(`/api/aprovacao/${id}/itens`).expect(404);
+    await editar(id, entrada({ saida: '10:00' })).expect(404);
+    await gestor
+      .post(`/api/aprovacao/${id}/recusar`)
+      .send({ motivo: 'Outro motivo', versao: 0 })
+      .expect(404);
+    const res = await gestor
+      .post('/api/aprovacao/aprovar')
+      .send({ lancamentos: [{ id, versao: 0 }] })
+      .expect(422);
+    expect(res.body.codigo).toBe('AP_LANCAMENTO_INEXISTENTE');
+    // O horário fica livre para lançar de novo.
+    await lancado({ saida: '09:00' });
+  });
+
+  it('o excluído não prende a alocação nem a vigência, só o item na OS', async () => {
+    const id = await lancado({ data: '2026-12-20' });
+    await decidir(id, 'recusado');
+    await excluir(id).expect(204);
+    await http()
+      .put(`/api/ordens-servico/${osId}`)
+      .send({ ...base(), vigenciaFim: '2026-12-10' })
+      .expect(200);
+    await http()
+      .delete(`/api/ordens-servico/${osId}/itens/${itemA}/alocacoes/${carla}`)
+      .expect(204);
+    const res = await http()
+      .put(`/api/ordens-servico/${osId}`)
+      .send({ ...base(), itens: [base().itens[1]] })
+      .expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_ITEM_COM_APONTAMENTOS',
+      mensagem:
+        'O item "Analista de Sistemas" tem lançamentos excluídos guardados no histórico e não pode sair da OS.',
+    });
   });
 
   it('exclui recusado com a OS suspensa', async () => {
@@ -798,7 +922,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     await decidir(id, 'recusado');
     await situacaoDaOs('suspensa');
     await excluir(id).expect(204);
-    expect(await linha(id)).toBeUndefined();
+    expect((await linha(id)).excluido_em).not.toBeNull();
   });
 
   it('excluir aprovado responde AP_NAO_EXCLUIVEL', async () => {

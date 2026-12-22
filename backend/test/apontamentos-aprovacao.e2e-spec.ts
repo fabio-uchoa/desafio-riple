@@ -128,10 +128,16 @@ describe('Aprovação pelo gestor (e2e)', () => {
       .query({ situacao: 'pendente', ...filtros });
   const ids = (res: request.Response) =>
     res.body.lancamentos.map((l: { id: string }) => l.id);
+  // `versao` é o número de alterações que o gestor viu na fila: 0 no que nunca mudou.
+  const comVersao = (ids: string[], versao = 0) => ({
+    lancamentos: ids.map((id) => ({ id, versao })),
+  });
   const aprovar = (pessoa: string, ids: string[]) =>
-    comoPessoa(pessoa).post('/api/aprovacao/aprovar').send({ ids });
-  const recusar = (pessoa: string, id: string, motivo: string) =>
-    comoPessoa(pessoa).post(`/api/aprovacao/${id}/recusar`).send({ motivo });
+    comoPessoa(pessoa).post('/api/aprovacao/aprovar').send(comVersao(ids));
+  const recusar = (pessoa: string, id: string, motivo: string, versao = 0) =>
+    comoPessoa(pessoa)
+      .post(`/api/aprovacao/${id}/recusar`)
+      .send({ motivo, versao });
   const situacao = async (id: string) =>
     (
       await ds.query(
@@ -149,6 +155,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
         entrada: '10:00',
         saida: '12:00',
         minutos: 120,
+        versao: 0,
         pessoa: { id: bruno, nome: 'Bruno Lima' },
         itemOsId: itemA,
         os: { id: osId, numero: '1/2026', situacao: 'ativa' },
@@ -284,8 +291,10 @@ describe('Aprovação pelo gestor (e2e)', () => {
       cliente().get('/api/aprovacao?situacao=pendente'),
       cliente()
         .post('/api/aprovacao/aprovar')
-        .send({ ids: [p1] }),
-      cliente().post(`/api/aprovacao/${p1}/recusar`).send({ motivo: 'M' }),
+        .send(comVersao([p1])),
+      cliente()
+        .post(`/api/aprovacao/${p1}/recusar`)
+        .send({ motivo: 'M', versao: 0 }),
     ];
     const nada = async () =>
       expect((await situacao(p1)).situacao).toBe('pendente');
@@ -416,6 +425,89 @@ describe('Aprovação pelo gestor (e2e)', () => {
       expect(res.body.codigo).toBe('AP_FORA_DA_UNIDADE');
     });
   });
+
+  describe('lançamento alterado com a tela aberta', () => {
+    const alterar = (id: string) =>
+      ds.query(
+        `INSERT INTO apontamentos_alteracoes
+           (apontamento_id, alterado_por, justificativa, antes, depois)
+         VALUES ($1, $2, 'Horário conferido no registro.', '{}', '{}')`,
+        [id, ana],
+      );
+
+    it('a fila diz a versão, que sobe a cada alteração', async () => {
+      await alterar(p1);
+      await alterar(p1);
+      const res = await fila(ana).expect(200);
+      const versoes = Object.fromEntries(
+        res.body.lancamentos.map((l: { id: string; versao: number }) => [
+          l.id,
+          l.versao,
+        ]),
+      );
+      expect(versoes).toEqual({ [p1]: 2, [p2]: 0, [p3]: 0 });
+    });
+
+    it('aprovar avisa de quem é o lançamento, e nenhum do lote muda', async () => {
+      await alterar(p1);
+      const res = await aprovar(ana, [p2, p1]).expect(422);
+      expect(res.body).toEqual({
+        codigo: 'AP_ALTERADO_AGORA',
+        mensagem:
+          'Foi alterado depois que você abriu a tela: Carla Dias em 03/12. Nada foi aprovado: confira os valores novos e aprove de novo.',
+      });
+      for (const id of [p1, p2]) {
+        expect((await situacao(id)).situacao).toBe('pendente');
+      }
+      await comoPessoa(ana)
+        .post('/api/aprovacao/aprovar')
+        .send({
+          lancamentos: [
+            { id: p2, versao: 0 },
+            { id: p1, versao: 1 },
+          ],
+        })
+        .expect(200);
+    });
+
+    it('com vários alterados, cita três e conta os demais', async () => {
+      const p4 = await inserirApontamento(ds, {
+        pessoaId: carla,
+        itemOsId: itemA,
+        data: '2026-12-04',
+        minutos: 30,
+      });
+      for (const id of [p1, p2, p3, p4]) await alterar(id);
+      const res = await aprovar(ana, [p1, p2, p3, p4]).expect(422);
+      expect(res.body.mensagem).toBe(
+        'Foram alterados depois que você abriu a tela: Bruno Lima em 01/12, Carla Dias em 02/12, Carla Dias em 03/12 e mais 1. Nada foi aprovado: confira os valores novos e aprove de novo.',
+      );
+    });
+
+    it('recusar também avisa e não recusa', async () => {
+      await alterar(p1);
+      const res = await recusar(ana, p1, 'Motivo').expect(422);
+      expect(res.body).toEqual({
+        codigo: 'AP_ALTERADO_AGORA',
+        mensagem:
+          'Este lançamento foi alterado depois que você abriu a tela. Confira os valores novos e tente de novo.',
+      });
+      expect((await situacao(p1)).situacao).toBe('pendente');
+      await recusar(ana, p1, 'Motivo', 1).expect(200);
+    });
+
+    it('sem a versão, aprovar e recusar respondem 400', async () => {
+      await comoPessoa(ana)
+        .post('/api/aprovacao/aprovar')
+        .send({ lancamentos: [{ id: p1 }] })
+        .expect(400);
+      await comoPessoa(ana)
+        .post(`/api/aprovacao/${p1}/recusar`)
+        .send({ motivo: 'Motivo' })
+        .expect(400);
+    });
+  });
+
   describe('lançamentos da própria conta', () => {
     let gestoraCarla: string;
 
@@ -449,7 +541,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
     it('aprovar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {
       const res = await como()
         .post('/api/aprovacao/aprovar')
-        .send({ ids: [p2, p1] })
+        .send(comVersao([p2, p1]))
         .expect(422);
       expect(res.body).toEqual({
         codigo: 'AP_PROPRIO_LANCAMENTO',
@@ -462,7 +554,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
     it('recusar o próprio lançamento responde AP_PROPRIO_LANCAMENTO e nada muda', async () => {
       const res = await como()
         .post(`/api/aprovacao/${p1}/recusar`)
-        .send({ motivo: 'Motivo' })
+        .send({ motivo: 'Motivo', versao: 0 })
         .expect(422);
       expect(res.body.codigo).toBe('AP_PROPRIO_LANCAMENTO');
       expect(await situacao(p1)).toMatchObject({
@@ -474,7 +566,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
     it('o id inexistente vem antes do próprio lançamento no lote', async () => {
       const res = await como()
         .post('/api/aprovacao/aprovar')
-        .send({ ids: [p1, INEXISTENTE] })
+        .send(comVersao([p1, INEXISTENTE]))
         .expect(422);
       expect(res.body.codigo).toBe('AP_LANCAMENTO_INEXISTENTE');
     });
@@ -482,7 +574,7 @@ describe('Aprovação pelo gestor (e2e)', () => {
     it('o lançamento de outra pessoa continua aprovável', async () => {
       await como()
         .post('/api/aprovacao/aprovar')
-        .send({ ids: [p2] })
+        .send(comVersao([p2]))
         .expect(200);
       expect((await situacao(p2)).situacao).toBe('aprovado');
     });

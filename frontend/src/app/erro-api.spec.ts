@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { mensagemDeErro } from './erro-api';
+import { codigoDeErro, mensagemDeErro } from './erro-api';
 
 describe('mensagemDeErro', () => {
   it('avisa de falha de rede quando o status é 0', () => {
@@ -21,5 +21,15 @@ describe('mensagemDeErro', () => {
     );
     expect(mensagemDeErro(new Error('x'))).toBe('Ocorreu um erro inesperado. Tente de novo.');
     expect(mensagemDeErro(null)).toBe('Ocorreu um erro inesperado. Tente de novo.');
+  });
+});
+
+describe('codigoDeErro', () => {
+  it('devolve o código da regra e null para o resto', () => {
+    const com = (error: unknown) => new HttpErrorResponse({ status: 422, error });
+    expect(codigoDeErro(com({ codigo: 'AP_SEM_SALDO', mensagem: 'x' }))).toBe('AP_SEM_SALDO');
+    expect(codigoDeErro(com({ codigo: 7 }))).toBeNull();
+    expect(codigoDeErro(com(null))).toBeNull();
+    expect(codigoDeErro(new Error('x'))).toBeNull();
   });
 });

@@ -58,6 +58,8 @@ export interface EntradaLancamento {
 /** Corpo da edição pelo gestor. */
 export interface EntradaEdicao extends EntradaLancamento {
   justificativa: string;
+  /** A versão que o formulário mostrou. */
+  versao: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -92,11 +94,16 @@ export interface LancamentoDaFila {
   saida: string | null;
   minutos: number;
   atividade: string;
+  /** Quantas vezes já foi alterado: volta nas ações, e o servidor avisa se mudou. */
+  versao: number;
   pessoa: { id: string; nome: string };
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
 }
+
+/** O lançamento como a tela o mostrou. */
+export type LancamentoVisto = Pick<LancamentoDaFila, 'id' | 'versao'>;
 
 /** Filtros da tela do gestor; texto vazio não filtra. */
 export interface FiltrosFila {
@@ -126,13 +133,14 @@ export class AprovacaoApi {
     return this.http.get<Fila>(this.base, { params });
   }
 
-  /** Tudo ou nada: se um dos ids não pode ser aprovado, nenhum é (422). */
-  aprovar(ids: string[]): Observable<{ aprovados: number }> {
-    return this.http.post<{ aprovados: number }>(`${this.base}/aprovar`, { ids });
+  /** Tudo ou nada: se um não pode ser aprovado, ou mudou desde que foi visto, nenhum é (422). */
+  aprovar(vistos: LancamentoVisto[]): Observable<{ aprovados: number }> {
+    const lancamentos = vistos.map(({ id, versao }) => ({ id, versao }));
+    return this.http.post<{ aprovados: number }>(`${this.base}/aprovar`, { lancamentos });
   }
 
-  recusar(id: string, motivo: string): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo });
+  recusar({ id, versao }: LancamentoVisto, motivo: string): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo, versao });
   }
 
   /** Itens para onde o lançamento pode ir: os da pessoa dona, nas OS que o gestor alcança. */

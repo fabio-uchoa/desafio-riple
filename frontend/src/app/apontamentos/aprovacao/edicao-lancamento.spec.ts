@@ -16,6 +16,7 @@ const LANCAMENTO: LancamentoDaFila = {
   saida: '16:30',
   minutos: 450,
   atividade: 'Ajuste no relatório de horas',
+  versao: 1,
   pessoa: { id: 'p3', nome: 'Carla Dias' },
   itemOsId: 'i1',
   os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
@@ -142,6 +143,7 @@ describe('EdicaoLancamento', () => {
       saida: '17:00',
       atividade: 'Ajuste no relatório de horas',
       justificativa: MOTIVO,
+      versao: 1,
     });
     expect(botao('Cancelar').disabled).toBe(true);
     expect(fixture.componentInstance.salvando()).toBe(true);
@@ -219,6 +221,26 @@ describe('EdicaoLancamento', () => {
     preencher('#edicao-saida', '17:00');
     await atualizar();
     expect(el.querySelector('form [role="alert"]')).toBeNull();
+  });
+
+  it('a fila recarregou com o formulário aberto: vale a versão que o formulário mostrou', async () => {
+    await montar();
+    let avisos = 0;
+    fixture.componentInstance.desatualizado.subscribe(() => avisos++);
+    fixture.componentRef.setInput('lancamento', { ...LANCAMENTO, saida: '12:00', versao: 2 });
+    await atualizar();
+    preencher('#edicao-saida', '20:00');
+    preencher('#edicao-justificativa', MOTIVO);
+    await salvar();
+    const req = pedidoDeSalvar();
+    expect(req.request.body.versao).toBe(1);
+    req.flush(
+      { codigo: 'AP_ALTERADO_AGORA', mensagem: 'Este lançamento foi alterado.' },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    await atualizar();
+    expect(avisos).toBe(1);
+    expect(salvos).toBe(0);
   });
 
   it('antes de os itens chegarem, o item atual já está no seletor; se falham, dá para tentar de novo', async () => {

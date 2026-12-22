@@ -432,7 +432,9 @@ export class OrdensServicoService {
       if (!osEditavel(os.situacao)) throw naoEditavel();
       await itemDaOs(m, id, itemOsId);
       const comLancamento: unknown[] = await m.query(
-        'SELECT 1 FROM apontamentos WHERE item_os_id = $1 AND pessoa_id = $2 LIMIT 1',
+        `SELECT 1 FROM apontamentos
+          WHERE item_os_id = $1 AND pessoa_id = $2 AND excluido_em IS NULL
+          LIMIT 1`,
         [itemOsId, pessoaId],
       );
       if (comLancamento.length > 0) {
@@ -696,32 +698,43 @@ async function gravarItens(
   );
 }
 
-/** DN-17: item com lançamento não sai da OS, e a vigência nova tem de conter todos os lançamentos. */
+/**
+ * DN-17: item com lançamento não sai da OS, e a vigência nova tem de conter todos os lançamentos.
+ * O excluído ainda aponta para o item e por isso o prende (DN-32), mas não limita a vigência.
+ */
 async function validarLancamentosNaEdicao(
   m: Consulta,
   osId: string,
   e: EntradaOs,
 ): Promise<void> {
-  const itemComLancamento: { perfil: string }[] = await m.query(
-    `SELECT ic.perfil
+  const itemComLancamento: { perfil: string; visivel: boolean }[] =
+    await m.query(
+      `SELECT ic.perfil, bool_or(a.excluido_em IS NULL) AS visivel
        FROM itens_os io
+       JOIN apontamentos a ON a.item_os_id = io.id
        JOIN itens_contrato ic ON ic.id = io.item_contrato_id
       WHERE io.os_id = $1
         AND io.item_contrato_id <> ALL($2::uuid[])
-        AND EXISTS (SELECT 1 FROM apontamentos a WHERE a.item_os_id = io.id)
+      GROUP BY io.id, ic.perfil
+      ORDER BY visivel DESC
       LIMIT 1`,
-    [osId, e.itens.map((i) => i.itemContratoId)],
-  );
+      [osId, e.itens.map((i) => i.itemContratoId)],
+    );
   if (itemComLancamento.length > 0) {
+    const { perfil, visivel } = itemComLancamento[0];
+    const motivo = visivel
+      ? 'tem horas lançadas'
+      : 'tem lançamentos excluídos guardados no histórico';
     throw new ErroRegra(
       'OS_ITEM_COM_APONTAMENTOS',
-      `O item "${itemComLancamento[0].perfil}" tem horas lançadas e não pode sair da OS.`,
+      `O item "${perfil}" ${motivo} e não pode sair da OS.`,
     );
   }
   const fora: unknown[] = await m.query(
     `SELECT 1
        FROM apontamentos a JOIN itens_os io ON io.id = a.item_os_id
-      WHERE io.os_id = $1 AND (a.data < $2::date OR a.data > $3::date)
+      WHERE io.os_id = $1 AND a.excluido_em IS NULL
+        AND (a.data < $2::date OR a.data > $3::date)
       LIMIT 1`,
     [osId, e.vigenciaInicio, e.vigenciaFim],
   );
