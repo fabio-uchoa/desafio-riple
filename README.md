@@ -74,7 +74,7 @@ As migrations rodam sozinhas ao subir. Como ainda não há login, quem tiver o e
 
 Ainda não há login: toda tela age como administrador. Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
 
-Ainda não existe apontamento, então as horas consumidas valem 0 em toda OS e as barras de consumo aparecem vazias.
+O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Há lançamentos de exemplo nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96:00 h consumidas de 127,25 h, 75%, em atenção.
 
 ### Telas
 
@@ -106,7 +106,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/contratos` | Contratos com fornecedor, vigência e itens, com as horas ainda disponíveis em cada item |
 | `GET /api/projetos` | Projetos com as ESPs e o saldo disponível de cada uma |
 | `GET /api/unidades` | Unidades com a unidade-mãe |
-| `GET /api/pessoas` | Pessoas com a unidade de lotação |
+| `GET /api/pessoas` | Pessoas com a unidade de lotação e o papel (gestor ou alocada). Não exige o cabeçalho `X-Pessoa-Id` |
 | `GET /api/ordens-servico` | Lista de OS, com vigência e totais de horas e valor |
 | `GET /api/ordens-servico/:id` | Detalhe da OS, com itens, pessoas alocadas e a parte da OS em cada item de contrato e na ESP (esta OS, outras OS e livre) |
 | `POST /api/ordens-servico` | Cria a OS e compromete o valor na ESP |
@@ -115,6 +115,16 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/ordens-servico/:id/pessoas-elegiveis` | Pessoas que podem ser alocadas na OS |
 | `POST /api/ordens-servico/:id/itens/:itemOsId/alocacoes` | Aloca uma pessoa num item |
 | `DELETE /api/ordens-servico/:id/itens/:itemOsId/alocacoes/:pessoaId` | Remove a alocação |
+| `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa está alocada, com o saldo de cada um (alocada) |
+| `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa, com totais por situação (alocada) |
+| `POST /api/apontamentos` | Lança horas (em minutos) num item (alocada) |
+| `PUT /api/apontamentos/:id` | Edita um lançamento pendente ou recusado (alocada) |
+| `DELETE /api/apontamentos/:id` | Exclui um lançamento pendente ou recusado (alocada) |
+| `GET /api/aprovacao/pendentes` | Lançamentos pendentes das OS da unidade do gestor e das abaixo dela (gestor) |
+| `POST /api/aprovacao/aprovar` | Aprova um lote de lançamentos, tudo ou nada (gestor) |
+| `POST /api/aprovacao/:id/recusar` | Recusa um lançamento, com motivo obrigatório (gestor) |
+
+As rotas de `/api/apontamentos` e `/api/aprovacao` pedem o cabeçalho `X-Pessoa-Id` com o id de uma pessoa de `/api/pessoas`. Ele diz quem age e qual é o papel dela: sem o cabeçalho a resposta é 401, e com o papel errado é 403. É uma simulação de perfil, não é segurança. As rotas de OS, de consultas e de saúde seguem sem o cabeçalho.
 
 Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400 e registro inexistente responde 404.
 

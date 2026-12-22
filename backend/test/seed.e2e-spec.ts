@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { semearComOrdens } from '../src/database/seed.js';
+import { AprovacaoService } from '../src/apontamentos/aprovacao.service.js';
+import type { PessoaAgindo } from '../src/perfis/agindo.js';
 import { criarApp } from './helpers/app.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -116,5 +118,69 @@ describe('Dados de exemplo (e2e)', () => {
       { nome: 'Carla Dias', papel: 'alocada' },
       { nome: 'Diego Alves', papel: 'gestor' },
     ]);
+  });
+
+  async function pessoa(nome: string): Promise<PessoaAgindo> {
+    const l: {
+      id: string;
+      nome: string;
+      papel: PessoaAgindo['papel'];
+      unidadeId: string;
+    }[] = await ds.query(
+      `SELECT id, nome, papel, unidade_id AS "unidadeId" FROM pessoas WHERE nome = $1`,
+      [nome],
+    );
+    return l[0];
+  }
+
+  async function situacoes(nome: string) {
+    const l: { situacao: string; n: number }[] = await ds.query(
+      `SELECT a.situacao, count(*)::int AS n FROM apontamentos a
+         JOIN pessoas p ON p.id = a.pessoa_id
+        WHERE p.nome = $1 GROUP BY a.situacao ORDER BY a.situacao`,
+      [nome],
+    );
+    return Object.fromEntries(l.map((x) => [x.situacao, x.n]));
+  }
+
+  it('situações dos lançamentos', async () => {
+    await semearComOrdens(ds);
+    expect(await situacoes('Carla Dias')).toEqual({
+      aprovado: 10,
+      pendente: 2,
+      recusado: 1,
+    });
+    expect(await situacoes('Bruno Lima')).toEqual({ aprovado: 1, pendente: 3 });
+  });
+
+  it('a OS 2/2026 fica com 96.000000 consumidas', async () => {
+    await semearComOrdens(ds);
+    const l: { c: string }[] = await ds.query(
+      `SELECT sum(c.minutos / 60.0)::numeric(15,6)::text AS c
+         FROM consumo_itens_os c
+         JOIN itens_os io ON io.id = c.item_os_id
+         JOIN ordens_servico o ON o.id = io.os_id
+        WHERE o.numero = '2/2026'`,
+    );
+    expect(l[0].c).toBe('96.000000');
+  });
+
+  it('Ana vê 5 pendentes e Diego nenhum', async () => {
+    await semearComOrdens(ds);
+    const servico = new AprovacaoService(ds);
+    expect(await servico.pendentes(await pessoa('Ana Souza'))).toHaveLength(5);
+    expect(await servico.pendentes(await pessoa('Diego Alves'))).toHaveLength(
+      0,
+    );
+  });
+
+  it('o seed roda duas vezes seguidas sem erro', async () => {
+    await semearComOrdens(ds);
+    await semearComOrdens(ds);
+    expect(await situacoes('Carla Dias')).toEqual({
+      aprovado: 10,
+      pendente: 2,
+      recusado: 1,
+    });
   });
 });

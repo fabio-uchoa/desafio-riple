@@ -1,6 +1,9 @@
 import { DataSource } from 'typeorm';
 import { OrdensServicoService } from '../ordens-servico/ordens-servico.service.js';
 import type { EntradaOs } from '../ordens-servico/dto.js';
+import { ApontamentosService } from '../apontamentos/apontamentos.service.js';
+import { AprovacaoService } from '../apontamentos/aprovacao.service.js';
+import type { PessoaAgindo } from '../perfis/agindo.js';
 
 const TABELAS = [
   'apontamentos',
@@ -30,6 +33,7 @@ export async function semear(ds: DataSource): Promise<void> {
 export async function semearComOrdens(ds: DataSource): Promise<void> {
   const ids = await semearCadeia(ds);
   await semearOrdens(ds, ids);
+  await semearApontamentos(ds);
 }
 
 interface IdsCadeia {
@@ -311,4 +315,112 @@ async function semearOrdens(ds: DataSource, ids: IdsCadeia): Promise<void> {
     }
     if (o.depois) await servico.mudarSituacao(osId, o.depois);
   }
+}
+
+const ATIVIDADES_CARLA = [
+  'Ajuste no relatório de horas',
+  'Correção de validação no formulário',
+  'Levantamento de requisitos da tela de consulta',
+  'Revisão do modelo de dados',
+  'Testes de regressão do cadastro',
+  'Documentação do fluxo de aprovação',
+];
+
+async function pessoaAgindo(
+  ds: DataSource,
+  nome: string,
+): Promise<PessoaAgindo> {
+  const linhas: PessoaAgindo[] = await ds.query(
+    `SELECT id, nome, papel, unidade_id AS "unidadeId" FROM pessoas WHERE nome = $1`,
+    [nome],
+  );
+  return linhas[0];
+}
+
+async function itemDaOs(
+  ds: DataSource,
+  numero: string,
+  perfil: string,
+): Promise<string> {
+  const linhas: Linha[] = await ds.query(
+    `SELECT io.id FROM itens_os io
+       JOIN ordens_servico o ON o.id = io.os_id
+       JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+      WHERE o.numero = $1 AND ic.perfil = $2`,
+    [numero, perfil],
+  );
+  return linhas[0].id;
+}
+
+// Lançamentos de exemplo nas três situações, pelos mesmos serviços da API.
+async function semearApontamentos(ds: DataSource): Promise<void> {
+  const lancamentos = new ApontamentosService(ds);
+  const aprovacao = new AprovacaoService(ds);
+  const ana = await pessoaAgindo(ds, 'Ana Souza');
+  const carla = await pessoaAgindo(ds, 'Carla Dias');
+  const bruno = await pessoaAgindo(ds, 'Bruno Lima');
+
+  // Carla: 12 dias úteis de 8 h, de 30/11 a 15/12/2026.
+  const analista = await itemDaOs(ds, '2/2026', 'Analista de Sistemas');
+  const dias = [
+    '2026-11-30',
+    '2026-12-01',
+    '2026-12-02',
+    '2026-12-03',
+    '2026-12-04',
+    '2026-12-07',
+    '2026-12-08',
+    '2026-12-09',
+    '2026-12-10',
+    '2026-12-11',
+    '2026-12-14',
+    '2026-12-15',
+  ];
+  const idsCarla: string[] = [];
+  for (const [i, data] of dias.entries()) {
+    const { id } = await lancamentos.lancar(carla, {
+      itemOsId: analista,
+      data,
+      minutos: 480,
+      atividade: ATIVIDADES_CARLA[i % ATIVIDADES_CARLA.length],
+    });
+    idsCarla.push(id);
+  }
+  await aprovacao.aprovar(ana, idsCarla.slice(0, 10));
+  const recusado = await lancamentos.lancar(carla, {
+    itemOsId: analista,
+    data: '2026-12-16',
+    minutos: 240,
+    atividade: 'Ajustes diversos',
+  });
+  await aprovacao.recusar(ana, recusado.id, 'Falta detalhar a atividade.');
+
+  // Bruno: um aprovado e três pendentes, em duas OS.
+  const dev3 = await itemDaOs(ds, '3/2026', 'Desenvolvedor');
+  const dev6 = await itemDaOs(ds, '6/2026', 'Desenvolvedor');
+  const aprovado = await lancamentos.lancar(bruno, {
+    itemOsId: dev3,
+    data: '2026-12-14',
+    minutos: 480,
+    atividade: 'Implementação da consulta de protocolos',
+  });
+  await aprovacao.aprovar(ana, [aprovado.id]);
+  await lancamentos.lancar(bruno, {
+    itemOsId: dev3,
+    data: '2026-12-15',
+    minutos: 480,
+    atividade: 'Correção de erro na busca por número',
+  });
+  await lancamentos.lancar(bruno, {
+    itemOsId: dev3,
+    data: '2026-12-16',
+    minutos: 390,
+    atividade: 'Testes automatizados do cadastro',
+  });
+  await lancamentos.lancar(bruno, {
+    itemOsId: dev6,
+    data: '2026-12-17',
+    minutos: 420,
+    atividade: 'Ajuste de layout na tela inicial',
+  });
 }
