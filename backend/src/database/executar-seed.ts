@@ -1,8 +1,7 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import { DataSource } from 'typeorm';
-import { semearAcessos, senhaUnicaDoAmbiente } from './acessos.js';
+import { carregarExemplos } from './carregar-exemplos.js';
 import { migrations } from './migrations/index.js';
-import { semearComOrdens } from './seed.js';
 
 // O ConfigModule da API lê o .env; aqui fazemos o mesmo, sem sobrescrever o ambiente.
 try {
@@ -12,8 +11,6 @@ try {
 }
 
 const env = process.env;
-// Antes de tocar no banco: em produção, sem a variável, nada é apagado.
-const senhaUnica = senhaUnicaDoAmbiente(env);
 const ds = new DataSource({
   type: 'postgres',
   host: env.DATABASE_HOST ?? 'localhost',
@@ -28,9 +25,13 @@ const ds = new DataSource({
 try {
   await ds.initialize();
   await ds.runMigrations();
-  await semearComOrdens(ds);
-  await semearAcessos(ds, new PasswordHasher(), senhaUnica);
-  console.log('Dados de exemplo carregados.');
+  // Na publicação roda a cada início: com `--se-vazio`, dado que já existe nunca é alterado.
+  console.log(
+    await carregarExemplos(ds, new PasswordHasher(), {
+      seVazio: process.argv.includes('--se-vazio'),
+      env,
+    }),
+  );
 } finally {
   if (ds.isInitialized) await ds.destroy();
 }

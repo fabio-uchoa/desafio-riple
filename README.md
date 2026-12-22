@@ -78,6 +78,21 @@ Estas senhas são públicas e servem só para uso local. Com `NODE_ENV=productio
 - São aceitas 10 tentativas por e-mail e IP a cada 15 minutos (e 60 por IP). Depois disso, a API responde 429. Se a API ficar atrás de proxy, defina `PROXIES_CONFIAVEIS` com o número exato de proxies: sem isso, todos contam como o mesmo IP.
 - O cookie exige HTTPS. O navegador abre exceção para `localhost`; por outro endereço sem HTTPS (como o IP da máquina na rede), o login não se mantém.
 
+## Publicação no Railway
+
+O `Dockerfile` da raiz gera uma imagem só: a API entrega também o front compilado, na mesma origem, então não há CORS nem segundo serviço. O `railway.json` diz ao Railway para usar esse arquivo e conferir `/api/health` antes de trocar de versão.
+
+O projeto no Railway precisa de um PostgreSQL e de um serviço ligado a este repositório, com estas variáveis:
+
+| Variável | Valor |
+| --- | --- |
+| `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` | Os dados do PostgreSQL do projeto |
+| `CARREGAR_EXEMPLOS` | `true` para inserir os dados fictícios quando o banco estiver vazio e criar as contas de teste que faltarem. Dado que já existe nunca é alterado |
+| `SENHA_EXEMPLOS` | A senha de todas as contas de teste. Obrigatória com `CARREGAR_EXEMPLOS=true` enquanto as contas não existirem: sem ela, a versão nova não sobe |
+| `PROXIES_CONFIAVEIS` | Quantos proxies há entre a internet e a API, para o limite de tentativas contar por pessoa. Confira o número no ambiente antes de definir |
+
+As migrations rodam sozinhas ao subir. O acesso exige login, com as mesmas contas dos [logins de teste](#logins-de-teste) e a senha de `SENHA_EXEMPLOS`. Use só dados fictícios.
+
 ## O que já funciona: Ordem de Serviço
 
 Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
