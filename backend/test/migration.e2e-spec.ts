@@ -190,6 +190,18 @@ describe('Migration da cadeia (e2e)', () => {
       ).rejects.toMatchObject({ code: '23514' });
     });
 
+    it('recusa aprovado com decidido_em e sem decidido_por', async () => {
+      const c = await cenario();
+      await expect(
+        ds.query(
+          `INSERT INTO apontamentos
+             (pessoa_id, item_os_id, data, minutos, atividade, situacao, decidido_em)
+           VALUES ($1, $2, '2026-03-10', 60, 'Atividade', 'aprovado', now())`,
+          [c.pessoa, c.item],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+    });
+
     it('a view soma pendente e aprovado e ignora recusado', async () => {
       const c = await cenario();
       const base = { pessoaId: c.pessoa, itemOsId: c.item, data: '2026-03-10' };

@@ -23,7 +23,8 @@ export class Apontamentos1766430000000 implements MigrationInterface {
         decidido_por uuid NULL REFERENCES pessoas (id),
         decidido_em timestamptz NULL,
         CHECK ((situacao = 'recusado') = (motivo_recusa IS NOT NULL)),
-        CHECK ((situacao = 'pendente') = (decidido_por IS NULL AND decidido_em IS NULL))
+        CHECK ((situacao = 'pendente') = (decidido_por IS NULL AND decidido_em IS NULL)),
+        CHECK ((decidido_por IS NULL) = (decidido_em IS NULL))
       )`);
     await queryRunner.query(
       `CREATE INDEX apontamentos_item_os_idx ON apontamentos (item_os_id)`,
