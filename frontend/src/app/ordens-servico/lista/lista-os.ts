@@ -168,7 +168,7 @@ export class ListaOs {
   /** Data de hoje, lida a cada uso: o prazo decorrido vira junto com o dia. */
   private readonly relogio = inject(RELOGIO);
 
-  /** Criar OS é só para quem gerencia; o ATE apenas consulta. */
+  /** Criar OS é só para quem gerencia. */
   private readonly sessao = inject(Sessao);
   protected readonly gerencia = computed(() => this.sessao.pode('os:gerenciar'));
 

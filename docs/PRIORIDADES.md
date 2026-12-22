@@ -24,6 +24,8 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | O ATE perde a lista de OS e ganha uma tela própria da OS, sem valores (DN-27 e DN-28). O link a partir do lançamento espera a entrada e saída entrar na `main` | Pedido da reunião de 22/12. As duas mudanças mexem no mesmo arquivo, `lancamentos.html` |
+| 22/12/2026 | A nova lista de OS (sem gráficos, 7 colunas, 20 por página) fica só em protótipo até a aprovação do Guilherme | Decidir o visual antes de gastar código |
 | 22/12/2026 | Apontamento e aprovação usam o login (ATE lança, gestor aprova) no lugar dos perfis simulados; conta de teste da Carla criada | Decisão do Fabio ao juntar com a autenticação |
 | 22/12/2026 | Login com sessão em cookie que o JavaScript não lê, guardada no PostgreSQL, em vez de token JWT no navegador | Sair encerra o acesso na hora, e um script na página não alcança a credencial |
 | 22/12/2026 | Fora do login nesta entrega: cadastro de conta, recuperação de senha, Gov.br, tela de usuários, edição de permissões e recorte do gestor por unidade | O Fabio pediu o login sem cadastro; o resto não é necessário para usar os perfis na OS |

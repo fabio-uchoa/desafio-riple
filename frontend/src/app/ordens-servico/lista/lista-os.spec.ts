@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { ResumoOs } from '../ordens-servico.api';
 import { fixarHoje, RELOGIO, Relogio } from '../situacao-os';
 import { ListaOs, escalaDeHoras } from './lista-os';
-import { ADMIN, ATE, comSessao } from '../../acesso/sessao-de-teste';
+import { ADMIN, comSessao } from '../../acesso/sessao-de-teste';
 
 @Component({ selector: 'app-nova-stub', template: 'Nova' })
 class NovaStub {}
@@ -1086,13 +1086,13 @@ describe('ListaOs com o relógio vivo', () => {
   });
 });
 
-describe('ListaOs para quem só consulta (ATE)', () => {
+describe('ListaOs para quem consulta e não gerencia', () => {
   async function abrir(): Promise<{ el: HTMLElement; responder: (c: ResumoOs[]) => Promise<void> }> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        comSessao(ATE),
+        comSessao({ ...ADMIN, permissoes: ['os:consultar_todas'] }),
         provideRouter([{ path: 'ordens-servico', component: ListaOs }]),
       ],
     });
@@ -1108,13 +1108,13 @@ describe('ListaOs para quem só consulta (ATE)', () => {
     };
   }
 
-  it('não oferece "Nova OS", nem com a lista vazia, e diz que faltam alocações', async () => {
+  it('não oferece "Nova OS", nem com a lista vazia', async () => {
     const { el, responder } = await abrir();
     expect(el.querySelector('a[href="/ordens-servico/nova"]')).toBeNull();
     await responder([]);
     expect(el.querySelector('a[href="/ordens-servico/nova"]')).toBeNull();
     expect(texto(el.querySelector('.vazio__frase'))).toBe(
-      'Você não está alocado em nenhuma ordem de serviço.',
+      'Nenhuma ordem de serviço cadastrada.',
     );
   });
 });

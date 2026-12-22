@@ -21,7 +21,7 @@ import {
   type MudarSituacao,
 } from './dto.js';
 import { uuidNaRota } from '../erros/validacao.js';
-import { escopoDe, OrdensServicoPolitica } from './ordens-servico.politica.js';
+import { OrdensServicoPolitica } from './ordens-servico.politica.js';
 import { OrdensServicoService } from './ordens-servico.service.js';
 
 @Controller('ordens-servico')
@@ -30,8 +30,8 @@ export class OrdensServicoController {
 
   @Can(OrdensServicoPolitica, 'consultar')
   @Get()
-  listar(@CurrentUser() usuario: Usuario) {
-    return this.ordens.listar(escopoDe(usuario));
+  listar() {
+    return this.ordens.listar();
   }
 
   @Can(OrdensServicoPolitica, 'gerenciar')
@@ -64,14 +64,20 @@ export class OrdensServicoController {
     return this.ordens.pessoasElegiveis(id);
   }
 
-  // Depois das rotas GET com subcaminho, para ':id' não escondê-las.
-  @Can(OrdensServicoPolitica, 'consultar')
-  @Get(':id')
-  detalhar(
+  @Can(OrdensServicoPolitica, 'consultarAlocada')
+  @Get(':id/alocada')
+  detalharAlocada(
     @Param('id', uuidNaRota('id')) id: string,
     @CurrentUser() usuario: Usuario,
   ) {
-    return this.ordens.detalhar(id, escopoDe(usuario));
+    return this.ordens.detalharAlocada(id, usuario.pessoaId);
+  }
+
+  // Depois das rotas GET com subcaminho, para ':id' não escondê-las.
+  @Can(OrdensServicoPolitica, 'consultar')
+  @Get(':id')
+  detalhar(@Param('id', uuidNaRota('id')) id: string) {
+    return this.ordens.detalhar(id);
   }
 
   @Can(OrdensServicoPolitica, 'gerenciar')

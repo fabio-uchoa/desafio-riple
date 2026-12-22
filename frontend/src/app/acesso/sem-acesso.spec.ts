@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { SemAcesso } from './sem-acesso';
 import { Conta } from './sessao';
-import { ATE, comSessao, FORNECEDOR } from './sessao-de-teste';
+import { ATE, comSessao, FORNECEDOR, GESTOR } from './sessao-de-teste';
 
 function montar(conta: Conta): HTMLElement {
   TestBed.configureTestingModule({
@@ -24,9 +24,11 @@ describe('SemAcesso', () => {
     expect(el.querySelector('a')).toBeNull();
   });
 
-  it('a quem consulta OS, diz que a página não é do perfil e leva à lista', () => {
+  it('a quem tem telas, diz que a página não é do perfil e leva à tela inicial dele', () => {
     const el = montar(ATE);
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Seu perfil não abre esta página');
-    expect(el.querySelector('a')?.getAttribute('href')).toBe('/ordens-servico');
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/apontamentos');
+    TestBed.resetTestingModule();
+    expect(montar(GESTOR).querySelector('a')?.getAttribute('href')).toBe('/ordens-servico');
   });
 });

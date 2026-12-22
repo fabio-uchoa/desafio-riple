@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { exigePermissao, exigeSessao, soVisitante } from './guardas';
 import { sessaoTerminou } from './sessao.interceptor';
 import { destinoAoEntrar, Sessao } from './sessao';
-import { ADMIN, ATE, FORNECEDOR } from './sessao-de-teste';
+import { ADMIN, ATE, FORNECEDOR, GESTOR } from './sessao-de-teste';
 
 @Component({ template: '' })
 class Vazia {}
@@ -28,7 +28,7 @@ describe('Sessao', () => {
           {
             path: 'ordens-servico',
             component: Vazia,
-            canActivate: [exigePermissao('os:consultar_todas', 'os:consultar_alocadas')],
+            canActivate: [exigePermissao('os:consultar_todas')],
           },
           {
             path: 'ordens-servico/nova',
@@ -61,10 +61,10 @@ describe('Sessao', () => {
     expect(sessao.terminou()).toBe(false);
   });
 
-  it('ATE consulta mas não gerencia', () => {
+  it('ATE só consulta a OS em que está alocado', () => {
     sessao.definir(ATE);
     expect(sessao.pode('os:consultar_alocadas')).toBe(true);
-    expect(sessao.pode('os:gerenciar')).toBe(false);
+    expect(sessao.pode('os:consultar_todas', 'os:gerenciar')).toBe(false);
   });
 
   it('sair encerra no servidor antes de limpar a conta', () => {
@@ -101,7 +101,7 @@ describe('Sessao', () => {
     await router.navigateByUrl('/ordens-servico/nova');
     expect(router.url).toBe('/sem-acesso');
     await router.navigateByUrl('/ordens-servico');
-    expect(router.url).toBe('/ordens-servico');
+    expect(router.url).toBe('/sem-acesso');
   });
 
   it('401 no meio do uso limpa a conta e leva à entrada, com a página de volta', async () => {
@@ -143,6 +143,12 @@ describe('destinoAoEntrar', () => {
     '/sem-acesso',
   ])('ignora %s e usa a tela inicial', (voltar) => {
     expect(destinoAoEntrar(ADMIN, voltar)).toBe('/ordens-servico');
+  });
+
+  it('ATE começa em Apontamentos; quem também é gestor, nas ordens de serviço', () => {
+    expect(destinoAoEntrar(ATE, null)).toBe('/apontamentos');
+    const somada = { ...ATE, permissoes: [...ATE.permissoes, ...GESTOR.permissoes] };
+    expect(destinoAoEntrar(somada, null)).toBe('/ordens-servico');
   });
 
   it('perfil sem telas vai para o aviso', () => {

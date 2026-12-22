@@ -83,10 +83,12 @@ Comportamentos que o Riple não documenta e que decidimos de forma provisória. 
 | DN-17 | Um item da OS com qualquer lançamento, inclusive recusado, não sai da OS na edição. A vigência da OS não pode ser editada de forma a deixar lançamentos fora dela. Implementada, com teste (`OS_ITEM_COM_APONTAMENTOS`, `OS_VIGENCIA_DEIXA_APONTAMENTOS`). | Não apagar o histórico nem deixar lançamento fora da regra da RN-24 | 22/12/2026 |
 | DN-18 | Lançar, editar e excluir um pendente só com a OS ativa. Excluir um recusado, aprovar e recusar valem em qualquer situação da OS. Implementada, com teste de aprovar e de excluir o recusado com a OS suspensa; recusar segue a mesma regra no código, sem teste próprio com a OS suspensa. | A fila do gestor nunca fica presa: com a DN-16, só a OS suspensa chega a ter pendentes fora de ativa | 22/12/2026 |
 | DN-19 | O gestor vê e altera as OS de todas as unidades, sem o recorte da RN-37. A fila de aprovação tem o recorte (RN-28). | Simplificação aceita pelo Fabio para esta entrega | 22/12/2026 |
-| DN-20 | O ATE só consulta as OS em que está alocado. As outras respondem "não encontrada", como se não existissem. | Não revela a existência de uma OS a quem não participa dela | 22/12/2026 |
+| DN-20 | O ATE só consulta as OS em que está alocado, na tela própria da DN-28. As outras respondem "não encontrada", como se não existissem. | Não revela a existência de uma OS a quem não participa dela | 22/12/2026 |
 | DN-21 | As permissões de cada perfil ficam no código (`backend/src/acesso/permissoes.ts`). Quem tem mais de um perfil soma as permissões. No Riple elas ficam no banco e são editáveis pela tela. | Não há tela de permissões nesta entrega | 22/12/2026 |
 | DN-22 | A sessão termina após 8 horas sem uso ou 7 dias no total. São aceitas 10 tentativas de entrada por e-mail e IP, e 60 por IP, a cada 15 minutos. | Valores nossos, não encontrados na documentação do Riple | 22/12/2026 |
 | DN-23 | Ninguém aprova nem recusa os próprios lançamentos, mesmo com os perfis ATE e gestor na mesma conta. Implementada, com teste (`AP_PROPRIO_LANCAMENTO`; a fila também não mostra os próprios). | Decisão nossa ao juntar com o login: os perfis somam permissões; não achamos essa regra no Riple. | 22/12/2026 |
+| DN-27 | O ATE não tem a lista de OS: o menu não mostra, e a API responde 403 na lista e no detalhe completo, até para a OS em que ele está alocado. A tela inicial dele é Apontamentos. Implementada, com teste. | Pedido na reunião de 22/12: a tela dele é a de lançar horas | 22/12/2026 |
+| DN-28 | O ATE abre a OS numa tela própria, com número, situação, projeto, vigência e só os itens em que está alocado, com horas, consumo e saldo. O consumo é o do item inteiro, somando quem mais lança nele. Valores em reais, contrato, ESP, fornecedor e outras pessoas não saem da API para ele. Quem deixa de estar alocado deixa de abrir a OS, mesmo com lançamentos antigos nela. Implementada, com teste do corpo inteiro da resposta. | Esconder só na tela não protege o dado | 22/12/2026 |
 
 ## Dúvidas em aberto
 
@@ -100,6 +102,7 @@ Comportamentos que ainda não foram confirmados. Vão para Victor ou João Pedro
 - [ ] DN-06: tornar a ESP da OS obrigatória é aceitável? No Riple ela é opcional.
 - [ ] DN-08: dá para seguir sem grupos de perfil na demonstração, ou os grupos mudam alguma regra que o cliente vai querer ver?
 - [ ] As decisões DN-09 a DN-18, do apontamento e da aprovação, batem com o que o Riple faz na prática?
+- [ ] DN-28: no Riple, quem saiu da alocação ainda consulta a OS em que lançou horas?
 - [ ] O gestor do Riple também lança horas? Aqui uma pessoa tem um papel só (DN-09).
 - [ ] Quem pode ser alocado: a regra de unidades fala em pessoas da unidade do contrato (RN-U005), e a regra da OS fala em pessoas da unidade da OS (RN-OS012). Qual vale? Hoje o projeto segue a unidade da OS.
 - [ ] O ATE pode ver, dentro da OS em que está alocado, os valores em reais e os saldos do contrato e da ESP? Hoje ele vê o detalhe completo.

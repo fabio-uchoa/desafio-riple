@@ -39,6 +39,11 @@ describe('OrdensServicoApi', () => {
     expect(http.expectOne('/api/ordens-servico/a').request.method).toBe('GET');
   });
 
+  it('detalharAlocada: GET /api/ordens-servico/:id/alocada', () => {
+    api.detalharAlocada('a').subscribe();
+    expect(http.expectOne('/api/ordens-servico/a/alocada').request.method).toBe('GET');
+  });
+
   it('criar: POST /api/ordens-servico com a entrada', () => {
     api.criar(entrada).subscribe();
     const req = http.expectOne('/api/ordens-servico');
@@ -74,7 +79,9 @@ describe('OrdensServicoApi', () => {
 
   it('desalocar: DELETE .../itens/:itemOsId/alocacoes/:pessoaId', () => {
     api.desalocar('a', 'i', 'p').subscribe();
-    expect(http.expectOne('/api/ordens-servico/a/itens/i/alocacoes/p').request.method).toBe('DELETE');
+    expect(http.expectOne('/api/ordens-servico/a/itens/i/alocacoes/p').request.method).toBe(
+      'DELETE',
+    );
   });
 
   it('contratos, projetos e unidades: GET nas rotas de consulta', () => {
