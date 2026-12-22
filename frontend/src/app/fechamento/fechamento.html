@@ -69,7 +69,7 @@
       </colgroup>
       <thead role="rowgroup">
         <tr role="row">
-          <th role="columnheader" scope="col">OS e projeto</th>
+          <th role="columnheader" scope="col">OS, projeto e fornecedor</th>
           <th role="columnheader" scope="col" class="numero">Pendentes</th>
           <th role="columnheader" scope="col" class="numero">Horas aprovadas</th>
           <th role="columnheader" scope="col" class="numero">Valor</th>
@@ -84,11 +84,12 @@
             [class.linha-os--aberta]="confirmando() === l.o.os.id || detalhando() === l.o.os.id"
             role="row"
           >
-            <td role="cell" data-rotulo="OS e projeto">
+            <td role="cell" data-rotulo="OS">
               <span>
                 <span class="numero-estreito fechamento__numero">{{
                   l.o.os.numero
-                }}</span>&ngsp;<small>{{ l.o.projeto }}</small>
+                }}</span>&ngsp;<small>{{ l.o.projeto }}</small
+                >&ngsp;<small>{{ l.o.fornecedor.razaoSocial }}</small>
               </span>
             </td>
             <td role="cell" data-rotulo="Pendentes" class="numero">
@@ -245,5 +246,65 @@
         }
       </tbody>
     </table>
+  </section>
+
+  <section class="secao" aria-labelledby="titulo-fornecedores">
+    <div class="secao-cabecalho">
+      <h2 id="titulo-fornecedores">Por fornecedor</h2>
+      <p class="secao-cabecalho__meta">Só as OS fechadas contam nas horas e no valor</p>
+    </div>
+    <div class="folha">
+      <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+        <caption class="visualmente-oculto">
+          Horas e valor fechados no período por fornecedor, e o que ainda está em aberto
+        </caption>
+        <colgroup>
+          <col class="fechamento__col-fornecedor" />
+          <col class="fechamento__col-fechadas" />
+          <col class="fechamento__col-horas-fechadas" />
+          <col class="fechamento__col-valor-fechado" />
+          <col class="fechamento__col-aberto" />
+        </colgroup>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Fornecedor</th>
+            <th role="columnheader" scope="col" class="numero">OS fechadas</th>
+            <th role="columnheader" scope="col" class="numero">Horas fechadas</th>
+            <th role="columnheader" scope="col" class="numero">Valor fechado</th>
+            <th role="columnheader" scope="col" class="numero">Ainda em aberto</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @for (f of fornecedores(); track f.id) {
+            <tr
+              class="linha-fornecedor"
+              [class.linha-fornecedor--total]="f.id === 'total'"
+              role="row"
+            >
+              <td role="cell" data-rotulo="Fornecedor">
+                <span class="fechamento__fornecedor">{{ f.nome }}</span>
+              </td>
+              <td role="cell" data-rotulo="OS fechadas" class="numero">
+                <span>{{ f.fechadas }}</span>
+              </td>
+              <td role="cell" data-rotulo="Horas fechadas" class="numero">
+                <span class="numero-estreito fechamento__horas">{{ f.horas }} h</span>
+              </td>
+              <td role="cell" data-rotulo="Valor fechado" class="numero">
+                <span class="fechamento__valor">{{ f.valor }}</span>
+              </td>
+              <td role="cell" data-rotulo="Ainda em aberto" class="numero">
+                <span class="fechamento__aberto">
+                  {{ f.emAberto ?? 'Nada' }}
+                  @if (f.pendentes; as pendentes) {
+                    &ngsp;<small class="fechamento__impede">{{ pendentes }}</small>
+                  }
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 }

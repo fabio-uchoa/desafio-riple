@@ -21,10 +21,19 @@ const ZERO = { minutos: 0, valor: '0.00' };
 interface LinhaOs {
   os: { id: string; numero: string; situacao: string };
   projeto: string;
+  fornecedor: { id: string; razaoSocial: string };
   pendentes: number;
   minutos: number;
   valor: string;
   fechamento: { por: string; em: string } | null;
+}
+
+interface Consolidado {
+  ordens: number;
+  fechadas: number;
+  minutos: number;
+  valor: string;
+  emAberto: { minutos: number; valor: string; pendentes: number };
 }
 
 describe('Fechamento do período (e2e)', () => {
@@ -106,6 +115,12 @@ describe('Fechamento do período (e2e)', () => {
       periodo: { id: string; nome: string; inicio: string; fim: string };
       periodos: { id: string; nome: string; futuro: boolean }[];
       ordens: LinhaOs[];
+      consolidado: {
+        fornecedores: (Consolidado & {
+          fornecedor: { id: string; razaoSocial: string };
+        })[];
+        total: Consolidado;
+      };
     };
   }
   const linha = async (numero: string, periodo = dezembro) =>
@@ -160,6 +175,17 @@ describe('Fechamento do período (e2e)', () => {
       carla,
       data,
     ]);
+  const consolidado = (
+    ordens: number,
+    fechadas: number,
+    resto: Partial<Consolidado> = {},
+  ): Consolidado => ({
+    ordens,
+    fechadas,
+    ...ZERO,
+    emAberto: { ...ZERO, pendentes: 0 },
+    ...resto,
+  });
   const recusa = (res: request.Response) => [res.status, res.body.codigo];
   const quantos = async (tabela: string): Promise<number> =>
     (await ds.query(`SELECT count(*)::int AS n FROM ${tabela}`))[0].n;
@@ -515,6 +541,12 @@ describe('Fechamento do período (e2e)', () => {
         ['6/2026', 1, 0, '0.00'],
       ]);
       expect(p.ordens[0].projeto).toBe('PRJ-001 Portal de Serviços');
+      expect(p.ordens.map((l) => l.fornecedor.razaoSocial)).toEqual([
+        'Alfa Sistemas Ltda',
+        'Gama Tecnologia Ltda',
+        'Alfa Sistemas Ltda',
+        'Gama Tecnologia Ltda',
+      ]);
     });
 
     it('o gestor de outra unidade não vê nenhuma OS', async () => {
@@ -544,7 +576,53 @@ describe('Fechamento do período (e2e)', () => {
     it('sem nenhum período, a tela recebe a lista vazia', async () => {
       await ds.query('DELETE FROM periodos');
       const { body } = await como(ana).get('/api/fechamento').expect(200);
-      expect(body).toEqual({ periodos: [], periodo: null, ordens: [] });
+      expect(body).toEqual({
+        periodos: [],
+        periodo: null,
+        ordens: [],
+        consolidado: { fornecedores: [], total: consolidado(0, 0) },
+      });
+    });
+
+    it('consolida por fornecedor: só o fechado vira hora e valor do período', async () => {
+      const resumo = async (quem = ana) => {
+        const { fornecedores, total } = (await painel(dezembro, quem))
+          .consolidado;
+        return {
+          ...Object.fromEntries(
+            fornecedores.map(({ fornecedor, ...resto }) => [
+              fornecedor.razaoSocial,
+              resto,
+            ]),
+          ),
+          total,
+        };
+      };
+      const gama = consolidado(2, 0, {
+        emAberto: { minutos: 480, valor: '680.00', pendentes: 3 },
+      });
+      expect(await resumo()).toEqual({
+        'Alfa Sistemas Ltda': consolidado(2, 0, {
+          emAberto: { minutos: 4800, valor: '8000.00', pendentes: 2 },
+        }),
+        'Gama Tecnologia Ltda': gama,
+        total: consolidado(4, 0, {
+          emAberto: { minutos: 5280, valor: '8680.00', pendentes: 5 },
+        }),
+      });
+
+      await fechada();
+      // A fotografia vale para o consolidado: o preço novo não muda o que fechou.
+      await ds.query('UPDATE itens_os SET valor_unitario = 999 WHERE id = $1', [
+        analista,
+      ]);
+      expect(await resumo()).toEqual({
+        'Alfa Sistemas Ltda': consolidado(2, 1, CHEIO),
+        'Gama Tecnologia Ltda': gama,
+        total: consolidado(4, 1, { ...CHEIO, emAberto: gama.emAberto }),
+      });
+
+      expect(await resumo(diego)).toEqual({ total: consolidado(0, 0) });
     });
 
     it('período que não existe responde 404, e id malformado, 400', async () => {

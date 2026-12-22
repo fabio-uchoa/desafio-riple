@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { Conta, Sessao } from '../acesso/sessao';
 import { comSessao, GESTOR } from '../acesso/sessao-de-teste';
 import { Fechamento } from './fechamento';
-import { DetalheDaOs, OsNoPeriodo, Painel, Periodo } from './fechamento.api';
+import { Consolidado, DetalheDaOs, OsNoPeriodo, Painel, Periodo } from './fechamento.api';
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
@@ -38,9 +38,13 @@ const FEVEREIRO: Periodo = {
   futuro: true,
 };
 
+const ALFA = { id: 'f1', razaoSocial: 'Alfa Sistemas Ltda' };
+const GAMA = { id: 'f2', razaoSocial: 'Gama Tecnologia Ltda' };
+
 const OS1: OsNoPeriodo = {
   os: { id: 'os1', numero: '1/2026', situacao: 'concluida' },
   projeto: 'PRJ-001 Portal de Serviços',
+  fornecedor: ALFA,
   pendentes: 0,
   minutos: 600,
   valor: '1000.00',
@@ -49,6 +53,7 @@ const OS1: OsNoPeriodo = {
 const OS2: OsNoPeriodo = {
   os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
   projeto: 'PRJ-001 Portal de Serviços',
+  fornecedor: ALFA,
   pendentes: 2,
   minutos: 4800,
   valor: '8000.00',
@@ -57,10 +62,39 @@ const OS2: OsNoPeriodo = {
 const OS3: OsNoPeriodo = {
   os: { id: 'os3', numero: '3/2026', situacao: 'suspensa' },
   projeto: 'PRJ-002 Agenda',
+  fornecedor: GAMA,
   pendentes: 0,
   minutos: 5760,
   valor: '9600.00',
   fechamento: null,
+};
+
+const CONSOLIDADO: Consolidado = {
+  fornecedores: [
+    {
+      fornecedor: ALFA,
+      ordens: 2,
+      fechadas: 1,
+      minutos: 600,
+      valor: '1000.00',
+      emAberto: { minutos: 4800, valor: '8000.00', pendentes: 2 },
+    },
+    {
+      fornecedor: GAMA,
+      ordens: 1,
+      fechadas: 1,
+      minutos: 5760,
+      valor: '9600.00',
+      emAberto: { minutos: 0, valor: '0.00', pendentes: 0 },
+    },
+  ],
+  total: {
+    ordens: 3,
+    fechadas: 2,
+    minutos: 6360,
+    valor: '10600.00',
+    emAberto: { minutos: 4800, valor: '8000.00', pendentes: 2 },
+  },
 };
 
 const DETALHE: DetalheDaOs = {
@@ -101,10 +135,15 @@ describe('Fechamento', () => {
 
   afterEach(() => http.verify());
 
-  const painel = (ordens = [OS1, OS2, OS3], periodo: Periodo | null = DEZEMBRO): Painel => ({
+  const painel = (
+    ordens = [OS1, OS2, OS3],
+    periodo: Periodo | null = DEZEMBRO,
+    consolidado = CONSOLIDADO,
+  ): Painel => ({
     periodos: periodo ? [FEVEREIRO, JANEIRO, DEZEMBRO] : [],
     periodo,
     ordens,
+    consolidado,
   });
 
   function pedidoDoPainel(): TestRequest {
@@ -165,14 +204,14 @@ describe('Fechamento', () => {
       Array.from(l.querySelectorAll('td[data-rotulo]')).map((c) => texto(c));
     expect(linhas()).toHaveLength(3);
     expect(celulas(linhas()[1])).toEqual([
-      '2/2026 PRJ-001 Portal de Serviços',
+      '2/2026 PRJ-001 Portal de Serviços Alfa Sistemas Ltda',
       '2 impedem fechar',
       '80:00 h',
       'R$ 8.000,00',
       'Aberta',
     ]);
     expect(celulas(linhas()[0])).toEqual([
-      '1/2026 PRJ-001 Portal de Serviços',
+      '1/2026 PRJ-001 Portal de Serviços Alfa Sistemas Ltda',
       '0',
       '10:00 h',
       'R$ 1.000,00',
@@ -334,11 +373,39 @@ describe('Fechamento', () => {
     expect(el.querySelectorAll('.linha-detalhe')).toHaveLength(1);
   });
 
-  it('sem OS no período e sem período nenhum, a tela diz o que falta', async () => {
+  const quadro = () =>
+    Array.from(el.querySelectorAll('.linha-fornecedor')).map((l) =>
+      Array.from(l.querySelectorAll('td')).map((c) => texto(c)),
+    );
+
+  it('por fornecedor: o que já fechou, o que está em aberto e o total', async () => {
+    await montar();
+    expect(quadro()).toEqual([
+      [
+        'Alfa Sistemas Ltda',
+        '1 de 2',
+        '10:00 h',
+        'R$ 1.000,00',
+        '80:00 h, R$ 8.000,00 2 pendentes',
+      ],
+      ['Gama Tecnologia Ltda', '1 de 1', '96:00 h', 'R$ 9.600,00', 'Nada'],
+      ['Total', '2 de 3', '106:00 h', 'R$ 10.600,00', '80:00 h, R$ 8.000,00 2 pendentes'],
+    ]);
+  });
+
+  it('com um fornecedor só, o total não se repete', async () => {
+    const [alfa] = CONSOLIDADO.fornecedores;
+    const { fornecedor: _, ...total } = alfa;
+    await montar(painel([OS1, OS2], DEZEMBRO, { fornecedores: [alfa], total }));
+    expect(quadro().map((l) => l[0])).toEqual(['Alfa Sistemas Ltda']);
+  });
+
+  it('sem OS no período, a tela diz isso e não mostra o quadro por fornecedor', async () => {
     await montar(painel([]));
     expect(texto(el.querySelector('.vazio'))).toBe(
       'Nenhuma OS das suas unidades em dezembro de 2026.',
     );
+    expect(quadro()).toEqual([]);
   });
 
   it('sem nenhum período cadastrado, avisa e não mostra o seletor', async () => {

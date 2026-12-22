@@ -87,6 +87,44 @@
   width: 21%;
 }
 
+.fechamento__col-fornecedor {
+  width: 30%;
+}
+
+.fechamento__col-fechadas {
+  width: 13%;
+}
+
+.fechamento__col-horas-fechadas {
+  width: 15%;
+}
+
+.fechamento__col-valor-fechado {
+  width: 18%;
+}
+
+.fechamento__col-aberto {
+  width: 24%;
+}
+
+.fechamento__fornecedor,
+.fechamento__valor {
+  font-weight: 600;
+}
+
+.fechamento__aberto {
+  color: var(--cor-texto-2);
+}
+
+// 2px para vencer o fio da linha de cima. No celular o fio é do cartão, não de cada célula.
+.linha-fornecedor--total td {
+  border-top: 2px solid var(--cor-texto-3);
+
+  @media (max-width: 48rem) {
+    border-top: 0;
+  }
+}
+
 .fechamento__numero,
 .fechamento__horas {
   font-size: var(--fonte-xl);
@@ -193,6 +231,10 @@
 
   .fechamento__tabela colgroup {
     display: none;
+  }
+
+  .linha-fornecedor--total {
+    border-top: 2px solid var(--cor-texto-3);
   }
 
   .tabela tr > td {

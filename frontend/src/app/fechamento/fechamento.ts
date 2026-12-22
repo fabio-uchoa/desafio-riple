@@ -17,7 +17,15 @@ import { Sessao } from '../acesso/sessao';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
 import { Icone } from '../icone';
-import { DetalheDaOs, FechamentoApi, OsNoPeriodo, Painel, Periodo } from './fechamento.api';
+import {
+  Consolidado,
+  DetalheDaOs,
+  FechamentoApi,
+  OsNoPeriodo,
+  Painel,
+  Periodo,
+  SomaDoPeriodo,
+} from './fechamento.api';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -34,9 +42,23 @@ function comErro<T>(pedido: Observable<T>): Observable<Resposta<T>> {
   );
 }
 
+function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
+  const { minutos, valor, pendentes } = s.emAberto;
+  return {
+    id,
+    nome,
+    fechadas: `${s.fechadas} de ${s.ordens}`,
+    horas: formatarMinutos(s.minutos),
+    valor: formatarReais(s.valor),
+    emAberto:
+      s.fechadas === s.ordens ? null : `${formatarMinutos(minutos)} h, ${formatarReais(valor)}`,
+    pendentes: pendentes === 0 ? null : pendentes === 1 ? '1 pendente' : `${pendentes} pendentes`,
+  };
+}
+
 /**
  * Tela "Fechamento" do gestor: escolhe o período e vê, em cada OS das unidades dele, o que falta
- * decidir, as horas aprovadas e o valor. Fecha uma OS por vez, depois de confirmar. O período mora
+ * decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor. Fecha uma OS por vez, depois de confirmar. O período mora
  * no endereço; quem decide se dá para fechar é o servidor, e depois de cada tentativa a lista é
  * pedida de novo.
  */
@@ -71,6 +93,7 @@ export class Fechamento {
   private readonly periodos = signal<readonly Periodo[]>([]);
   protected readonly periodo = signal<Periodo | null>(null);
   protected readonly ordens = signal<readonly OsNoPeriodo[] | null>(null);
+  private readonly consolidado = signal<Consolidado | null>(null);
   protected readonly erroCarga = signal<string | null>(null);
   private readonly recarregando = signal(false);
 
@@ -116,6 +139,16 @@ export class Fechamento {
       fechada: o.fechamento ? `por ${o.fechamento.por} em ${formatarData(o.fechamento.em)}` : null,
     })),
   );
+
+  /** Uma linha por fornecedor e, com mais de um, a do total. */
+  protected readonly fornecedores = computed(() => {
+    const c = this.consolidado();
+    if (!c) return [];
+    const linhas = c.fornecedores.map((f) =>
+      linhaDoConsolidado(f.fornecedor.id, f.fornecedor.razaoSocial, f),
+    );
+    return linhas.length > 1 ? [...linhas, linhaDoConsolidado('total', 'Total', c.total)] : linhas;
+  });
 
   protected readonly fraseVazia = computed(() => {
     const periodo = this.periodo();
@@ -187,10 +220,11 @@ export class Fechamento {
     this.cargas.next(contaId === null ? null : { periodo });
   }
 
-  private receber({ periodos, periodo, ordens }: Painel): void {
+  private receber({ periodos, periodo, ordens, consolidado }: Painel): void {
     this.periodos.set(periodos);
     this.periodo.set(periodo);
     this.ordens.set(ordens);
+    this.consolidado.set(consolidado);
   }
 
   /** Pede de novo o período que está na tela, mesmo que o endereço não o diga. */

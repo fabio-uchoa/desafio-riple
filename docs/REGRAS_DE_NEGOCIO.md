@@ -109,6 +109,7 @@ Comportamentos que o Riple não documenta e que decidimos de forma provisória. 
 | DN-35 | A tela mostra as OS não canceladas cuja vigência toca o período, mesmo sem horas, e as que já fecharam nele. OS sem horas fecha com zero, e isso também trava o período. O período em andamento pode ser fechado, com um aviso dos dias que faltam; o que ainda não começou, não. Implementada, com teste (`FE_PERIODO_FUTURO`, `FE_OS_CANCELADA`, `FE_OS_FORA_DO_PERIODO`). | Fechar com zero é a forma de dizer que não houve trabalho. No Riple não achei impedimento no servidor para fechar o período em andamento | 22/12/2026 |
 | DN-36 | O valor do item é horas aprovadas × preço gravado na OS, arredondado ao centavo por item. O Riple arredonda por pessoa e item, então pode haver diferença de centavos. O fechamento guarda uma fotografia do perfil, do preço, das horas e do valor de cada item. Implementada, com teste. | O preço fica o da OS mesmo que ela mude depois. Arredondar uma vez por item faz a conta da tela bater com o total | 22/12/2026 |
 | DN-37 | Fechar só vale para as horas e o valor que o gestor viu: se mudaram depois que a tela abriu, nada é fechado, a tela avisa e traz os números novos. Implementada, com teste (`FE_ALTERADO_AGORA`). | Mesma ideia da DN-31: ninguém confirma valores que não viu | 22/12/2026 |
+| DN-38 | O consolidado por fornecedor fica na tela Fechamento, abaixo das OS do período. Para cada fornecedor: quantas OS já fecharam, as horas e o valor fechados e, à parte, as horas, o valor e os pendentes ainda em aberto. Com mais de um fornecedor, há a linha do total. Só entram as OS da unidade do gestor e das abaixo. Implementada, com teste. | O valor fechado não muda mais; misturá-lo com o que está em aberto daria um número que ainda pode mudar. Não achei no Riple uma tela de fechamento por fornecedor: há um quadro de medições por gerência, e a história `docs/user_stories/US-085_Lancamentos_Consolidados.md` pede totais por fornecedor | 22/12/2026 |
 
 ## Dúvidas em aberto
 
@@ -126,5 +127,6 @@ Comportamentos que ainda não foram confirmados. Vão para Victor ou João Pedro
 - [ ] DN-28: no Riple, quem saiu da alocação ainda consulta a OS em que lançou horas?
 - [ ] DN-35: fechar uma OS sem nenhuma hora no período, ou antes de o período terminar, é aceitável?
 - [ ] DN-36: o valor deve ser arredondado por item, como aqui, ou por pessoa e item, como no Riple?
+- [ ] DN-38: no Riple, onde o gestor vê o total do período por fornecedor? O consolidado daqui mostra o que ele precisa para o faturamento?
 - [ ] O gestor do Riple também lança horas? Aqui uma pessoa tem um papel só (DN-09).
 - [ ] Quem pode ser alocado: a regra de unidades fala em pessoas da unidade do contrato (RN-U005), e a regra da OS fala em pessoas da unidade da OS (RN-OS012). Qual vale? Hoje o projeto segue a unidade da OS.

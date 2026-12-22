@@ -1,6 +1,6 @@
 # Fechamento: design
 
-Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha o item 1 (fechar, com as travas). Os itens 2 (consolidado por fornecedor), 3 (reabertura) e 4 (tela do gestor do fornecedor) vêm depois da conferência dele.
+Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os itens 1 (fechar, com as travas) e 2 (consolidado por fornecedor). Os itens 3 (reabertura) e 4 (tela do gestor do fornecedor) vêm depois da conferência dele.
 
 ## O que o gestor faz
 
@@ -38,10 +38,16 @@ Permissão nova, `periodo:fechar`, só do gestor com pessoa ligada à conta.
 
 Ordem das recusas ao fechar: `FE_FORA_DA_UNIDADE`, `FE_PERIODO_FUTURO`, `FE_OS_CANCELADA`, `FE_OS_FORA_DO_PERIODO`, `FE_JA_FECHADO`, `FE_COM_PENDENTES`, `FE_ALTERADO_AGORA`. Período ou OS que não existe responde 404. Mexer em lançamento de período fechado responde `AP_PERIODO_FECHADO`.
 
+## Consolidado por fornecedor (item 2, DN-38)
+
+Um quadro abaixo das OS, na mesma tela e no mesmo período: por fornecedor, as OS fechadas ("1 de 2"), as horas e o valor fechados e, à parte, o que ainda está em aberto. Com mais de um fornecedor, uma linha soma tudo.
+
+`GET /api/fechamento` ganha `fornecedor` em cada OS e o campo `consolidado`. Ele é somado a partir da mesma lista de OS da resposta (`consolidar`, em `fechamento/regras.ts`), sem segunda consulta: os dois quadros nunca mostram momentos diferentes. A soma é feita em centavos inteiros. A OS fechada entra com a fotografia, então mudar o preço depois não muda o consolidado.
+
 ## Dois pedidos ao mesmo tempo
 
 Fechar, lançar e editar travam a linha da OS antes de conferir. Quem chega depois espera e lê o resultado do primeiro: um lançamento nunca entra num período que acabou de fechar, e dois gestores não fecham a mesma OS duas vezes. Aprovar e recusar não travam a OS: enquanto a decisão não é gravada, o lançamento ainda conta como pendente e segura o fechamento.
 
 ## Fora
 
-Cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.
+Exportação do consolidado, cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.

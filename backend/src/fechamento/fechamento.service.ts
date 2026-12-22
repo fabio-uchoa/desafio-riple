@@ -5,7 +5,12 @@ import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
 import type { TotaisVistos } from './dto.js';
-import { nomeDoPeriodo } from './regras.js';
+import {
+  consolidar,
+  nomeDoPeriodo,
+  type ConsolidadoDoPeriodo,
+  type FornecedorDaOs,
+} from './regras.js';
 
 export interface Periodo {
   id: string;
@@ -22,6 +27,7 @@ export interface Periodo {
 export interface OsNoPeriodo {
   os: { id: string; numero: string; situacao: SituacaoOs };
   projeto: string;
+  fornecedor: FornecedorDaOs;
   pendentes: number;
   /** Só os aprovados; depois de fechada, os da fotografia. */
   minutos: number;
@@ -35,6 +41,8 @@ export interface Painel {
   periodos: Periodo[];
   periodo: Periodo | null;
   ordens: OsNoPeriodo[];
+  /** As mesmas `ordens`, somadas por fornecedor. */
+  consolidado: ConsolidadoDoPeriodo;
 }
 
 export interface DetalheDaOs {
@@ -112,9 +120,15 @@ export class FechamentoService {
       : (periodos.find((p) => p.terminou) ?? periodos.find((p) => !p.futuro));
     if (!periodo) {
       if (periodoId) throw new NotFoundException('Período não encontrado.');
-      return { periodos, periodo: null, ordens: [] };
+      return {
+        periodos,
+        periodo: null,
+        ordens: [],
+        consolidado: consolidar([]),
+      };
     }
-    return { periodos, periodo, ordens: await this.ordens(g, periodo.id) };
+    const ordens = await this.ordens(g, periodo.id);
+    return { periodos, periodo, ordens, consolidado: consolidar(ordens) };
   }
 
   /** DN-35: as OS não canceladas cuja vigência toca o período, e as que já fecharam nele. */
@@ -123,6 +137,7 @@ export class FechamentoService {
       `${ARVORE}
        SELECT json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
               pr.codigo || ' ' || pr.nome AS projeto,
+              json_build_object('id', fo.id, 'razaoSocial', fo.razao_social) AS fornecedor,
               ${PENDENTES} AS pendentes,
               COALESCE(f.minutos, t.minutos) AS minutos,
               COALESCE(f.valor, t.valor)::text AS valor,
@@ -133,6 +148,8 @@ export class FechamentoService {
          FROM ordens_servico o
          JOIN periodos p ON p.id = $2
          JOIN projetos pr ON pr.id = o.projeto_id
+         JOIN contratos c ON c.id = o.contrato_id
+         JOIN fornecedores fo ON fo.id = c.fornecedor_id
          LEFT JOIN fechamentos f
                 ON f.os_id = o.id AND f.periodo_id = p.id AND f.reaberto_em IS NULL
          LEFT JOIN pessoas quem ON quem.id = f.fechado_por

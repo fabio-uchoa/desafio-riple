@@ -18,6 +18,7 @@ export interface Periodo {
 export interface OsNoPeriodo {
   os: { id: string; numero: string; situacao: SituacaoOs };
   projeto: string;
+  fornecedor: { id: string; razaoSocial: string };
   pendentes: number;
   /** Só os aprovados. O valor vem em texto decimal ("9600.00"). */
   minutos: number;
@@ -32,6 +33,22 @@ export interface Painel {
   /** O pedido ou, sem pedir nenhum, o último que terminou. */
   periodo: Periodo | null;
   ordens: OsNoPeriodo[];
+  consolidado: Consolidado;
+}
+
+/** Horas e valor do que já fechou; `emAberto` ainda pode mudar. */
+export interface SomaDoPeriodo {
+  ordens: number;
+  fechadas: number;
+  minutos: number;
+  valor: string;
+  emAberto: { minutos: number; valor: string; pendentes: number };
+}
+
+/** As mesmas OS da lista, somadas por fornecedor. */
+export interface Consolidado {
+  fornecedores: (SomaDoPeriodo & { fornecedor: OsNoPeriodo['fornecedor'] })[];
+  total: SomaDoPeriodo;
 }
 
 export interface DetalheDaOs {
