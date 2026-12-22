@@ -1,0 +1,35 @@
+// Aviso curto de atenção ou crítico: ícone SVG mais texto na cor do estado, sem caixa.
+// O texto diz o motivo ("Restam 4,00 h", "Termina em 10 dias"); a cor só reforça.
+// <p class="aviso aviso--critico"><svg appIcone="alerta"></svg>Restam 4,00 h</p>
+.aviso {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  font-size: 0.84375rem;
+  font-weight: 560;
+  line-height: 1.35;
+
+  .icone {
+    margin-top: 0.07em;
+  }
+}
+
+.aviso--atencao {
+  color: var(--cor-atencao-texto);
+}
+
+.aviso--critico {
+  color: var(--cor-critico-texto);
+}
+
+// Dentro de gráfico ou de célula, ao lado do percentual.
+.aviso--compacto {
+  gap: 6px;
+  font-size: var(--fonte-sm);
+
+  .icone {
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-top: 0.1em;
+  }
+}

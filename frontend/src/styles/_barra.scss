@@ -1,0 +1,49 @@
+// Barra reta, sem raio, sobre trilho vazio contornado. As partes preenchidas cobrem o contorno,
+// como no esboço: o contorno fica num pseudo-elemento abaixo delas (sem sombra).
+// A barra é desenho: o número vai sempre em texto ao lado, ou a barra leva role="img" e aria-label.
+// <span class="barra" role="img" aria-label="36% consumido">
+//   <span class="barra__parte" style="width: 36%"></span>
+// </span>
+// Parte desta OS e das outras OS no contrato:
+//   <span class="barra__parte" style="width: 12%"></span>
+//   <span class="barra__parte barra__parte--outras" style="width: 8%"></span>
+// Prazo decorrido: <span class="barra barra--tempo">...</span>
+.barra {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 0.875rem;
+  background: var(--cor-trilho);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid var(--cor-trilho-borda);
+  }
+}
+
+.barra__parte {
+  flex: none;
+  max-width: 100%;
+  height: 100%;
+  background: var(--cor-serie-consumo);
+}
+
+.barra__parte--outras {
+  background: var(--cor-serie-outras);
+}
+
+.barra--tempo .barra__parte {
+  background: var(--cor-serie-tempo);
+}
+
+.barra--fina {
+  height: 0.625rem;
+}
+
+.barra--grossa {
+  height: 1.125rem;
+}

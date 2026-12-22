@@ -1,32 +1,63 @@
+// Área de trabalho: o papel branco frio ao lado do casco.
 .conteudo {
-  max-width: 75rem;
-  margin: 0 auto;
-  padding: var(--esp-6) var(--esp-8);
+  min-width: 0;
+  width: 100%;
+  max-width: 100rem;
+  padding: var(--esp-7) var(--esp-11) var(--esp-8);
 }
 
-.voltar {
-  display: inline-block;
-  font-size: var(--fonte-sm);
-}
-
+// Título da página (h1) com as ações à direita (ex.: "Nova OS").
 .cabecalho-pagina {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--esp-4);
-  margin: var(--esp-6) 0 var(--esp-3);
+  gap: var(--esp-4) var(--esp-6);
+  margin-bottom: var(--esp-5);
+}
 
-  h1 {
-    margin: 0;
-    font-size: var(--fonte-2xl);
-    font-weight: 600;
-    line-height: 1.2;
+.cabecalho-pagina__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+// Trilha de volta (substitui o topo do esboço): links, seta e a página atual com aria-current.
+// <nav class="trilha" aria-label="Trilha"><a routerLink="...">Ordens de serviço</a>
+//   <svg appIcone="seta"></svg><span aria-current="page">OS 2/2026</span></nav>
+.trilha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  margin-bottom: var(--esp-4);
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+
+  a {
+    color: var(--cor-texto-2);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--cor-texto);
+      text-decoration: underline;
+    }
+  }
+
+  .icone {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--cor-texto-3);
+  }
+
+  [aria-current] {
+    font-weight: 560;
+    color: var(--cor-texto);
   }
 }
 
 @media (max-width: 48rem) {
   .conteudo {
-    padding-inline: var(--esp-4);
+    padding: var(--esp-5) var(--esp-4) var(--esp-8);
   }
 }

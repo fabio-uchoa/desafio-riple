@@ -1,45 +1,179 @@
+// A folha: o único contêiner branco da tela, o da tabela. Quando há barra de ferramentas
+// (abas de situação, filtro de projeto), ela fica dentro da folha, acima da rolagem.
+// <section class="folha">
+//   <div class="folha__ferramentas"><nav class="abas">...</nav><select class="seletor">...</select></div>
+//   <div class="tabela-rolagem" ...><table class="tabela">...</table></div>
+// </section>
+.folha {
+  min-width: 0;
+  background: var(--cor-folha);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-folha);
+}
+
+.folha__ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  min-height: 3.25rem;
+  padding: 0 var(--esp-4) 0 var(--esp-2);
+  border-bottom: 1px solid var(--cor-fio);
+}
+
+// Abas de filtro com contagem. A aba ativa leva aria-current (link) ou aria-pressed (botão).
+// <nav class="abas" aria-label="Filtrar por situação">
+//   <a class="abas__aba" aria-current="page">Todas <span class="abas__contagem">6</span></a>
+// </nav>
+.abas {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.abas__aba {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 3.25rem;
+  padding: 0 0.875rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fonte-md);
+  font-weight: 500;
+  color: var(--cor-texto-2);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transicao) var(--curva);
+
+  &:hover {
+    color: var(--cor-texto);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:is([aria-current]:not([aria-current='false']), [aria-pressed='true'], [aria-selected='true']) {
+    color: var(--cor-texto);
+    font-weight: var(--peso-forte);
+
+    .abas__contagem {
+      color: var(--cor-acao);
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      right: 0.625rem;
+      bottom: 0;
+      left: 0.625rem;
+      height: 3px;
+      background: var(--cor-acao);
+    }
+  }
+}
+
+.abas__contagem {
+  font-size: 1.0625rem;
+  font-stretch: var(--largura-estreita);
+  font-style: normal;
+  font-weight: var(--peso-titulo);
+  line-height: 1;
+  color: var(--cor-texto-3);
+}
+
 .tabela-rolagem {
   // Posicionado para conter o texto visualmente oculto (position: absolute) das células;
   // sem isso ele escapa da rolagem e alarga a página no celular.
   position: relative;
   overflow-x: auto;
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-painel);
+  background: var(--cor-folha);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-folha);
+}
+
+// Dentro da folha, a rolagem não repete a borda.
+.folha > .tabela-rolagem {
+  border: 0;
+  border-radius: 0 0 var(--raio-folha) var(--raio-folha);
 }
 
 .tabela {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fonte-sm);
+  font-size: var(--fonte-md);
 
   th,
   td {
-    padding: 0 var(--esp-4);
-    height: 2.75rem;
+    padding: 0 var(--esp-3);
     text-align: left;
     vertical-align: middle;
-    border-bottom: 1px solid var(--cor-borda);
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: var(--esp-4);
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: var(--esp-4);
   }
 
   th {
-    font-size: var(--fonte-xs);
-    font-weight: 600;
+    height: var(--altura-cabecalho-tabela);
+    font-size: var(--fonte-2xs);
+    font-weight: 620;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
     color: var(--cor-texto-2);
-    background: var(--cor-superficie-2);
+    border-bottom: 1px solid var(--cor-fio);
+  }
+
+  td {
+    height: var(--altura-linha-tabela);
+    border-bottom: 1px solid var(--cor-fio-2);
   }
 
   tbody tr:last-child td {
     border-bottom: 0;
   }
 
-  tbody tr:hover {
+  tbody td {
+    transition: background-color var(--transicao) var(--curva);
+  }
+
+  tbody tr:hover td {
     background: var(--cor-linha-hover);
   }
 
+  // Segunda linha da célula (fornecedor sob o projeto, "Termina em 10 dias" sob a vigência).
+  td small {
+    display: block;
+    font-size: var(--fonte-xs);
+    line-height: 1.25;
+    color: var(--cor-texto-2);
+  }
+
+  // Colunas numéricas: à direita, algarismos tabulares e um pouco estreitos.
   .numero {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  td.numero {
+    font-stretch: var(--largura-dado);
+    font-weight: 460;
+    white-space: nowrap;
   }
 }
 
@@ -77,11 +211,15 @@
 
     tbody tr {
       padding: var(--esp-3) var(--esp-4);
-      border-bottom: 1px solid var(--cor-borda);
+      border-bottom: 1px solid var(--cor-fio-2);
     }
 
     tbody tr:last-child {
       border-bottom: 0;
+    }
+
+    tbody tr:hover td {
+      background: none;
     }
 
     tbody td {
@@ -97,8 +235,11 @@
 
     tbody td[data-rotulo]::before {
       content: attr(data-rotulo);
-      font-size: var(--fonte-xs);
-      font-weight: 600;
+      align-self: center;
+      font-size: var(--fonte-2xs);
+      font-weight: 620;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
       color: var(--cor-texto-2);
       grid-column: 1;
       grid-row: 1;
@@ -114,8 +255,8 @@
     tbody td:first-child:not([data-rotulo]) {
       display: block;
       padding-top: 0;
-      font-size: var(--fonte-md);
-      font-weight: 600;
+      font-size: var(--fonte-lg);
+      font-weight: var(--peso-forte);
     }
 
     tbody td.numero {

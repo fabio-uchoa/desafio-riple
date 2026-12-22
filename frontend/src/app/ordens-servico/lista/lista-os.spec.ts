@@ -22,6 +22,8 @@ function os(extra: Partial<ResumoOs> = {}): ResumoOs {
     horasConsumidas: '0.000000',
     saldoHoras: '150.000000',
     valorTotal: '14000.00',
+    vigenciaInicio: '2026-02-01',
+    vigenciaFim: '2026-12-31',
     ...extra,
   };
 }

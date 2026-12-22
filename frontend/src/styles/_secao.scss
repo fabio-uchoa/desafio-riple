@@ -1,0 +1,32 @@
+// Seções se separam com espaço e fios finos, nunca com caixas.
+.secao {
+  margin-top: var(--esp-7);
+}
+
+// Cabeçalho de seção: h2 à esquerda e, à direita, a meta (contagem, período) ou a chave da legenda.
+// <div class="secao-cabecalho">
+//   <h2>Horas por OS <span class="secao-cabecalho__sub">ativas e suspensas</span></h2>
+//   <span class="secao-cabecalho__meta">6 OS</span>
+// </div>
+.secao-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  margin-bottom: 0.875rem;
+}
+
+.secao-cabecalho__sub {
+  margin-left: 6px;
+  font-size: var(--fonte-md);
+  font-stretch: var(--largura-normal);
+  font-weight: var(--peso-texto);
+  letter-spacing: 0;
+  color: var(--cor-texto-2);
+}
+
+.secao-cabecalho__meta {
+  font-size: var(--fonte-sm);
+  color: var(--cor-texto-2);
+}

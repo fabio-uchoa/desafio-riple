@@ -1,54 +1,130 @@
+// Tokens do Desafio Riple: paleta grafite e cobalto, Archivo variável (wght 100-900, wdth 62-125%).
+// Contrato de direção: frontend/.impeccable/surfaces/ordens-servico.md.
+// Todo par de texto abaixo passa AA (4,5:1) sobre o papel e sobre a folha; as marcas
+// (pontos de situação, contorno do trilho) passam 3:1. Celular: abaixo de 48rem.
 :root {
-  --cor-casco: #123f4a;
+  // Casco: trilho lateral grafite.
+  --cor-casco: #161a20;
+  --cor-casco-hover: #252b34;
+  --cor-casco-fio: #2c333d;
   --cor-casco-texto: #ffffff;
-  --cor-casco-texto-2: #c9dcdf;
-  --cor-fundo: #f4f6f5;
-  --cor-superficie: #ffffff;
-  --cor-superficie-2: #e9eeed;
-  --cor-linha-hover: #f7faf9;
-  --cor-borda: #cfd8d6;
-  --cor-borda-forte: #7f9491;
-  --cor-texto: #17262a;
-  --cor-texto-2: #4a5d61;
-  --cor-acao: #0f6b78;
-  --cor-acao-hover: #0b5762;
+  --cor-casco-texto-2: #a9b1bd;
+
+  // Superfícies: o papel é o fundo de trabalho; a folha branca é o único contêiner (a tabela).
+  --cor-papel: #f4f5f7;
+  --cor-folha: #ffffff;
+
+  // Texto e fios.
+  --cor-texto: #14181f;
+  --cor-texto-2: #4a525e;
+  --cor-texto-3: #626a76;
+  --cor-fio: #dadde3;
+  --cor-fio-2: #e8eaee;
+  --cor-sublinhado: #b3bac5;
+
+  // Cobalto: só na ação principal, na seleção e no que foi consumido ou é "esta OS".
+  --cor-acao: #1652c8;
+  --cor-acao-escura: #0f43a8;
+  --cor-acao-clara: #dbe5f8;
   --cor-acao-texto: #ffffff;
-  --cor-regua-trilho: #c3d0ce;
-  --cor-erro: #a8322d;
-  --cor-erro-fundo: #fbeceb;
-  --cor-erro-borda: #e3b1ae;
-  --cor-ativa: #1c6b3a;
-  --cor-ativa-fundo: #e5f3ea;
-  --cor-ativa-borda: #9cccae;
-  --cor-suspensa: #8a5a00;
-  --cor-suspensa-fundo: #fdf3dc;
-  --cor-suspensa-borda: #e8c87a;
-  --cor-concluida: #2f4f7a;
-  --cor-concluida-fundo: #e7edf6;
-  --cor-concluida-borda: #a9bcd8;
-  --cor-cancelada: #8f2d2d;
-  --cor-cancelada-fundo: #f8e8e8;
-  --cor-cancelada-borda: #ddaaaa;
 
-  --fonte-familia: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --fonte-xs: 0.8125rem;
-  --fonte-sm: 0.875rem;
-  --fonte-md: 1rem;
-  --fonte-lg: 1.125rem;
-  --fonte-xl: 1.375rem;
-  --fonte-2xl: 1.625rem;
+  // Controles.
+  --cor-botao-borda: #c5cad2;
+  --cor-botao-borda-hover: #a6aeb9;
+  --cor-botao-hover: #f8f9fb;
+  --cor-campo-borda: #858c97;
+  --cor-campo-borda-hover: #626a76;
+  --cor-linha-hover: #f8f9fb;
 
+  // Séries das barras: consumido (cobalto), outras OS (cinza), tempo (grafite), trilho vazio.
+  --cor-serie-consumo: var(--cor-acao);
+  --cor-serie-outras: #7d8694;
+  --cor-serie-tempo: #2a3038;
+  --cor-trilho: var(--cor-folha);
+  --cor-trilho-borda: #858c97;
+
+  // Situação da OS: o ponto é a marca de cor; o texto, quando vai em cor, usa a versão -texto.
+  // Cancelada não tem cor: quadradinho vazio contornado (trilho e borda do trilho).
+  --cor-ativa-ponto: #2e9e55;
+  --cor-ativa-texto: #1d6b38;
+  --cor-suspensa-ponto: #c27c00;
+  --cor-suspensa-texto: #8a5300;
+  --cor-concluida-ponto: #3a414b;
+
+  // Alertas (RN-22): atenção a partir de 70% das horas, crítico a partir de 85%.
+  --cor-atencao: #c27c00;
+  --cor-atencao-texto: #8a5300;
+  --cor-atencao-fundo: #fcf4e3;
+  --cor-atencao-borda: #e5c27a;
+  --cor-critico: #c8281c;
+  --cor-critico-texto: #b42318;
+  --cor-critico-escuro: #8f1c13;
+  --cor-critico-fundo: #fdf3f2;
+  --cor-critico-borda: #e3aaa4;
+
+  // Tipografia: uma família só. A largura (font-stretch) é a voz: números estreitos e pesados,
+  // títulos um pouco largos, interface em largura normal.
+  --fonte-familia: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --fonte-2xs: 0.6875rem; // 11px: cabeçalho de tabela em caixa alta
+  --fonte-xs: 0.75rem; // 12px: texto de apoio, eixos
+  --fonte-sm: 0.8125rem; // 13px: meta, legenda, botão compacto
+  --fonte-md: 0.875rem; // 14px: corpo, botões, células
+  --fonte-lg: 0.96875rem; // 15,5px: h2, título de seção e de grupo
+  --fonte-xl: 1.1875rem; // 19px: marca, número da OS na tabela
+  --fonte-2xl: 1.375rem; // 22px: percentual, data no casco
+  --fonte-3xl: 2.125rem; // 34px: h1
+
+  --numero-sm: 1.625rem; // 26px: horas por item
+  --numero-md: 3.5rem; // 56px: par prazo x saldo no detalhe
+  --numero-lg: 4.25rem; // 68px: linha de resumo da lista
+  --numero-xl: 5rem; // 80px: número da OS no título do detalhe
+
+  --largura-estreita: 66%;
+  --largura-dado: 92%;
+  --largura-normal: 100%;
+  --largura-secao: 110%;
+  --largura-titulo: 112%;
+  --largura-marca: 122%;
+
+  --peso-leve: 300;
+  --peso-texto: 420;
+  --peso-medio: 540;
+  --peso-forte: 640;
+  --peso-titulo: 760;
+  --peso-numero: 780;
+
+  --entrelinha: 1.45;
+  --entrelinha-titulo: 1.05;
+  --entrelinha-numero: 0.9;
+
+  // Espaçamento (base 4px).
   --esp-1: 0.25rem;
   --esp-2: 0.5rem;
   --esp-3: 0.75rem;
   --esp-4: 1rem;
+  --esp-5: 1.25rem;
   --esp-6: 1.5rem;
+  --esp-7: 1.75rem;
   --esp-8: 2rem;
+  --esp-10: 2.5rem;
+  --esp-11: 2.75rem;
   --esp-12: 3rem;
+  --esp-14: 3.5rem;
 
-  --raio-controle: 6px;
-  --raio-painel: 8px;
-  --raio-selo: 4px;
+  // Medidas.
+  --largura-casco: 14.25rem;
+  --altura-controle: 2.375rem;
+  --altura-controle-compacto: 2rem;
+  --altura-linha-tabela: 2.9375rem;
+  --altura-cabecalho-tabela: 2.25rem;
 
-  --transicao: 150ms;
+  // Raios: pequenos e retos; barras e quadradinhos não têm raio.
+  --raio-nav: 3px;
+  --raio-controle: 4px;
+  --raio-folha: 4px;
+
+  // Movimento: curto, saída exponencial.
+  --transicao: 140ms;
+  --curva: cubic-bezier(0.16, 1, 0.3, 1);
 }

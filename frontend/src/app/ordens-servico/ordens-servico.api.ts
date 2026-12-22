@@ -16,6 +16,9 @@ export interface ResumoOs {
   horasConsumidas: string;
   saldoHoras: string;
   valorTotal: string;
+  /** Datas no formato `YYYY-MM-DD`. */
+  vigenciaInicio: string;
+  vigenciaFim: string;
 }
 
 export interface PessoaAlocada {
@@ -30,16 +33,30 @@ export interface ItemOsDetalhe {
   horas: string;
   valorUnitario: string;
   valorTotal: string;
+  horasConsumidas: string;
+  /** Parte do item do contrato: horas desta OS, das outras OS e livres. */
+  noContrato: {
+    horasTotais: string;
+    horasDestaOs: string;
+    horasOutrasOs: string;
+    horasLivres: string;
+  };
   alocados: PessoaAlocada[];
 }
 
 export interface DetalheOs extends Omit<ResumoOs, 'projeto'> {
   projeto: { id: string; codigo: string; nome: string };
   contrato: { id: string; numero: string; vigenciaInicio: string; vigenciaFim: string };
-  esp: { id: string; numero: string; saldoDisponivel: string };
+  /** Valor da ESP repartido entre esta OS, as outras OS e o saldo disponível. */
+  esp: {
+    id: string;
+    numero: string;
+    saldoDisponivel: string;
+    valorTotal: string;
+    valorDestaOs: string;
+    valorOutrasOs: string;
+  };
   unidade: { id: string; nome: string };
-  vigenciaInicio: string;
-  vigenciaFim: string;
   itens: ItemOsDetalhe[];
 }
 

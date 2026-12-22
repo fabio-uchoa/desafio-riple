@@ -1,0 +1,65 @@
+// Chave de legenda dos gráficos: amostra de cor mais texto curto.
+// <ul class="chave">
+//   <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
+//   <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
+// </ul>
+.chave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78125rem;
+  color: var(--cor-texto-2);
+}
+
+.chave__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+// Amostra quadrada de 12px. Também serve no <th> da tabela de partes ("Esta OS", "Outras OS").
+.amostra {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--cor-serie-consumo);
+}
+
+.amostra--consumo {
+  background: var(--cor-serie-consumo);
+}
+
+.amostra--outras {
+  background: var(--cor-serie-outras);
+}
+
+.amostra--tempo {
+  background: var(--cor-serie-tempo);
+}
+
+// Trilho vazio (saldo, livre) e situação cancelada.
+.amostra--vazia,
+.amostra--cancelada {
+  background: var(--cor-trilho);
+  border: 1px solid var(--cor-trilho-borda);
+}
+
+.amostra--ativa {
+  background: var(--cor-ativa-ponto);
+}
+
+.amostra--suspensa {
+  background: var(--cor-suspensa-ponto);
+}
+
+.amostra--concluida {
+  background: var(--cor-concluida-ponto);
+}
+
+.amostra--critico {
+  background: var(--cor-critico);
+}

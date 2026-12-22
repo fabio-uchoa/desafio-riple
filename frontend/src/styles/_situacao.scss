@@ -1,0 +1,39 @@
+// Situação da OS: quadradinho de cor mais texto (substitui o selo). O texto diz a situação;
+// a cor só reforça. Cancelada: quadradinho vazio contornado e texto secundário.
+// <span class="situacao situacao--ativa">Ativa</span>
+.situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-weight: var(--peso-medio);
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 9px;
+    height: 9px;
+    background: var(--situacao-ponto, var(--cor-texto-3));
+  }
+}
+
+.situacao--ativa {
+  --situacao-ponto: var(--cor-ativa-ponto);
+}
+
+.situacao--suspensa {
+  --situacao-ponto: var(--cor-suspensa-ponto);
+}
+
+.situacao--concluida {
+  --situacao-ponto: var(--cor-concluida-ponto);
+}
+
+.situacao--cancelada {
+  color: var(--cor-texto-2);
+
+  &::before {
+    background: var(--cor-trilho);
+    border: 1px solid var(--cor-trilho-borda);
+  }
+}

@@ -1,0 +1,138 @@
+// O número estreito e pesado é a voz da tela: Archivo a 66% de largura e peso ~780,
+// escrito direto no papel, sem caixa, sem ícone, sem fundo.
+
+// Número curto dentro do texto ou da tabela (número da OS, percentual, contagem de aba).
+.numero-estreito {
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.005em;
+}
+
+// Número grande com unidade e rótulo (linha de resumo, par prazo x saldo).
+// <p class="numero-grande">
+//   <span class="numero-grande__valor">747,25</span><span class="numero-grande__unidade">h</span>
+//   <span class="numero-grande__rotulo">reservadas</span>
+// </p>
+.numero-grande {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.numero-grande__valor {
+  font-size: var(--numero-lg);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--entrelinha-numero);
+  letter-spacing: -0.005em;
+}
+
+.numero-grande__unidade {
+  margin-left: -3px;
+  font-size: 1.75rem;
+  font-stretch: 70%;
+  font-weight: var(--peso-forte);
+  line-height: 1;
+}
+
+.numero-grande__rotulo {
+  font-size: 0.9375rem;
+  font-weight: 460;
+  line-height: 1.2;
+  color: var(--cor-texto-2);
+}
+
+.numero-grande--medio {
+  .numero-grande__valor {
+    font-size: var(--numero-md);
+  }
+
+  .numero-grande__unidade {
+    font-size: 1.5rem;
+  }
+
+  .numero-grande__rotulo {
+    font-size: var(--fonte-md);
+  }
+}
+
+.numero-grande--pequeno {
+  gap: var(--esp-1);
+
+  .numero-grande__valor {
+    font-size: var(--numero-sm);
+    line-height: 1;
+  }
+
+  .numero-grande__unidade {
+    margin-left: 1px;
+    font-size: 1rem;
+  }
+
+  .numero-grande__rotulo {
+    font-size: var(--fonte-sm);
+  }
+}
+
+// O que foi consumido vai em cobalto; saldo crítico ou em atenção, na cor do estado.
+.numero-grande--consumo {
+  .numero-grande__valor,
+  .numero-grande__unidade {
+    color: var(--cor-acao);
+  }
+}
+
+.numero-grande--critico {
+  .numero-grande__valor,
+  .numero-grande__unidade {
+    color: var(--cor-critico-texto);
+  }
+}
+
+.numero-grande--atencao {
+  .numero-grande__valor,
+  .numero-grande__unidade {
+    color: var(--cor-atencao-texto);
+  }
+}
+
+// Título do detalhe: "OS" leve e o número estreito e pesado.
+// <h1 class="titulo-os"><span class="titulo-os__prefixo">OS</span> 2/2026</h1>
+.titulo-os {
+  font-size: var(--numero-xl);
+  font-stretch: 64%;
+  font-weight: 820;
+  line-height: 0.84;
+  letter-spacing: -0.008em;
+}
+
+.titulo-os__prefixo {
+  font-weight: var(--peso-leve);
+}
+
+@media (max-width: 48rem) {
+  .numero-grande__valor {
+    font-size: 3rem;
+  }
+
+  .numero-grande__unidade {
+    font-size: 1.375rem;
+  }
+
+  .numero-grande--medio .numero-grande__valor {
+    font-size: 2.75rem;
+  }
+
+  .numero-grande--medio .numero-grande__unidade {
+    font-size: 1.25rem;
+  }
+
+  .titulo-os {
+    font-size: 3.5rem;
+  }
+}

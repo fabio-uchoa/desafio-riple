@@ -1,13 +1,15 @@
-<header class="casco">
-  <span class="casco__marca">Desafio Riple</span>
+<aside class="casco">
+  <p class="casco__marca">Desafio Riple</p>
   <nav class="casco__nav" aria-label="Principal">
     <a
+      class="casco__link"
       routerLink="/ordens-servico"
       routerLinkActive
       ariaCurrentWhenActive="page"
       >Ordens de serviço</a
     >
     <a
+      class="casco__link"
       routerLink="/"
       routerLinkActive
       ariaCurrentWhenActive="page"
@@ -15,7 +17,11 @@
       >Situação dos serviços</a
     >
   </nav>
-</header>
+  <p class="casco__hoje">
+    <span class="casco__hoje-rotulo">Hoje</span>
+    <time class="casco__hoje-data" [attr.datetime]="hoje">{{ hojeExibido }}</time>
+  </p>
+</aside>
 
 <main class="conteudo">
   <router-outlet />

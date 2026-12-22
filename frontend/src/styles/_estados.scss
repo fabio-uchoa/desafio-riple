@@ -1,3 +1,69 @@
+// Estados de carregando, vazio e erro. Carregando e vazio ocupam o lugar da folha (a tabela),
+// então usam a mesma folha; o erro é uma faixa tingida de vermelho, com ícone, texto e ação.
+
+// Carregando: linhas de esqueleto pulsando devagar, com "Carregando..." para leitor de tela.
+// <div class="esqueleto" aria-busy="true"><span class="visualmente-oculto">Carregando...</span>
+//   <div class="esqueleto__linha"></div> ...</div>
+.esqueleto {
+  display: grid;
+  gap: var(--esp-3);
+  padding: var(--esp-5) var(--esp-4);
+  background: var(--cor-folha);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-folha);
+}
+
+.esqueleto__linha {
+  height: 1.125rem;
+  background: var(--cor-fio-2);
+  animation: esqueleto-pulso 1.2s var(--curva) infinite alternate;
+
+  &:nth-child(3n + 1) {
+    width: 92%;
+  }
+
+  &:nth-child(3n + 2) {
+    width: 78%;
+  }
+}
+
+@keyframes esqueleto-pulso {
+  to {
+    opacity: 0.45;
+  }
+}
+
+// Vazio: diz o que falta e ensina o próximo passo, com a ação.
+// <div class="vazio"><p class="vazio__frase">...</p><p class="vazio__ensina">...</p><a class="botao botao--principal">...</a></div>
+.vazio {
+  display: grid;
+  justify-items: start;
+  gap: var(--esp-2);
+  padding: var(--esp-8) var(--esp-6);
+  background: var(--cor-folha);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-folha);
+}
+
+.vazio__frase {
+  font-size: var(--fonte-xl);
+  font-stretch: var(--largura-secao);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.vazio__ensina {
+  max-width: 60ch;
+  margin-bottom: var(--esp-2);
+  color: var(--cor-texto-2);
+}
+
+// Erro (rede, recusa 422): faixa tingida com borda inteira, ícone, mensagem e recuperação.
+// <div class="alerta alerta--erro" role="alert">
+//   <p class="alerta__texto"><svg appIcone="alerta"></svg>Não foi possível carregar as OS.</p>
+//   <button class="botao" type="button">Tentar de novo</button>
+// </div>
 .alerta {
   display: flex;
   flex-wrap: wrap;
@@ -5,67 +71,31 @@
   justify-content: space-between;
   gap: var(--esp-3) var(--esp-4);
   padding: var(--esp-3) var(--esp-4);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-painel);
+  border: 1px solid var(--cor-fio);
+  border-radius: var(--raio-controle);
+  font-weight: var(--peso-medio);
+}
+
+.alerta__texto {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  max-width: 70ch;
+
+  .icone {
+    margin-top: 0.12em;
+  }
 }
 
 .alerta--erro {
-  background: var(--cor-erro-fundo);
-  border-color: var(--cor-erro-borda);
-  color: var(--cor-erro);
-
-  p {
-    margin: 0;
-  }
+  background: var(--cor-critico-fundo);
+  border-color: var(--cor-critico-borda);
+  color: var(--cor-critico-texto);
 }
 
-.vazio {
-  display: grid;
-  justify-items: start;
-  gap: var(--esp-2);
-  padding: var(--esp-8);
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-painel);
-
-  p {
-    margin: 0;
-  }
-
-  .vazio__frase {
-    font-size: var(--fonte-lg);
-    font-weight: 600;
-  }
-
-  .vazio__ensina {
-    margin-bottom: var(--esp-2);
-    color: var(--cor-texto-2);
-  }
-}
-
-.esqueleto {
-  display: grid;
-  gap: var(--esp-2);
-  padding: var(--esp-4);
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio-painel);
-}
-
-.esqueleto__linha {
-  height: 1.5rem;
-  background: var(--cor-superficie-2);
-  border-radius: var(--raio-selo);
-}
-
-.visualmente-oculto {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+.alerta--atencao {
+  background: var(--cor-atencao-fundo);
+  border-color: var(--cor-atencao-borda);
+  color: var(--cor-atencao-texto);
 }

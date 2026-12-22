@@ -1,12 +1,32 @@
+// Casco do app: trilho lateral grafite com a marca, a navegação e a data de hoje (não há login,
+// então não há bloco de usuário). Abaixo de 48rem vira uma barra no topo: marca e data na
+// primeira linha, navegação na segunda.
+.aplicacao {
+  display: grid;
+  grid-template-columns: var(--largura-casco) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  // A coluna do casco fica grafite até o fim da página, abaixo do trilho fixo (sticky).
+  background: linear-gradient(
+    to right,
+    var(--cor-casco) var(--largura-casco),
+    var(--cor-papel) var(--largura-casco)
+  );
+}
+
 .casco {
+  position: sticky;
+  top: 0;
+  align-self: start;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-2) var(--esp-8);
-  min-height: 3.5rem;
-  padding: 0 var(--esp-8);
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 1.375rem 0.875rem var(--esp-5);
   background: var(--cor-casco);
   color: var(--cor-casco-texto);
+  scrollbar-color: var(--cor-casco-fio) transparent;
 
   :focus-visible {
     outline-color: var(--cor-casco-texto);
@@ -14,49 +34,118 @@
 }
 
 .casco__marca {
-  font-size: var(--fonte-lg);
-  font-weight: 600;
+  padding: 2px 0.625rem 1.875rem;
+  font-size: var(--fonte-xl);
+  font-stretch: var(--largura-marca);
+  font-weight: var(--peso-numero);
+  line-height: 1.1;
+  letter-spacing: -0.012em;
+  color: var(--cor-casco-texto);
 }
 
 .casco__nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-6);
+  flex-direction: column;
+  gap: 2px;
+}
 
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 3.5rem;
-    color: var(--cor-casco-texto-2);
-    text-decoration: none;
-    border-bottom: 2px solid transparent;
-    border-top: 2px solid transparent;
-    transition:
-      color var(--transicao),
-      border-color var(--transicao);
+.casco__link {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--esp-3);
+  border-radius: var(--raio-nav);
+  font-size: 0.90625rem;
+  font-weight: 500;
+  color: var(--cor-casco-texto);
+  text-decoration: none;
+  transition: background-color var(--transicao) var(--curva);
 
-    &:hover {
-      color: var(--cor-casco-texto);
-    }
+  &:hover {
+    color: var(--cor-casco-texto);
+    background: var(--cor-casco-hover);
+  }
 
-    &[aria-current='page'] {
-      color: var(--cor-casco-texto);
-      border-bottom-color: var(--cor-casco-texto);
-    }
+  &[aria-current='page'] {
+    background: var(--cor-acao);
+    color: var(--cor-acao-texto);
+    font-weight: var(--peso-forte);
   }
 }
 
+// Pé do casco: a data de hoje, referência do prazo das OS.
+.casco__hoje {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding: 0.875rem var(--esp-3) 0;
+  border-top: 1px solid var(--cor-casco-fio);
+}
+
+.casco__hoje-rotulo {
+  font-size: var(--fonte-sm);
+  color: var(--cor-casco-texto-2);
+}
+
+.casco__hoje-data {
+  font-size: var(--fonte-2xl);
+  font-stretch: var(--largura-estreita);
+  font-weight: 720;
+  line-height: 1;
+  color: var(--cor-casco-texto);
+}
+
 @media (max-width: 48rem) {
+  .aplicacao {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    background: var(--cor-papel);
+  }
+
   .casco {
-    padding-inline: var(--esp-4);
-    column-gap: var(--esp-4);
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'marca hoje'
+      'nav nav';
+    align-items: center;
+    gap: var(--esp-2) var(--esp-4);
+    height: auto;
+    overflow: visible;
+    padding: var(--esp-3) var(--esp-4);
+  }
+
+  .casco__marca {
+    grid-area: marca;
+    padding: 0;
+    font-size: 1.0625rem;
+  }
+
+  .casco__hoje {
+    grid-area: hoje;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--esp-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .casco__hoje-data {
+    font-size: 1.125rem;
   }
 
   .casco__nav {
-    gap: var(--esp-4);
+    grid-area: nav;
+    flex-flow: row wrap;
+    gap: var(--esp-1);
+  }
 
-    a {
-      min-height: 2.75rem;
-    }
+  .casco__link {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 2.75rem;
   }
 }
