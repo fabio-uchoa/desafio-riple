@@ -422,8 +422,8 @@ Os nomes do frontmatter são as variáveis de `src/styles/_tokens.scss` sem o pr
 - **Tinta** (#14181f): texto principal, contorno da confirmação, fio do total do formulário e marca tracejada "hoje" (16,31:1 sobre o papel).
 - **Tinta de Apoio** (#4a525e): rótulos e unidades da conta, meta de seção, cabeçalho de tabela, abas inativas, ajuda de campo, legendas e segunda linha de célula (7,24:1 sobre o papel, 7,56:1 sobre o `th`).
 - **Tinta Apagada** (#626a76): os sinais − e = da conta, placeholder, eixo de gráfico, contagem de aba inativa, traço de "sem valor" e texto de campo desabilitado (5,01:1). Também é o hover da borda de campo.
-- **Fio** (#dadde3): borda da folha, fio sob o `th`, fio no topo de cada bloco, divisor da conta, divisória vertical entre colunas e trilho do prazo em "Horas por OS".
-- **Fio Claro** (#e8eaee): divisória entre linhas de tabela e de listas, grade do gráfico e linhas do esqueleto.
+- **Fio** (#dadde3): borda da folha, fio sob o `th`, fio no topo de cada bloco, divisor da conta e divisória vertical entre colunas.
+- **Fio Claro** (#e8eaee): divisória entre linhas de tabela e de listas e linhas do esqueleto.
 - **Sublinhado** (#b3bac5): sublinhado de link em repouso e traço da hachura de horas devolvidas.
 - **Borda de Botão** (#c5cad2, hover #a6aeb9) e **Hover de Botão** (#eef0f3): contorno e hover do botão normal.
 - **Hover de Linha** (#f8f9fb): fundo da linha de tabela sob o ponteiro.
@@ -467,9 +467,9 @@ A largura vai por `font-stretch` com os tokens `--largura-*`: estreita 66%, dado
 - **Unidade da conta** (640, 1.875rem, largura 70%, tinta de apoio): "h" ou "dias", a 5px do valor; 1.625rem na conta média.
 - **Sinais da conta** (300, 3rem, largura 100%, tinta apagada): − e =, com entrelinha de 0,8 do valor para ficar no meio dos números; 2.5rem na conta média.
 - **Headline** (760, 2.5rem, 1.05, -0.022em, largura 112%): o `h1` de cada página, com `text-wrap: balance`.
-- **Número médio** (780, 1.625rem, 1, largura 66%): horas por item, percentual do prazo x consumo (22px em coluna estreita), contagem de "Por situação" e total do formulário. A unidade vem em 1rem, peso 640 e largura 70%.
+- **Número médio** (780, 1.625rem, 1, largura 66%): horas por item, percentual do prazo x consumo (22px em coluna estreita) e total do formulário. A unidade vem em 1rem, peso 640 e largura 70%.
 - **Marca** (780, 1.25rem, 1, -0.012em, largura 122%): "Desafio Riple" no topo do casco (1.0625rem no celular).
-- **Número curto** (780, 1.1875rem, 1, -0.005em, largura 66%): número da OS na tabela e no gráfico. A mesma voz escreve a data do casco (1.375rem), a contagem da aba de filtro (1rem, peso 760), a contagem do casco (0.875rem, peso 700) e o número em "Editar OS" (1.32em).
+- **Número curto** (780, 1.1875rem, 1, -0.005em, largura 66%): número da OS na tabela. A mesma voz escreve a data do casco (1.375rem), a contagem da aba de filtro (1rem, peso 760), a contagem do casco (0.875rem, peso 700) e o número em "Editar OS" (1.32em).
 - **Title** (680, 1.0625rem, 1.2, -0.006em, largura 110%): `h2` de seção, `legend` de grupo e nome de serviço. A frase do estado vazio usa a mesma largura em 1.1875rem e peso 700.
 - **Navegação** (500, 0.9375rem): links do casco; o ativo em 600.
 - **Body** (420, 0.875rem, 1.45, largura 100%): texto, células, abas e rótulo da conta. Textos corridos ficam entre 60ch e 70ch.
@@ -477,7 +477,7 @@ A largura vai por `font-stretch` com os tokens `--largura-*`: estreita 66%, dado
 - **Botão** (560, 0.875rem, 1): o principal em 600; o compacto em 0.84375rem.
 - **Label** (600, 0.8125rem): rótulo de campo.
 - **Cabeçalho de tabela** (500, 0.78125rem, caixa normal, tinta de apoio): o `th` e o rótulo que o substitui na tabela empilhada.
-- **Apoio** (0.78125rem, tinta de apoio): `small`, ajuda de campo, legendas, chave e segunda linha de célula; o eixo do gráfico usa 0.75rem em tinta apagada.
+- **Apoio** (0.78125rem, tinta de apoio): `small`, ajuda de campo, legendas, chave e segunda linha de célula.
 
 ### Named Rules
 **The Largura É a Voz Rule.** A hierarquia sai do eixo de largura antes da cor: conta e título da OS a 64%, números curtos a 66%, unidades a 70%, dados a 92%, interface a 100%, seções a 110%, `h1` a 112%, marca a 122%. A largura vai sempre por `font-stretch`, nunca por `font-variation-settings` nem por outra família.
@@ -493,11 +493,11 @@ O app é uma grade de duas colunas (`.aplicacao`): o casco com 14.5rem e o conte
 O espaçamento tem base de 4px (`--esp-*`). Ritmo vertical:
 - Link "voltar" com 0.875rem até o título; cabeçalho de página com 1.25rem embaixo.
 - Conta a 1.625rem do cabeçalho.
-- Cada bloco seguinte abre com um fio de 1px em cima: na lista, a visão (2rem acima, 1.625rem depois do fio); no detalhe, `.bloco` (1.75rem acima, 1.5rem depois do fio; 1.5rem e 1.25rem no celular).
+- Cada bloco seguinte abre com um fio de 1px em cima: no detalhe, `.bloco` (1.75rem acima, 1.5rem depois do fio; 1.5rem e 1.25rem no celular).
 - Cabeçalho de seção (`h2` à esquerda, meta em 0.8125rem à direita, na linha de base) com 1.125rem embaixo.
 - Grupo de formulário com 2rem entre grupos, fio em cima e 1rem até a legenda.
 
-Quando duas partes ficam lado a lado, uma divisória vertical de 1px em altura inteira as separa, com 2.5rem de cada lado. Na lista, "Horas por OS" (`1fr`) fica ao lado de "Por situação" (22rem); no detalhe, prazo x consumo e horas por item (`1fr 1fr`). Ao empilhar, a divisória vira horizontal.
+Quando duas partes ficam lado a lado, uma divisória vertical de 1px em altura inteira as separa, com 2.5rem de cada lado. No detalhe, prazo x consumo e horas por item (`1fr 1fr`). Ao empilhar, a divisória vira horizontal.
 
 A densidade é de ferramenta: linha de tabela com 3rem, cabeçalho de tabela com 2.375rem, controle com 2.5rem e controle compacto com 2.125rem. As células têm 0.75rem de respiro lateral, e a primeira e a última têm 1.25rem. O formulário usa grupos de duas colunas de campos (vão de 1rem por 1.5rem). Com 60rem ou mais de contêiner, a legenda do grupo vai para uma coluna de 12rem à esquerda, com 2.5rem de vão.
 
@@ -506,7 +506,7 @@ Pontos de quebra (janela):
 - **72rem e 86rem:** a conta. Até 86rem ela encolhe e continua em linha com os sinais; até 72rem os sinais e o divisor somem, e os termos viram uma grade (duas colunas no celular).
 - **75rem:** as duas colunas do detalhe empilham e os vínculos passam de quatro para duas colunas.
 
-As telas também usam consultas de contêiner, para se ajustar à largura da área e não à da janela: a visão da lista empilha com 52rem; o cabeçalho do detalhe volta à ordem do DOM com 53rem; a tabela de partes empilha com 52rem; o prazo x consumo aperta com 26rem; o formulário abre a coluna de legenda com 60rem e põe os cabeçalhos de número em uma linha com 66rem.
+As telas também usam consultas de contêiner, para se ajustar à largura da área e não à da janela: a tabela da lista aperta com 62rem e vira cartão com 44rem; o cabeçalho do detalhe volta à ordem do DOM com 53rem; a tabela de partes empilha com 52rem; o prazo x consumo aperta com 26rem; o formulário abre a coluna de legenda com 60rem e põe os cabeçalhos de número em uma linha com 66rem.
 
 ## Elevation & Depth
 
@@ -525,17 +525,17 @@ Os raios são pequenos e contados:
 - **8px:** a folha (folha, rolagem da tabela, esqueleto, vazio). A rolagem dentro da folha arredonda só os cantos que tocam a folha, com 7px.
 - **6px:** os controles (botões, campos, seletor), a faixa de erro e a confirmação.
 - **7px:** a aba do casco, só do lado do casco (esquerdo); o lado direito encosta no papel, reto.
-- **3px:** barras, linhas do esqueleto e segmentos da faixa de "Por situação".
+- **3px:** barras e linhas do esqueleto.
 - **2px:** amostras de legenda (10px de lado).
 - **Pílula (999px):** o link do casco no celular.
 - **Círculo:** o ponto de situação (8px) e as iniciais de pessoa alocada (1.625rem).
 
-A barra é um trilho cinza preenchido, e o `overflow` dela recorta as partes nas pontas. As partes da barra de partes ficam separadas por 2px. A exceção reta é o trilho fino de prazo em "Horas por OS": 3px de altura, sem raio, em fio, com um tique de 1.5px em grafite no fim (100% do prazo).
+A barra é um trilho cinza preenchido, e o `overflow` dela recorta as partes nas pontas. As partes da barra de partes ficam separadas por 2px.
 
 As bordas são sempre de 1px e cheias: fio na folha e nos blocos, borda de botão, borda de campo, tinta na confirmação, vermelho crítico na confirmação de perigo, tinta no fio de total do formulário. A exceção é a marca "hoje" do prazo x consumo, um traço tracejado de 1.5px em tinta que atravessa as duas barras. Quando a OS é cancelada, a barra de horas por item vira hachura a -45 graus (traço de 1px em #b3bac5 a cada 5px sobre #e8eaee), com contorno em fio.
 
 ### Named Rules
-**The Barra Arredondada Rule.** Barra de dado tem raio de 3px e trilho cinza preenchido (#e6e8ec) sem contorno. O consumido vai em cobalto; o saldo, em azul-claro no fundo; o livre, claro com contorno interno. Só o trilho fino de prazo em "Horas por OS" fica reto.
+**The Barra Arredondada Rule.** Barra de dado tem raio de 3px e trilho cinza preenchido (#e6e8ec) sem contorno. O consumido vai em cobalto; o saldo, em azul-claro no fundo; o livre, claro com contorno interno.
 
 **The Aba Presa Rule.** O link ativo do casco é um pedaço do papel: fundo #f4f5f7, texto grafite, raio de 7px só do lado do casco e encostado na borda direita, sem respiro. No celular, onde não há borda para prender, ele vira pílula de papel.
 
@@ -556,6 +556,7 @@ Campos brancos com borda média e rótulo sempre visível em cima.
 - **Campo** (`.campo`): rótulo em 0.8125rem/600, com asterisco em texto crítico nos obrigatórios. O controle tem 2.5rem, borda #858c97, raio de 6px e 0.75rem de respiro. A ajuda vem em 0.78125rem e tinta de apoio; o erro, embaixo, em 0.8125rem/540 e texto crítico, ligado por `aria-describedby`.
 - **Estados:** placeholder em tinta apagada; hover com borda #626a76; foco com borda e anel de 2px em cobalto, a 1px; inválido (`aria-invalid="true"`) com borda #c8281c; desabilitado com fundo de papel, borda #c5cad2 e texto em tinta apagada. Campo numérico (`.campo__controle--numero`) alinha à direita.
 - **Select:** sem aparência nativa, com seta de traço (SVG em data-URI) a 0.6875rem da borda e 2.125rem de respiro à direita. Textarea com no mínimo 6rem.
+- **Busca na barra** (`.entrada-filtro`): a busca pelo número da OS, com a altura do seletor ao lado.
 - **Seletor solto** (`.seletor`): o filtro de projeto na barra da folha, com 2.25rem. O "Alocar pessoa" na linha usa `.seletor--compacto`, com 2.125rem e 0.84375rem.
 
 ### Navigation
@@ -579,7 +580,7 @@ A folha é o único contêiner branco; a tabela é real, com `<caption>` e `th s
 - **Cabeçalho:** caixa normal, 0.78125rem/500, tinta de apoio, fundo #f9fafb e fio embaixo.
 - **Linhas:** divisória em fio claro e hover em #f8f9fb. A segunda linha da célula vai em `small`, com 0.78125rem e tinta de apoio. Colunas `.numero` alinham à direita, a 92% de largura e peso 460.
 - **Empilhada** (`.tabela--empilhada`): abaixo de 48rem cada linha vira um bloco e cada célula um par rótulo/valor. O rótulo vem de `data-rotulo`, no desenho do cabeçalho, e a primeira célula sem rótulo vira o título do bloco. A tabela leva `role` explícito para não perder a semântica.
-- **Cartão** (`.tabela--empilhada.tabela--cartao`): na lista, a linha vira um cartão de cinco linhas. São elas: número e situação; projeto · fornecedor; vigência; saldo e consumo; totais · consumidas · valor. Os rótulos saem da vista e continuam no leitor de tela; as palavras que os substituem ("de saldo", "totais") têm texto alternativo vazio.
+- **Lista de OS** (`.lista-os__tabela`): 7 colunas com larguras em % (`table-layout: fixed`), sem rolagem lateral. Em área estreita, cada linha vira um cartão: número e situação em cima e, embaixo, o nome da coluna ao lado do valor. No pé, a contagem ("1 a 20 de 40 OS") e as páginas em botão compacto; a página atual fica em cobalto. O alerta vai em texto ao lado do percentual ("90% · Crítico").
 
 ### A conta (Signature Component)
 O resumo das horas escrito em tipografia, direto no papel, com os sinais entre os termos.
@@ -595,18 +596,16 @@ O resumo das horas escrito em tipografia, direto no papel, com os sinais entre o
 Dado desenhado, sempre acompanhado do número em texto ou com `role="img"` e `aria-label` completo.
 - **Barra** (`.barra`): trilho #e6e8ec com raio de 3px e 0.75rem de altura; `--fina` com 6px e `--grossa` com 1rem. As partes (`.barra__parte`) vão em cobalto.
 - **Variantes:** `--saldo` (fundo azul-claro: a barra mede as horas e o cobalto é o consumido), `--partes` (esta OS em cobalto, outras OS em #7d8694 e o resto como livre, com 2px entre as partes) e `--tempo` (parte em grafite #2a3038).
-- **Horas por OS** (lista): uma linha por OS. O número da OS (link, 1.1875rem) e o fornecedor ficam à esquerda. A barra de saldo grossa mede numa escala comum com grade em fio claro. Logo abaixo, o trilho fino do prazo. À direita, a anotação em 0.84375rem: percentual consumido, aviso ou "Suspensa" com ícone de pausa, e "prazo N%" em tinta de apoio.
-- **Por situação** (lista): uma faixa de 1.375rem com um segmento por OS, na cor do ponto da situação. Embaixo, uma linha por situação, com ponto e nome em tinta, os números das OS e a contagem em número médio à direita. Situações sem OS ficam em tinta apagada.
 - **Prazo x consumo** (detalhe): duas barras grossas (prazo em grafite, horas em cobalto) com o percentual em número médio à direita e a legenda embaixo. A marca tracejada "hoje" atravessa as duas.
 - **Horas por item** (detalhe): perfil e horas em cima, a barra de saldo com largura relativa ao maior item e contorno #aebfe0, e a legenda embaixo.
 - **Parte desta OS na ESP e no contrato** (detalhe): tabela leve no papel, linhas em grade, barra de partes grossa e os valores à direita, com o de "esta OS" em cobalto e peso 600.
 - **Chave** (`.chave`): amostra de 10px com raio de 2px mais texto curto em 0.78125rem e tinta de apoio. O prazo aparece como traço de 3px.
 
 ### Situação
-Ponto mais texto, nunca selo. `.situacao` leva um ponto redondo de 8px antes do nome por extenso, em peso 500, e o texto vai na cor do estado: Ativa em verde, Suspensa em âmbar e Concluída em grafite. Cancelada tem ponto cinza claro e texto em tinta de apoio. As variáveis `--situacao-ponto` e `--situacao-texto` deixam a tela de serviços reusar o desenho com "Respondendo" (verde), "Fora do ar" (vermelho crítico) e "Desconhecido" (como cancelada). Em "Por situação" o nome fica em tinta, e só o ponto leva a cor.
+Ponto mais texto, nunca selo. `.situacao` leva um ponto redondo de 8px antes do nome por extenso, em peso 500, e o texto vai na cor do estado: Ativa em verde, Suspensa em âmbar e Concluída em grafite. Cancelada tem ponto cinza claro e texto em tinta de apoio. As variáveis `--situacao-ponto` e `--situacao-texto` deixam a tela de serviços reusar o desenho com "Respondendo" (verde), "Fora do ar" (vermelho crítico) e "Desconhecido" (como cancelada).
 
 ### Aviso e faixa de erro
-- **Aviso** (`.aviso`): ícone de alerta mais texto na cor do estado (0.84375rem/600), sem caixa. O texto diz o motivo ("Restam 4,00 h"). A variante `--compacto` usa 0.8125rem e ícone de 0.875rem, dentro de gráfico e célula. Prazo não gera aviso.
+- **Aviso** (`.aviso`): ícone de alerta mais texto na cor do estado (0.84375rem/600), sem caixa. O texto diz o motivo ("Restam 4,00 h"). Prazo não gera aviso.
 - **Faixa de erro** (`.alerta.alerta--erro`, `role="alert"`): borda inteira de 1px em #e3aaa4, fundo #fdf3f2, raio de 6px e 0.75rem por 1rem de respiro. Leva ícone, a mensagem da API (até 70ch) e a ação de recuperação ("Tentar de novo"). Sem `--erro`, a faixa neutra com fio diz por que a OS não pode ser editada.
 
 ### Confirmação
@@ -634,12 +633,12 @@ Iniciais num círculo cinza-azulado claro de 1.625rem, em grafite do casco, 0.68
 - **Do** escrever o resumo de horas como conta, alocadas − consumidas = saldo. Os termos vão em Archivo a 64% de largura e peso 800, a unidade em 70% e peso 640 em tinta de apoio (#4a525e) e o rótulo embaixo. Os sinais vão em peso 300 e tinta apagada (#626a76), e um fio vertical (#dadde3) separa contas diferentes.
 - **Do** escrever os números de destaque fora da conta (horas por item, percentual do prazo x consumo, número da OS, contagem por situação, data do casco) em Archivo a 66% de largura e peso 780, direto no papel. Dentro de célula de tabela, o número é dado: 92% de largura e peso 460.
 - **Do** usar cobalto (#1652c8) só na ação principal; na seleção, no foco e no hover de link; no consumido; e no que é "esta OS".
-- **Do** dizer a situação com o ponto redondo de 8px mais o nome por extenso, em peso 500 e na cor de texto do estado (em "Por situação", só o ponto leva a cor), e o alerta com ícone mais texto que dá o motivo.
+- **Do** dizer a situação com o ponto redondo de 8px mais o nome por extenso, em peso 500 e na cor de texto do estado, e o alerta com ícone mais texto que dá o motivo.
 - **Do** desenhar barras com raio de 3px sobre trilho cinza preenchido (#e6e8ec), consumido em cobalto e saldo em azul-claro (#cddaf0), com o número escrito ao lado ou `role="img"` com `aria-label` completo.
 - **Do** marcar a página atual no casco como aba de papel (#f4f5f7) presa à borda direita, com raio de 7px só do lado do casco, e como pílula de papel abaixo de 48rem.
 - **Do** abrir cada bloco com espaço e um fio de 1px (#dadde3), e separar colunas lado a lado com uma divisória vertical de altura inteira.
 - **Do** confirmar mudança de situação e remoção no lugar, com `.confirmacao` e o foco indo para a faixa.
-- **Do** manter `tabular-nums` e alinhar à direita toda coluna numérica. Abaixo de 48rem, empilhar tabelas de dados com `.tabela--empilhada` ou compor o cartão com `.tabela--cartao`.
+- **Do** manter `tabular-nums` e alinhar à direita toda coluna numérica. Abaixo de 48rem, empilhar tabelas de dados com `.tabela--empilhada`; na lista de OS, usar o cartão dela.
 - **Do** desenhar ícones no componente `Icone` (grade de 24, traço de 1,8, `currentColor`), sempre com texto ao lado, e voltar à página de cima com `.voltar` e a seta "voltar".
 
 ### Don't:
@@ -647,7 +646,7 @@ Iniciais num círculo cinza-azulado claro de 1.625rem, em grafite do casco, 0.68
 - **Don't** usar rosa, nem trazer de volta o petróleo, a fonte do sistema e os selos da primeira versão, "sem graça, sem sal".
 - **Don't** abrir uma segunda folha branca: a conta, os gráficos, as partes e os vínculos ficam no papel (#f4f5f7).
 - **Don't** usar sombra de elevação; o único `box-shadow` é o contorno interno de 1px das marcas claras.
-- **Don't** contornar o trilho vazio de branco nem pintar barra de canto vivo; só o trilho fino de 3px do prazo em "Horas por OS" fica reto.
+- **Don't** contornar o trilho vazio de branco nem pintar barra de canto vivo.
 - **Don't** pintar o prazo com cor de alerta: o prazo decorrido é grafite (#2a3038) e os dias até o fim da vigência são informação neutra.
 - **Don't** usar caixa alta: o cabeçalho de tabela vai em caixa normal (0.78125rem, peso 500), e não há rótulo pequeno acima de título.
 - **Don't** pôr tarja colorida num lado de caixa arredondada. As linhas verticais do sistema são divisórias de coluna no papel, de altura inteira, em #dadde3, e a aba do casco é o próprio papel.

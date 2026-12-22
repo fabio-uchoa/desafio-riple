@@ -24,6 +24,7 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | A lista de OS nova entra na linha "Confortável": 7 colunas, 20 por página, busca pelo número. Saem o gráfico "Horas por OS" e o quadro "Por situação". A paginação é só na tela (DN-29) | O Guilherme aprovou o protótipo. As abas já mostram a contagem por situação |
 | 22/12/2026 | O ATE perde a lista de OS e ganha uma tela própria da OS, sem valores (DN-27 e DN-28). Ele abre a OS pelo número, no próprio lançamento | Pedido da reunião de 22/12 |
 | 22/12/2026 | A nova lista de OS (sem gráficos, 7 colunas, 20 por página) fica só em protótipo até a aprovação do Guilherme | Decidir o visual antes de gastar código |
 | 22/12/2026 | O lançamento passa a ter entrada e saída, com 1 h de almoço descontada acima de 6 h, no lugar das horas digitadas | Pedido da reunião de 22/12, no plano aprovado pelo Fabio. É como o Riple faz |

@@ -39,10 +39,6 @@
   background: var(--cor-serie-outras);
 }
 
-.amostra--tempo {
-  background: var(--cor-serie-tempo);
-}
-
 // Saldo das horas (o fundo da .barra--saldo). O contorno leve só ajuda o quadradinho a
 // aparecer no papel.
 .amostra--saldo {
@@ -60,21 +56,4 @@
 .amostra--livre {
   background: var(--cor-livre);
   box-shadow: inset 0 0 0 1px var(--cor-livre-borda);
-}
-
-// Situação da OS (faixa de unidades em "Por situação"): as cores dos pontos.
-.amostra--ativa {
-  background: var(--cor-ativa-ponto);
-}
-
-.amostra--suspensa {
-  background: var(--cor-suspensa-ponto);
-}
-
-.amostra--concluida {
-  background: var(--cor-concluida-ponto);
-}
-
-.amostra--cancelada {
-  background: var(--cor-cancelada-ponto);
 }

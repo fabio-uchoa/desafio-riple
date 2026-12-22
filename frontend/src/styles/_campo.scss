@@ -110,6 +110,13 @@ textarea.campo__controle {
   font-size: var(--fonte-md);
 }
 
+// Busca na barra da tabela, da mesma altura do seletor ao lado.
+.entrada-filtro {
+  @extend %controle;
+  height: 2.25rem;
+  max-width: 100%;
+}
+
 .seletor--compacto {
   height: var(--altura-controle-compacto);
   font-size: 0.84375rem;

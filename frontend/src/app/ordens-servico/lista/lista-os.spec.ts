@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ResumoOs } from '../ordens-servico.api';
 import { fixarHoje, RELOGIO, Relogio } from '../situacao-os';
-import { ListaOs, escalaDeHoras } from './lista-os';
+import { ListaOs } from './lista-os';
 import { ADMIN, comSessao } from '../../acesso/sessao-de-teste';
 
 @Component({ selector: 'app-nova-stub', template: 'Nova' })
@@ -109,24 +109,6 @@ function textoProprio(el: Element | null | undefined): string {
     .join('')
     .trim();
 }
-
-describe('escalaDeHoras', () => {
-  it('fecha a escala na marca redonda logo acima do maior total', () => {
-    const escala = escalaDeHoras(340);
-    expect(escala.fim).toBe(400);
-    expect(escala.marcas.map((m) => m.rotulo)).toEqual(['0 h', '100 h', '200 h', '300 h', '400 h']);
-    expect(escala.marcas.map((m) => m.posicao)).toEqual(['0%', '25%', '50%', '75%', '100%']);
-    expect(escalaDeHoras(80).fim).toBe(80);
-    expect(escalaDeHoras(127.25).fim).toBe(150);
-    expect(escalaDeHoras(2400).marcas.at(-1)?.rotulo).toBe('2.500 h');
-    expect(escalaDeHoras(127.25).marcas.map((m) => m.posicao)).toEqual([
-      '0%',
-      '33.33%',
-      '66.67%',
-      '100%',
-    ]);
-  });
-});
 
 describe('ListaOs', () => {
   let http: HttpTestingController;
@@ -376,388 +358,30 @@ describe('ListaOs', () => {
     });
   });
 
-  describe('Horas por OS', () => {
-    it('desenha uma barra por OS ativa ou suspensa, numa escala comum, com links para o detalhe', async () => {
-      const el = await abrir();
-      await responder(seis());
-
-      const secao = el.querySelector('.horas-os') as HTMLElement;
-      const rotulos = [...secao.querySelectorAll('.horas-os__rotulo')];
-      expect(rotulos.map((r) => texto(r.querySelector('a')))).toEqual([
-        '6/2026',
-        '5/2026',
-        '3/2026',
-        '2/2026',
-      ]);
-      expect(rotulos.map((r) => texto(r.querySelector('small')))).toEqual([
-        'Gama Tecnologia Ltda',
-        'Alfa Sistemas Ltda',
-        'Gama Tecnologia Ltda',
-        'Alfa Sistemas Ltda',
-      ]);
-      expect(rotulos[0].querySelector('a')?.getAttribute('href')).toBe('/ordens-servico/os-6');
-      // Número da OS em numeral estreito, sem sublinhado fixo (a classe do link cuida disso).
-      expect(rotulos[0].querySelector('a')?.classList).toContain('numero-estreito');
-      expect(rotulos[0].querySelector('a')?.classList).toContain('lista-os__link');
-
-      // Escala de 0 a 400 h: o comprimento é proporcional às horas totais, em fração da escala.
-      const plots = [...secao.querySelectorAll<HTMLElement>('.horas-os__plot')];
-      expect(plots.map((p) => p.style.getPropertyValue('--comprimento'))).toEqual([
-        '0.85',
-        '0.2',
-        '0.5',
-        '0.3181',
-      ]);
-      const barras = [...secao.querySelectorAll<HTMLElement>('.horas-os__barra')];
-      // A barra das horas: o fundo azul claro é o saldo e o cobalto, o consumido.
-      expect(
-        barras.every((b) =>
-          b.querySelector('.horas-os__horas')?.matches('.barra.barra--saldo.barra--grossa'),
-        ),
-      ).toBe(true);
-      // A grade vertical mede a mesma escala do eixo.
-      expect(
-        [...plots[0].querySelectorAll<HTMLElement>('.horas-os__grade i')].map((i) => i.style.left),
-      ).toEqual(['0%', '25%', '50%', '75%', '100%']);
-      expect(textos(secao, '.horas-os__eixo span')).toEqual([
-        '0 h',
-        '100 h',
-        '200 h',
-        '300 h',
-        '400 h',
-      ]);
-      expect(textos(secao, '.horas-os__percentual')).toEqual(['0%', '0%', '0%', '0%']);
-      // Consumo 0 (RN-20): nenhuma barra enche e nenhum aviso aparece.
-      expect(
-        barras.map(
-          (b) => (b.querySelector('.horas-os__horas .barra__parte') as HTMLElement).style.width,
-        ),
-      ).toEqual(['0%', '0%', '0%', '0%']);
-      expect(secao.querySelector('.aviso')).toBeNull();
-    });
-
-    it('diz a escala na meta do cabeçalho: ativas e suspensas, de 0 ao fim do eixo', async () => {
-      const el = await abrir();
-      await responder(seis());
-      const cabecalho = el.querySelector('.visao__horas .secao-cabecalho') as HTMLElement;
-      expect(texto(cabecalho.querySelector('h2'))).toBe('Horas por OS');
-      expect(texto(cabecalho.querySelector('.secao-cabecalho__meta'))).toBe(
-        'Ativas e suspensas, de 0 a 400 h',
-      );
-    });
-
-    it('anota à direita da barra: percentual, pausa ou aviso, e o prazo por último', async () => {
-      const el = await abrir();
-      const dados = seis();
-      dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' }; // 90%
-      await responder(dados);
-
-      const plots = [...el.querySelectorAll('.horas-os__plot')];
-      // Em cada linha do desenho: a grade atrás, a barra e, depois dela, a anotação.
-      for (const plot of plots) {
-        expect([...plot.children].map((c) => c.classList[0])).toEqual([
-          'horas-os__grade',
-          'horas-os__barra',
-          'horas-os__nota',
-        ]);
-      }
-      const notas = plots.map((p) => p.querySelector('.horas-os__nota') as HTMLElement);
-      expect(notas.map((n) => texto(n))).toEqual([
-        '0% prazo 30%',
-        '0% Suspensa prazo 97%',
-        '90% Crítico: restam 20,00 h prazo 97%',
-        '0% prazo 97%',
-      ]);
-      // Ordem dentro da anotação: o percentual primeiro, o prazo por último.
-      expect([...notas[1].children].map((c) => c.classList[0])).toEqual([
-        'horas-os__percentual',
-        'horas-os__suspensa',
-        'horas-os__prazo-texto',
-      ]);
-      expect([...notas[2].children].map((c) => c.classList[0])).toEqual([
-        'horas-os__percentual',
-        'aviso',
-        'horas-os__prazo-texto',
-      ]);
-    });
-
-    it('desenha o prazo decorrido de cada OS num traço grafite sob a barra, sem alerta', async () => {
-      const el = await abrir();
-      await responder(seis());
-
-      const secao = el.querySelector('.horas-os') as HTMLElement;
-      const prazos = [...secao.querySelectorAll<HTMLElement>('.horas-os__barra .horas-os__prazo')];
-      expect(prazos.length).toBe(4);
-      // A variante tempo de .barra: grafite, sem cor de alerta.
-      expect(prazos.every((p) => p.classList.contains('barra--tempo'))).toBe(true);
-      // 6/2026 (01/09/2026 a 31/08/2027): 112 de 365 dias. As outras (01/02 a 31/12/2026):
-      // 324 de 334 dias. O traço mede em % da própria barra da OS.
-      expect(
-        prazos.map((p) => (p.querySelector('.barra__parte') as HTMLElement).style.width),
-      ).toEqual(['30.68%', '97.01%', '97.01%', '97.01%']);
-      expect(textos(secao, '.horas-os__prazo-texto')).toEqual([
-        'prazo 30%',
-        'prazo 97%',
-        'prazo 97%',
-        'prazo 97%',
-      ]);
-      expect(secao.querySelector('.horas-os__prazo-texto')?.className).not.toMatch(
-        /atencao|critico/,
-      );
-      expect(secao.querySelector('.aviso')).toBeNull();
-    });
-
-    it('o prazo decorrido segue o relógio: vigência que ainda não começou fica em 0%', async () => {
-      const el = await abrir();
-      await responder([
-        os({ id: 'a', vigenciaInicio: '2027-01-01', vigenciaFim: '2027-12-31' }),
-        os({ id: 'b', numero: '2/2026', vigenciaInicio: '2026-01-01', vigenciaFim: '2026-12-21' }),
-      ]);
-      const prazos = [...el.querySelectorAll<HTMLElement>('.horas-os__prazo .barra__parte')];
-      expect(prazos.map((p) => p.style.width)).toEqual(['0%', '100%']);
-      expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 0%', 'prazo 100%']);
-    });
-
-    it('marca a suspensa com o ícone de pausa e não alerta pelo prazo', async () => {
-      const el = await abrir();
-      await responder(seis());
-
-      const plots = [...el.querySelectorAll('.horas-os__plot')];
-      const suspensas = plots.map((p) => p.querySelector('.horas-os__suspensa'));
-      expect(suspensas.map((s) => s !== null)).toEqual([false, true, false, false]);
-      expect(texto(suspensas[1])).toBe('Suspensa');
-      expect(suspensas[1]?.querySelector('svg.icone')).not.toBeNull();
-      // 2/2026 termina em 10 dias, mas o Riple não avisa por vigência.
-      expect(el.querySelector('.horas-os')?.textContent).not.toContain('Termina');
-    });
-
-    it('avisa "Crítico: restam X h" e "Atenção: restam X h", com texto além da cor (RN-22)', async () => {
-      const el = await abrir();
-      const dados = seis();
-      dados[0] = { ...dados[0], horasConsumidas: '255.000000', saldoHoras: '85.000000' }; // 75%
-      dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' }; // 90%
-      await responder(dados);
-
-      const plots = [...el.querySelectorAll('.horas-os__plot')];
-      expect(textos(el, '.horas-os__percentual')).toEqual(['75%', '0%', '90%', '0%']);
-      expect(
-        plots.map(
-          (p) => (p.querySelector('.horas-os__horas .barra__parte') as HTMLElement).style.width,
-        ),
-      ).toEqual(['75%', '0%', '90%', '0%']);
-
-      const critico = plots[2].querySelector('.aviso') as HTMLElement;
-      expect(critico.classList).toContain('aviso--critico');
-      expect(texto(critico)).toBe('Crítico: restam 20,00 h');
-      expect(critico.querySelector('svg.icone')).not.toBeNull();
-      expect(plots[2].querySelector('.horas-os__percentual')?.classList).toContain(
-        'horas-os__percentual--critico',
-      );
-
-      const atencao = plots[0].querySelector('.aviso') as HTMLElement;
-      expect(atencao.classList).toContain('aviso--atencao');
-      expect(texto(atencao)).toBe('Atenção: restam 85,00 h');
-      // Mesmo ícone, mas o texto visível diz qual é o estado.
-      expect(atencao.querySelector('svg.icone')).not.toBeNull();
-
-      expect(plots[1].querySelector('.aviso')).toBeNull();
-      expect(plots[3].querySelector('.aviso')).toBeNull();
-    });
-
-    it('diz "excedeu" quando o consumo passa das horas totais', async () => {
-      const el = await abrir();
-      await responder([
-        os({ horasTotais: '100.000000', horasConsumidas: '110.000000', saldoHoras: '-10.000000' }),
-      ]);
-      expect(texto(el.querySelector('.horas-os .aviso'))).toBe('Crítico: excedeu 10,00 h');
-      expect(textos(el, '.horas-os__percentual')).toEqual(['110%']);
-    });
-
-    it('só a OS ativa alerta: a suspensa com 90% não ganha aviso nem cor', async () => {
-      const el = await abrir();
-      const dados = seis();
-      dados[1] = { ...dados[1], horasConsumidas: '72.000000', saldoHoras: '8.000000' }; // 90%
-      await responder(dados);
-
-      const plot = el.querySelectorAll('.horas-os__plot')[1];
-      expect(texto(plot.querySelector('.horas-os__percentual'))).toBe('90%');
-      expect(plot.querySelector('.aviso')).toBeNull();
-      expect(plot.querySelector('.horas-os__percentual')?.className).not.toMatch(/atencao|critico/);
-      const linha = linhasDaTabela(el)[1];
-      expect(linha.querySelector('.uso__aviso')).toBeNull();
-      expect(linha.querySelector('.saldo--critico')).toBeNull();
-      expect(el.querySelector('.horas-os__grafico')?.getAttribute('aria-label')).not.toContain(
-        'consumo crítico',
-      );
-    });
-
-    it('84,6 de 100 h é 84%, truncado como no detalhe, e ainda em atenção', async () => {
-      const el = await abrir();
-      await responder([
-        os({ horasTotais: '100.000000', horasConsumidas: '84.600000', saldoHoras: '15.400000' }),
-      ]);
-      expect(textos(el, '.horas-os__percentual')).toEqual(['84%']);
-      expect(texto(el.querySelector('.horas-os .aviso'))).toBe('Atenção: restam 15,40 h');
-      expect(texto(linhasDaTabela(el)[0].querySelector('.uso__percentual'))).toBe('84%');
-    });
-
-    it('resume o gráfico em role="img" com a legenda Consumidas, Saldo e Prazo decorrido', async () => {
-      const el = await abrir();
-      const dados = seis();
-      dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' };
-      await responder(dados);
-
-      const grafico = el.querySelector('.horas-os__grafico');
-      expect(grafico?.getAttribute('role')).toBe('img');
-      const descricao = grafico?.getAttribute('aria-label') ?? '';
-      expect(descricao).toContain(
-        'Horas por OS ativas e suspensas, escala de 0 a 400 h, com o prazo decorrido de cada uma.',
-      );
-      expect(descricao).toContain(
-        '6/2026: 0,00 h de 340,00 h consumidas, 0%; prazo decorrido 30%.',
-      );
-      expect(descricao).toContain(
-        '5/2026, suspensa: 0,00 h de 80,00 h consumidas, 0%; prazo decorrido 97%.',
-      );
-      expect(descricao).toContain(
-        '3/2026: 180,00 h de 200,00 h consumidas, 90%, consumo crítico, restam 20,00 h; prazo decorrido 97%.',
-      );
-      // Os links ficam fora do role="img", para continuarem acessíveis.
-      expect(grafico?.querySelector('a')).toBeNull();
-      expect(textos(el, '.visao__horas .chave__item')).toEqual([
-        'Consumidas',
-        'Saldo',
-        'Prazo decorrido',
-      ]);
-      // As amostras novas: cobalto, azul claro do saldo e o traço grafite do prazo.
-      expect(
-        [...el.querySelectorAll('.visao__horas .chave .amostra')].map((a) =>
-          [...a.classList].filter((c) => c.startsWith('amostra--')).join(' '),
-        ),
-      ).toEqual(['amostra--consumo', 'amostra--saldo', 'amostra--tempo amostra--traco']);
-    });
-
-    it('diz quando não há OS ativa nem suspensa', async () => {
-      const el = await abrir();
-      await responder([os({ situacao: 'concluida' })]);
-      expect(el.querySelector('.horas-os')).toBeNull();
-      expect(texto(el.querySelector('.visao__horas'))).toContain('Nenhuma OS ativa ou suspensa.');
-    });
-  });
-
-  describe('Por situação', () => {
-    it('conta as OS por situação, com um quadradinho por OS e os números de cada grupo', async () => {
-      const el = await abrir();
-      await responder(seis());
-
-      const secao = el.querySelector('.visao__situacao') as HTMLElement;
-      expect(texto(secao.querySelector('.secao-cabecalho__meta'))).toBe('6 OS');
-
-      const unidades = secao.querySelector('.unidades') as HTMLElement;
-      expect(unidades.getAttribute('role')).toBe('img');
-      expect(unidades.getAttribute('aria-label')).toBe(
-        '6 OS: 3 ativas, 1 suspensa, 1 concluída, 1 cancelada',
-      );
-      expect(
-        [...unidades.querySelectorAll('.amostra')].map((a) =>
-          [...a.classList].find((c) => c.startsWith('amostra--')),
-        ),
-      ).toEqual([
-        'amostra--ativa',
-        'amostra--ativa',
-        'amostra--ativa',
-        'amostra--suspensa',
-        'amostra--concluida',
-        'amostra--cancelada',
-      ]);
-
-      const itens = [...secao.querySelectorAll('.por-situacao li')];
-      expect(itens.map((li) => texto(li.querySelector('.por-situacao__contagem')))).toEqual([
-        '3',
-        '1',
-        '1',
-        '1',
-      ]);
-      expect(itens.map((li) => texto(li.querySelector('.situacao')))).toEqual([
-        'Ativas',
-        'Suspensa',
-        'Concluída',
-        'Cancelada',
-      ]);
-      expect(itens.map((li) => texto(li.querySelector('small')))).toEqual([
-        '6/2026, 3/2026, 2/2026',
-        '5/2026',
-        '4/2026',
-        '1/2026',
-      ]);
-      // O ponto na cor de cada situação (a cancelada no cinza claro): o modificador da .situacao.
-      expect(
-        itens.map((li) =>
-          [...(li.querySelector('.situacao')?.classList ?? [])].find((c) =>
-            c.startsWith('situacao--'),
-          ),
-        ),
-      ).toEqual([
-        'situacao--ativa',
-        'situacao--suspensa',
-        'situacao--concluida',
-        'situacao--cancelada',
-      ]);
-    });
-
-    it('cada linha segue a ordem do esboço: ponto e rótulo, números das OS, contagem à direita', async () => {
-      const el = await abrir();
-      await responder(seis());
-
-      const itens = [...el.querySelectorAll('.por-situacao li')];
-      for (const li of itens) {
-        expect(
-          [...li.children].map((c) => [...c.classList].find((k) => k.startsWith('por-situacao__'))),
-        ).toEqual(['por-situacao__rotulo', 'por-situacao__numeros', 'por-situacao__contagem']);
-      }
-      // O rótulo é a .situacao (ponto antes do texto); números em small; contagem em numeral estreito.
-      expect(itens[0].children[0].classList).toContain('situacao');
-      expect(itens[0].children[1].tagName).toBe('SMALL');
-      expect(itens[0].children[2].classList).toContain('numero-estreito');
-      expect(itens.map((li) => texto(li))).toEqual([
-        'Ativas 6/2026, 3/2026, 2/2026 3',
-        'Suspensa 5/2026 1',
-        'Concluída 4/2026 1',
-        'Cancelada 1/2026 1',
-      ]);
-    });
-
-    it('usa o plural quando a contagem é zero', async () => {
-      const el = await abrir();
-      await responder([os()]);
-      const itens = [...el.querySelectorAll('.por-situacao li')];
-      expect(itens.map((li) => texto(li))).toEqual([
-        'Ativa 1/2026 1',
-        'Suspensas 0',
-        'Concluídas 0',
-        'Canceladas 0',
-      ]);
-      // Sem OS, a linha não tem números e fica apagada.
-      expect(itens[1].querySelector('small')).toBeNull();
-      expect(itens[1].classList).toContain('por-situacao--zero');
-      expect(itens[0].classList).not.toContain('por-situacao--zero');
-      expect(el.querySelector('.unidades')?.getAttribute('aria-label')).toBe('1 OS: 1 ativa');
-    });
+  it('não tem mais o gráfico "Horas por OS" nem o quadro "Por situação"', async () => {
+    const el = await abrir();
+    await responder(seis());
+    expect(textos(el, 'h2')).toEqual(['Lista de OS']);
+    expect(el.querySelector('[role="img"]')).toBeNull();
   });
 
   describe('tabela', () => {
-    it('mostra as colunas do esboço, na ordem da API, com a vigência formatada', async () => {
+    function celulas(el: HTMLElement, linha: number): HTMLTableCellElement[] {
+      return [...linhasDaTabela(el)[linha].querySelectorAll('td')];
+    }
+
+    it('mostra as 7 colunas aprovadas, na ordem da API', async () => {
       const el = await abrir();
-      await responder(seis());
+      const dados = seis();
+      dados[0] = { ...dados[0], horasConsumidas: '40.500000', saldoHoras: '299.500000' };
+      await responder(dados);
 
       expect(textos(el, 'th[scope="col"]')).toEqual([
         'OS',
         'Situação',
         'Projeto e fornecedor',
         'Vigência',
-        'Consumo',
-        'Horas totais',
-        'Consumidas',
+        'Horas',
         'Saldo',
         'Valor',
       ]);
@@ -769,184 +393,112 @@ describe('ListaOs', () => {
         '2/2026',
         '1/2026',
       ]);
-
-      const primeira = linhasDaTabela(el)[0];
-      const celulas = [...primeira.querySelectorAll('td')];
-      expect(celulas.map((td) => texto(td))).toEqual([
+      const primeira = celulas(el, 0);
+      expect(primeira.map((td) => texto(td))).toEqual([
         '6/2026',
         'Ativa',
         'PRJ-002 Gama Tecnologia Ltda',
-        '01/09/2026 a 31/08/2027',
-        '0%',
-        '340,00 h',
-        '0,00 h',
-        '340,00 h',
+        '01/09/2026 a 31/08/2027 30% do prazo',
+        '40,50 de 340 h 11%',
+        '299,50 h',
         'R$ 31.900,00',
       ]);
-      expect(celulas[0].querySelector('a')?.getAttribute('href')).toBe('/ordens-servico/os-6');
-      // Numeral estreito, sem sublinhado fixo (sublinha no hover e no foco: .lista-os__link).
-      expect(celulas[0].querySelector('a')?.classList).toContain('numero-estreito');
-      expect(celulas[0].querySelector('a')?.classList).toContain('lista-os__link');
-      expect(celulas[1].querySelector('.situacao')?.classList).toContain('situacao--ativa');
-      expect(texto(celulas[2].querySelector('small'))).toBe('Gama Tecnologia Ltda');
-      expect(celulas[4].querySelector('.barra.barra--fina')).not.toBeNull();
-
-      expect(linhasDaTabela(el).map((tr) => texto(tr.querySelectorAll('td')[3]))).toEqual([
-        '01/09/2026 a 31/08/2027',
-        '01/02/2026 a 31/12/2026',
-        '01/02/2026 a 31/12/2026',
-        '01/02/2026 a 31/12/2026',
-        '01/02/2026 a 31/12/2026',
-        '01/02/2026 a 31/12/2026',
-      ]);
+      expect(primeira[0].querySelector('a')?.getAttribute('href')).toBe('/ordens-servico/os-6');
+      expect(primeira[1].querySelector('.situacao')?.classList).toContain('situacao--ativa');
+      expect((primeira[4].querySelector('.barra__parte') as HTMLElement).style.width).toBe(
+        '11.91%',
+      );
     });
 
-    it('escreve a vigência em duas linhas: o início e, embaixo, "a" mais o fim em small', async () => {
+    it('não repete o ano da vigência que começa e termina no mesmo ano', async () => {
       const el = await abrir();
       await responder(seis());
-
-      const vigencias = linhasDaTabela(el).map((tr) => tr.querySelectorAll('td')[3]);
-      expect(vigencias.every((td) => td.getAttribute('data-rotulo') === 'Vigência')).toBe(true);
-      expect(vigencias.map((td) => texto(td.querySelector('.lista-os__inicio')))).toEqual([
-        '01/09/2026',
-        '01/02/2026',
-        '01/02/2026',
-        '01/02/2026',
-        '01/02/2026',
-        '01/02/2026',
-      ]);
-      expect(vigencias.map((td) => texto(td.querySelector('small')))).toEqual([
-        'a 31/08/2027',
-        'a 31/12/2026',
-        'a 31/12/2026',
-        'a 31/12/2026',
-        'a 31/12/2026',
-        'a 31/12/2026',
-      ]);
-      // As duas linhas ficam num só filho da célula (no celular, a coluna de valor do par).
-      expect(vigencias[0].children.length).toBe(1);
-      expect(
-        vigencias[0].querySelector(':scope > span > .lista-os__inicio + small'),
-      ).not.toBeNull();
+      expect(texto(celulas(el, 1)[3])).toBe('01/02 a 31/12/2026 97% do prazo');
     });
 
-    it('OS cancelada mostra "—" no consumo e no saldo, com as horas devolvidas ao contrato', async () => {
+    it('o prazo fica em 0% antes do início e em 100% no último dia', async () => {
+      const el = await abrir();
+      await responder([
+        os({ id: 'a', vigenciaInicio: '2027-01-01', vigenciaFim: '2027-12-31' }),
+        os({ id: 'b', numero: '2/2026', vigenciaInicio: '2026-01-01', vigenciaFim: '2026-12-21' }),
+      ]);
+      expect(textos(el, '.lista-os__prazo')).toEqual(['0% do prazo', '100% do prazo']);
+    });
+
+    it('cancelada: sem barra nem percentual, e o saldo diz que as horas foram devolvidas', async () => {
       const el = await abrir();
       await responder(seis());
-      const linhas = linhasDaTabela(el);
-      const cancelada = linhas[5].querySelectorAll('td');
-
-      expect(texto(cancelada[4])).toBe('—');
+      const cancelada = celulas(el, 5);
+      expect(texto(cancelada[4])).toBe('0 de 140 h');
       expect(cancelada[4].querySelector('.barra')).toBeNull();
-      // No cartão do celular esse traço some (a classe o esconde); as OS com consumo não a levam.
-      expect(cancelada[4].classList).toContain('lista-os__consumo--vazio');
-      expect(linhas[0].querySelectorAll('td')[4].classList).not.toContain('lista-os__consumo--vazio');
-      expect(texto(cancelada[7].querySelector('.saldo__valor'))).toBe('—');
-      expect(texto(cancelada[7].querySelector('small'))).toBe('horas devolvidas');
-      expect(texto(cancelada[7])).toBe('— horas devolvidas');
-      expect(cancelada[7].querySelector('.saldo')?.classList).toContain('saldo--cancelada');
-      expect(texto(cancelada[5])).toBe('140,00 h');
-      // Só a cancelada leva o texto de apoio.
-      expect(linhas[0].querySelectorAll('td')[7].querySelector('small')).toBeNull();
-
+      expect(texto(cancelada[5])).toBe('— horas devolvidas');
       // Concluída mantém o saldo, em tom secundário.
-      const concluida = linhas[2].querySelectorAll('td');
-      expect(texto(concluida[7])).toBe('160,00 h');
-      expect(concluida[7].querySelector('.saldo')?.classList).toContain('saldo--secundario');
-      expect(linhas[0].querySelector('.saldo')?.classList).not.toContain('saldo--secundario');
+      expect(texto(celulas(el, 2)[5])).toBe('160 h');
+      expect(celulas(el, 2)[5].querySelector('.saldo--secundario')).not.toBeNull();
+      expect(celulas(el, 0)[5].querySelector('.saldo--secundario')).toBeNull();
     });
 
-    it('marca o consumo crítico com ícone, cor e a palavra "Crítico" visível', async () => {
-      const el = await abrir();
-      const dados = seis();
-      dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' };
-      await responder(dados);
-
-      const linha = linhasDaTabela(el)[3].querySelectorAll('td');
-      expect(linha[7].querySelector('.saldo')?.classList).toContain('saldo--critico');
-      expect(texto(linha[7])).toBe('20,00 h');
-      const percentual = linha[4].querySelector('.uso__percentual') as HTMLElement;
-      expect(percentual.classList).toContain('uso__percentual--critico');
-      expect(texto(percentual)).toBe('90%');
-      const aviso = linha[4].querySelector('.uso__aviso') as HTMLElement;
-      expect(aviso.classList).toContain('aviso--critico');
-      expect(aviso.querySelector('svg.icone')).not.toBeNull();
-      // Texto visível, sem depender de texto oculto.
-      expect(aviso.querySelector('.visualmente-oculto')).toBeNull();
-      expect(texto(linha[4])).toBe('90% Crítico');
-      expect((linha[4].querySelector('.barra__parte') as HTMLElement).style.width).toBe('90%');
-
-      expect(linhasDaTabela(el)[0].querySelector('.saldo--critico')).toBeNull();
-      expect(linhasDaTabela(el)[0].querySelector('.uso__aviso')).toBeNull();
-    });
-
-    it('marca o consumo em atenção com a palavra "Atenção" visível', async () => {
+    it('escreve "Crítico" e "Atenção" ao lado do percentual, além da cor (RN-22)', async () => {
       const el = await abrir();
       const dados = seis();
       dados[0] = { ...dados[0], horasConsumidas: '255.000000', saldoHoras: '85.000000' }; // 75%
+      dados[1] = { ...dados[1], horasConsumidas: '72.000000', saldoHoras: '8.000000' }; // suspensa
+      dados[3] = { ...dados[3], horasConsumidas: '180.000000', saldoHoras: '20.000000' }; // 90%
       await responder(dados);
 
-      const celula = linhasDaTabela(el)[0].querySelectorAll('td')[4];
-      expect(texto(celula)).toBe('75% Atenção');
-      expect(celula.querySelector('.uso__aviso')?.classList).toContain('aviso--atencao');
-      expect(celula.querySelector('.uso__percentual')?.classList).toContain(
-        'uso__percentual--atencao',
-      );
-      // Atenção não pinta o saldo; só o crítico.
-      expect(linhasDaTabela(el)[0].querySelector('.saldo--critico')).toBeNull();
+      expect(texto(celulas(el, 0)[4])).toBe('255 de 340 h 75% · Atenção');
+      expect(celulas(el, 0)[4].querySelector('.lista-os__uso--atencao')).not.toBeNull();
+      expect(celulas(el, 0)[5].querySelector('.saldo--critico')).toBeNull();
+
+      expect(texto(celulas(el, 3)[4])).toBe('180 de 200 h 90% · Crítico');
+      expect(celulas(el, 3)[4].querySelector('.lista-os__uso--critico')).not.toBeNull();
+      expect(celulas(el, 3)[5].querySelector('.saldo--critico')).not.toBeNull();
+
+      // Só a OS ativa alerta: a suspensa com 90% não ganha palavra nem cor.
+      expect(texto(celulas(el, 1)[4])).toBe('72 de 80 h 90%');
+      expect(celulas(el, 1)[4].querySelector('[class*="--critico"]')).toBeNull();
     });
 
-    it('empilha no celular: cada célula (menos a primeira) tem data-rotulo igual ao th', async () => {
+    it('84,6 de 100 h é 84%, truncado como no detalhe; acima do total, a barra para em 100%', async () => {
       const el = await abrir();
-      await responder(seis());
-      const tabela = el.querySelector('table') as HTMLTableElement;
-      expect(tabela.classList).toContain('tabela--empilhada');
-      const cabecalhos = textos(tabela, 'th[scope="col"]');
-      for (const linha of linhasDaTabela(el)) {
-        const celulas = [...linha.querySelectorAll('td')];
-        expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
-        expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
-          cabecalhos.slice(1),
-        );
-      }
-    });
-
-    it('no celular vira cartão: cada célula leva a classe da coluna e o texto não muda', async () => {
-      const el = await abrir();
-      await responder(seis());
-      const tabela = el.querySelector('table') as HTMLTableElement;
-      // A variante cartão da empilhada: o CSS compõe o cartão pelas classes das células.
-      expect(tabela.classList).toContain('tabela--empilhada');
-      expect(tabela.classList).toContain('tabela--cartao');
-      for (const linha of linhasDaTabela(el)) {
-        expect(
-          [...linha.querySelectorAll('td')].map((td) =>
-            [...td.classList].find((c) => c.startsWith('lista-os__')),
-          ),
-        ).toEqual([
-          'lista-os__os',
-          'lista-os__situacao',
-          'lista-os__projeto',
-          'lista-os__vigencia',
-          'lista-os__consumo',
-          'lista-os__total',
-          'lista-os__consumidas',
-          'lista-os__saldo',
-          'lista-os__valor',
-        ]);
-      }
-      // "de saldo", "totais", "consumidas" e os "·" do cartão são só CSS (texto alternativo
-      // vazio): o leitor de tela ouve o rótulo de data-rotulo e o valor, como no computador.
-      const celulas = [...linhasDaTabela(el)[4].querySelectorAll('td')];
-      expect(celulas.slice(5).map((td) => [td.getAttribute('data-rotulo'), texto(td)])).toEqual([
-        ['Horas totais', '127,25 h'],
-        ['Consumidas', '0,00 h'],
-        ['Saldo', '127,25 h'],
-        ['Valor', 'R$ 14.000,00'],
+      await responder([
+        os({ horasTotais: '100.000000', horasConsumidas: '84.600000', saldoHoras: '15.400000' }),
+        os({
+          id: 'b',
+          horasTotais: '100.000000',
+          horasConsumidas: '110.000000',
+          saldoHoras: '-10.000000',
+        }),
       ]);
+      expect(texto(celulas(el, 0)[4])).toBe('84,60 de 100 h 84% · Atenção');
+      expect(texto(celulas(el, 1)[4])).toBe('110 de 100 h 110% · Crítico');
+      expect(texto(celulas(el, 1)[5])).toBe('-10 h');
+      expect((celulas(el, 1)[4].querySelector('.barra__parte') as HTMLElement).style.width).toBe(
+        '100%',
+      );
     });
 
-    it('põe roles explícitos na tabela empilhada', async () => {
+    it('no cartão do celular, as células sem título próprio levam o nome da coluna', async () => {
+      const el = await abrir();
+      await responder([os()]);
+      expect(celulas(el, 0).map((td) => td.getAttribute('data-rotulo'))).toEqual([
+        null,
+        null,
+        'Projeto',
+        'Vigência',
+        'Horas',
+        'Saldo',
+        'Valor',
+      ]);
+      // O conteúdo fica num filho só: é a coluna de valor do par.
+      expect(
+        celulas(el, 0)
+          .slice(2)
+          .every((td) => td.children.length === 1),
+      ).toBe(true);
+    });
+
+    it('põe roles explícitos, que o cartão do celular apagaria', async () => {
       const el = await abrir();
       await responder([os()]);
       const tabela = el.querySelector('table') as HTMLTableElement;
@@ -984,10 +536,10 @@ describe('ListaOs', () => {
       expect(aba(el, 'Todas').hasAttribute('aria-current')).toBe(false);
       expect(el.querySelectorAll('.abas [aria-current]').length).toBe(1);
       expect(TestBed.inject(Router).url).toBe('/ordens-servico?situacao=ativa');
-      expect(texto(el.querySelector('.lista-os__status'))).toBe('3 OS na lista');
+      expect(texto(el.querySelector('.lista-os__status'))).toBe('1 a 3 de 3 OS');
 
-      // O resumo e os gráficos não mudam com o filtro da tabela.
-      expect(el.querySelectorAll('.horas-os__rotulo').length).toBe(4);
+      // O resumo do topo não muda com o filtro da tabela.
+      expect(textoProprio(el.querySelector('.conta__valor'))).toBe('4');
 
       aba(el, 'Todas').click();
       await estabilizar();
@@ -1055,6 +607,131 @@ describe('ListaOs', () => {
       expect(aba(el, 'Todas').getAttribute('aria-current')).toBe('true');
     });
   });
+
+  /** `n` OS, da mais nova para a mais antiga, como a API devolve. */
+  function muitas(n: number): ResumoOs[] {
+    return Array.from({ length: n }, (_, i) => os({ id: `os-${n - i}`, numero: `${n - i}/2026` }));
+  }
+
+  function buscar(el: HTMLElement, valor: string): Promise<void> {
+    const campo = el.querySelector('input[type="search"]') as HTMLInputElement;
+    campo.value = valor;
+    campo.dispatchEvent(new Event('input'));
+    return estabilizar();
+  }
+
+  describe('busca por número', () => {
+    it('filtra pelo trecho do número, guarda no endereço e acompanha as abas', async () => {
+      const el = await abrir();
+      await responder(seis());
+      const campo = el.querySelector('input[type="search"]') as HTMLInputElement;
+      expect(el.querySelector(`label[for="${campo.id}"]`)?.textContent?.trim()).toBe(
+        'Número da OS',
+      );
+
+      await buscar(el, ' 3/2026 ');
+      expect(numerosNaTabela(el)).toEqual(['3/2026']);
+      expect(textos(el, '.abas button').slice(0, 2)).toEqual(['Todas 1', 'Ativas 1']);
+      expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams).toEqual({
+        numero: '3/2026',
+      });
+
+      // Sem a barra, a busca olha só o número: o "2" de 2026 não conta.
+      await buscar(el, '2');
+      expect(numerosNaTabela(el)).toEqual(['2/2026']);
+
+      await buscar(el, '');
+      expect(numerosNaTabela(el).length).toBe(6);
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico');
+    });
+
+    it('sem resultado, diz o que foi buscado e o botão limpa também a busca', async () => {
+      const el = await abrir('/ordens-servico?numero=99&situacao=ativa');
+      await responder(seis());
+      expect((el.querySelector('input[type="search"]') as HTMLInputElement).value).toBe('99');
+      const sem = el.querySelector('.lista-os__sem-resultado') as HTMLElement;
+      expect(texto(sem.querySelector('p'))).toBe('Nenhuma OS ativa com o número "99".');
+      expect(texto(el.querySelector('.lista-os__status'))).toBe('Nenhuma OS na lista');
+
+      (sem.querySelector('button') as HTMLButtonElement).click();
+      await estabilizar();
+      expect(numerosNaTabela(el).length).toBe(6);
+      expect((el.querySelector('input[type="search"]') as HTMLInputElement).value).toBe('');
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico');
+    });
+  });
+
+  describe('paginação na tela (DN-29)', () => {
+    function botao(el: HTMLElement, nome: string): HTMLButtonElement {
+      const achado = [...el.querySelectorAll<HTMLButtonElement>('.lista-os__paginas button')].find(
+        (b) => (b.getAttribute('aria-label') ?? texto(b)) === nome,
+      );
+      if (!achado) throw new Error(`Botão ${nome} não encontrado`);
+      return achado;
+    }
+
+    it('com até 20 OS não há páginas, só a contagem', async () => {
+      const el = await abrir();
+      await responder(muitas(20));
+      expect(linhasDaTabela(el).length).toBe(20);
+      expect(el.querySelector('.lista-os__paginas')).toBeNull();
+      expect(texto(el.querySelector('.lista-os__contagem'))).toBe('1 a 20 de 20 OS');
+    });
+
+    it('mostra 20 por página e anda entre elas, com a página no endereço', async () => {
+      const el = await abrir();
+      await responder(muitas(45));
+      expect(numerosNaTabela(el)[0]).toBe('45/2026');
+      expect(linhasDaTabela(el).length).toBe(20);
+      expect(texto(el.querySelector('.lista-os__contagem'))).toBe('1 a 20 de 45 OS');
+      expect(botao(el, 'Anterior').disabled).toBe(true);
+      expect(botao(el, 'Página 1').getAttribute('aria-current')).toBe('page');
+
+      botao(el, 'Página 3').click();
+      await estabilizar();
+      expect(numerosNaTabela(el)).toEqual(['5/2026', '4/2026', '3/2026', '2/2026', '1/2026']);
+      expect(texto(el.querySelector('.lista-os__contagem'))).toBe('41 a 45 de 45 OS');
+      expect(botao(el, 'Próxima').disabled).toBe(true);
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico?pagina=3');
+      // O foco volta ao começo da lista: "Próxima" desabilitada o perderia.
+      expect(document.activeElement).toBe(el.querySelector('#titulo-lista'));
+
+      botao(el, 'Anterior').click();
+      await estabilizar();
+      expect(numerosNaTabela(el)[0]).toBe('25/2026');
+      botao(el, 'Página 1').click();
+      await estabilizar();
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico');
+    });
+
+    it('as abas contam todas as páginas, e filtrar ou buscar volta para a primeira', async () => {
+      const el = await abrir('/ordens-servico?pagina=2');
+      await responder(muitas(45));
+      expect(numerosNaTabela(el)[0]).toBe('25/2026');
+      expect(textos(el, '.abas button')[0]).toBe('Todas 45');
+
+      aba(el, 'Ativas').click();
+      await estabilizar();
+      expect(numerosNaTabela(el)[0]).toBe('45/2026');
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico?situacao=ativa');
+
+      botao(el, 'Próxima').click();
+      await estabilizar();
+      await buscar(el, '4');
+      expect(texto(el.querySelector('.lista-os__contagem'))).toBe('1 a 10 de 10 OS');
+    });
+
+    it('página inválida no endereço cai na mais próxima que existe', async () => {
+      const el = await abrir('/ordens-servico?pagina=99');
+      await responder(muitas(45));
+      expect(texto(el.querySelector('.lista-os__contagem'))).toBe('41 a 45 de 45 OS');
+      for (const valor of ['0', '-1', 'abc', '1.5']) {
+        await harness.navigateByUrl(`/ordens-servico?pagina=${valor}`);
+        harness.detectChanges();
+        expect(texto(el.querySelector('.lista-os__contagem'))).toBe('1 a 20 de 45 OS');
+      }
+    });
+  });
 });
 
 describe('ListaOs com o relógio vivo', () => {
@@ -1077,17 +754,20 @@ describe('ListaOs com o relógio vivo', () => {
     http.expectOne('/api/ordens-servico').flush([os()]);
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 99%']);
+    expect(textos(el, '.lista-os__prazo')).toEqual(['99% do prazo']);
 
     hoje.set('2026-12-31');
     await harness.fixture.whenStable();
-    expect(textos(el, '.horas-os__prazo-texto')).toEqual(['prazo 100%']);
+    expect(textos(el, '.lista-os__prazo')).toEqual(['100% do prazo']);
     http.verify();
   });
 });
 
 describe('ListaOs para quem consulta e não gerencia', () => {
-  async function abrir(): Promise<{ el: HTMLElement; responder: (c: ResumoOs[]) => Promise<void> }> {
+  async function abrir(): Promise<{
+    el: HTMLElement;
+    responder: (c: ResumoOs[]) => Promise<void>;
+  }> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -1113,8 +793,6 @@ describe('ListaOs para quem consulta e não gerencia', () => {
     expect(el.querySelector('a[href="/ordens-servico/nova"]')).toBeNull();
     await responder([]);
     expect(el.querySelector('a[href="/ordens-servico/nova"]')).toBeNull();
-    expect(texto(el.querySelector('.vazio__frase'))).toBe(
-      'Nenhuma ordem de serviço cadastrada.',
-    );
+    expect(texto(el.querySelector('.vazio__frase'))).toBe('Nenhuma ordem de serviço cadastrada.');
   });
 });

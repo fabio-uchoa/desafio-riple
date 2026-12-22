@@ -21,15 +21,3 @@
 .aviso--critico {
   color: var(--cor-critico-texto);
 }
-
-// Dentro de gráfico ou de célula, ao lado do percentual.
-.aviso--compacto {
-  gap: 6px;
-  font-size: var(--fonte-sm);
-
-  .icone {
-    width: 0.875rem;
-    height: 0.875rem;
-    margin-top: 0.1em;
-  }
-}

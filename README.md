@@ -111,7 +111,7 @@ O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno
 | Endereço | O que a pessoa faz |
 | --- | --- |
 | `/entrar` | Entra com e-mail e senha e volta à página que tinha pedido |
-| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo), as horas de cada OS em barras e quantas OS há em cada situação. Na tabela, filtra por situação e por projeto e vê vigência, consumo, saldo e valor |
+| `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo). Na tabela, 20 OS por página, filtra por situação e por projeto, busca pelo número e vê vigência com o prazo decorrido, horas, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
 | `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
@@ -125,7 +125,7 @@ Erros de regra aparecem em português, perto do campo ou do botão que os causou
 
 Rode `npm run seed` em `backend/` antes, para começar dos dados de exemplo. Entre como administrador.
 
-1. Na lista, mostre a conta das OS em andamento, o gráfico de horas por OS e os filtros da tabela.
+1. Na lista, mostre a conta das OS em andamento, a busca pelo número e os filtros da tabela.
 2. Abra a OS `2/2026`: prazo quase no fim, 96,00 h consumidas de 127,25 h (75%, em atenção), e a parte dela no contrato `0001` e na `ESP-001`.
 3. Em "Nova OS", crie a OS `7/2026` no contrato `0001`, projeto `PRJ-001`, ESP `ESP-001`, com dois itens. O saldo da ESP cai no valor da OS.
 4. Tente o contrato `0002`: o fornecedor dele está inativo e a tela não deixa escolher. Na API, a criação é recusada com `OS_FORNECEDOR_INATIVO`.

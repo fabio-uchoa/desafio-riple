@@ -285,30 +285,4 @@
       text-align: left;
     }
   }
-
-  // Variante cartão (.tabela--empilhada.tabela--cartao): em vez de pares rótulo/valor, a linha
-  // vira um cartão que a tela compõe (flex com quebra; a tela dá order e flex-basis às células).
-  // Os rótulos de data-rotulo saem da vista, mas continuam no leitor de tela.
-  .tabela.tabela--cartao {
-    tbody tr {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--esp-2);
-    }
-
-    tbody td {
-      display: block;
-      padding: 0;
-    }
-
-    tbody td[data-rotulo]::before {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  }
 }
