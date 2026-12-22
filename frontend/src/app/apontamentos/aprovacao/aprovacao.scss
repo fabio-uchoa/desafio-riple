@@ -98,14 +98,19 @@
   }
 }
 
-.aprovacao__dia,
-.aprovacao__horario {
+.aprovacao__dia {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .aprovacao__horas {
   font-size: var(--fonte-xl);
+}
+
+.tabela small.aprovacao__horario {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 // A atividade em tom de apoio, cortada em duas linhas.

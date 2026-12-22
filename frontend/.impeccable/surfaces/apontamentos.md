@@ -10,8 +10,8 @@ Origem: plano de 22/12/2026 (`docs/especificacoes/2026-12-22-apontamento-e-aprov
 
 - **THESIS:** Lançar horas é preencher uma linha e ver na hora quanto ainda cabe; aprovar é ler uma fila e decidir. Os números de horas são a voz, em Archivo estreita, direto no papel. Recusa cartões, painéis e qualquer enfeite além do que o sistema C2 já tem.
 - **OWN-WORLD:** o mesmo das OS: casco grafite (#161a20) com a aba de papel, papel branco frio (#f4f5f7), uma folha branca só (a tabela), cobalto (#1652c8) só na ação principal, na seleção e no foco. Situação do lançamento com ponto e texto colorido: pendente em âmbar, aprovado em verde, recusado em vermelho crítico, sempre com o nome escrito.
-- **STORY:** Carla abre "Apontamentos", vê "Cabem H:MM h neste item", lança 7:30 com a atividade e vê a linha nova no mês como pendente. Ana abre "Aprovação", lê a fila com pessoa, OS, horas e atividade, marca o que confere e aprova em lote, ou recusa um com motivo. A OS passa a mostrar o consumo.
-- **FIRST VIEWPORT:** Apontamentos: título; "Lançar horas" com data, item e horas numa linha e a atividade embaixo, "Cabem H:MM h neste item" ao lado do "Lançar"; o mês com navegação, o resumo "lançadas · aprovadas · pendentes" e a tabela. Aprovação: título com a unidade e o resumo "N lançamentos · H:MM h"; a folha com "Selecionar todos" e "Aprovar selecionados (N)" na barra, e a fila.
+- **STORY:** Carla abre "Apontamentos", vê "Cabem H:MM h neste item", informa 08:00 e 17:00, lê "9:00 menos 1:00 de almoço = 8:00", descreve a atividade, lança e vê a linha nova no mês como pendente. Ana abre "Aprovação", lê a fila com pessoa, OS, horas e atividade, marca o que confere e aprova em lote, ou recusa um com motivo. A OS passa a mostrar o consumo.
+- **FIRST VIEWPORT:** Apontamentos: título; "Lançar horas" com data, item, entrada e saída numa linha, a conta das horas e a atividade embaixo, "Cabem H:MM h neste item" ao lado do "Lançar"; o mês com navegação, o resumo "lançadas · aprovadas · pendentes" e a tabela. Aprovação: título com a unidade e o resumo "N lançamentos · H:MM h"; a folha com "Selecionar todos" e "Aprovar selecionados (N)" na barra, e a fila.
 - **FORM:** ferramenta de trabalho padrão, sem componente novo: formulário em linha, folha com barra de ferramentas, tabela empilhada no celular, confirmação no lugar. seed: none (unavailable), herdado do contrato das OS.
 - **FINISH:** revisão de acabamento em 22/12/2026, com as capturas em `frontend/.impeccable/review/` (`apontamentos-*.png` e `aprovacao-*.png`, fora do git).
 
@@ -21,6 +21,7 @@ Origem: plano de 22/12/2026 (`docs/especificacoes/2026-12-22-apontamento-e-aprov
 - "Selecionar todos" fica na barra da folha, não no cabeçalho da tabela, para existir também no celular, onde o cabeçalho some. Cada linha no celular mostra "Selecionar" ao lado da caixa.
 - No celular, os botões de cada cartão dividem a linha em partes iguais, até 12rem cada.
 - No pé do casco ficam o nome da conta e o botão de sair. Conta sem pessoa mostra "Sua conta não está ligada a uma pessoa dos dados de exemplo."; conta com pessoa mas sem a permissão mostra "Sua conta não tem acesso a esta tela.".
+- O horário tem coluna própria em Apontamentos. Na Aprovação ele fica sob as horas, na mesma célula: uma coluna a mais faria a tabela rolar para o lado em 1.080 px. Lançamento sem horário mostra "—".
 - A fila do gestor não traz os lançamentos dele mesmo (DN-23).
 
 ## Decisões em aberto

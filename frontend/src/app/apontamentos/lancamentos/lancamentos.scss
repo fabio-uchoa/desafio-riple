@@ -55,17 +55,13 @@
   gap: var(--esp-4) var(--esp-5);
 }
 
-// A conta fica sob os campos de hora; vazia, não abre espaço na grade.
+// A conta fica sob os campos de hora.
 .lancar__conta {
   grid-column: 1 / -1;
   font-size: var(--fonte-md);
   text-align: right;
   color: var(--cor-texto-2);
   font-variant-numeric: tabular-nums;
-
-  &:empty {
-    margin-top: calc(-1 * var(--esp-4));
-  }
 }
 
 .lancar__atividade {

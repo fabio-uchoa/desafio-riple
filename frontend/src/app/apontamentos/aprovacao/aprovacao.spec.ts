@@ -123,8 +123,14 @@ describe('Aprovacao', () => {
   it('mostra o horário de cada lançamento, e "—" no que não tem', async () => {
     await montar();
     const horario = (l: HTMLElement) =>
-      campo('[data-rotulo="Horário"]', l).textContent?.replace(/\s+/g, ' ').trim();
-    expect(linhas().map(horario)).toEqual(['08:00 às 16:30', '09:00 às 18:00', '—']);
+      campo('[data-rotulo="Horas"] .aprovacao__horario', l)
+        .textContent?.replace(/\s+/g, ' ')
+        .trim();
+    expect(linhas().map(horario)).toEqual([
+      'Horário: 08:00 às 16:30',
+      'Horário: 09:00 às 18:00',
+      'Horário: —',
+    ]);
   });
 
   function marcar(caixa: HTMLInputElement): void {

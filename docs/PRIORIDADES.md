@@ -9,7 +9,7 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 | Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Pronto na `main` em 22/12: login por e-mail e senha e quatro perfis, valendo na OS, no apontamento (o ATE lança) e na aprovação (o gestor aprova). Sem cadastro de conta |
 | Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Fica de fora | | Os cadastros existem só pelos dados de exemplo. As telas são parecidas entre si e mostram menos do Riple que a cadeia de apontamento |
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
-| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na branch `feature/apontamento` em 22/12. O ATE lança as horas do dia num item da OS em que está alocado. Sem entrada, saída e pausas, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
+| Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na branch `feature/apontamento` em 22/12. O ATE lança as horas do dia num item da OS em que está alocado. A pessoa informa entrada e saída, e o almoço é descontado (branch `feature/entrada-saida`, 22/12). Sem saída no dia seguinte, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
 | Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | Pronta (simplificada) na branch `feature/apontamento` em 22/12. O gestor aprova ou recusa com motivo os lançamentos das OS da unidade dele e das abaixo. Sem a aprovação em vários níveis das horas extras |
 | Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fecha o mês e soma o que foi aprovado. É o primeiro a cair se faltar tempo |
 | Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período fechado. Em reais ou só em horas, conforme a dúvida sobre valores fictícios |
@@ -24,6 +24,9 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 22/12/2026 | O lançamento passa a ter entrada e saída, com 1 h de almoço descontada acima de 6 h, no lugar das horas digitadas | Pedido da reunião de 22/12, no plano aprovado pelo Fabio. É como o Riple faz |
+| 22/12/2026 | Fora da entrada e saída: saída no dia seguinte, hora extra e banco de horas. O desconto do almoço é por lançamento, então dois blocos de até 6 h no mesmo dia não têm desconto | Não são necessários para o fluxo até o fechamento, e a entrega é em 24/12 |
+| 22/12/2026 | Lançamentos feitos antes da mudança ficam sem horário ("—"), inclusive no Railway | Recarregar os dados de exemplo apagaria o que foi criado em teste |
 | 22/12/2026 | Apontamento e aprovação usam o login (ATE lança, gestor aprova) no lugar dos perfis simulados; conta de teste da Carla criada | Decisão do Fabio ao juntar com a autenticação |
 | 22/12/2026 | Login com sessão em cookie que o JavaScript não lê, guardada no PostgreSQL, em vez de token JWT no navegador | Sair encerra o acesso na hora, e um script na página não alcança a credencial |
 | 22/12/2026 | Fora do login nesta entrega: cadastro de conta, recuperação de senha, Gov.br, tela de usuários, edição de permissões e recorte do gestor por unidade | O Fabio pediu o login sem cadastro; o resto não é necessário para usar os perfis na OS |
