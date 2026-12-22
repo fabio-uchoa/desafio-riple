@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
+import { ARVORE, foraDaUnidade, proprioLancamento } from './alcance.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 
 export interface Pendente {
@@ -12,7 +13,8 @@ export interface Pendente {
   minutos: number;
   atividade: string;
   pessoa: { id: string; nome: string };
-  os: { id: string; numero: string };
+  itemOsId: string;
+  os: { id: string; numero: string; situacao: string };
   perfil: string;
 }
 
@@ -22,13 +24,6 @@ interface LinhaTravada {
   situacao: string;
   dentro: boolean;
 }
-
-// Unidade do gestor e todas as abaixo dela (RN-28). O $1 é a unidade do gestor.
-const ARVORE = `WITH RECURSIVE arvore AS (
-       SELECT $1::uuid AS id
-       UNION
-       SELECT u.id FROM unidades u JOIN arvore a ON u.unidade_mae_id = a.id
-     )`;
 
 @Injectable()
 export class AprovacaoService {
@@ -45,7 +40,8 @@ export class AprovacaoService {
               a.minutos,
               a.atividade,
               json_build_object('id', p.id, 'nome', p.nome) AS pessoa,
-              json_build_object('id', o.id, 'numero', o.numero) AS os,
+              a.item_os_id AS "itemOsId",
+              json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
               ic.perfil
          FROM apontamentos a
          JOIN pessoas p ON p.id = a.pessoa_id
@@ -84,7 +80,8 @@ export class AprovacaoService {
           'Algum lançamento informado não existe mais.',
         );
       }
-      if (linhas.some((l) => l.pessoaId === g.id)) throw proprioLancamento();
+      if (linhas.some((l) => l.pessoaId === g.id))
+        throw proprioLancamento(PROPRIO);
       if (linhas.some((l) => !l.dentro)) throw foraDaUnidade();
       if (linhas.some((l) => l.situacao !== 'pendente')) throw naoPendente();
       await m.query(
@@ -131,7 +128,7 @@ export class AprovacaoService {
       if (linhas.length === 0) {
         throw new NotFoundException('Lançamento não encontrado.');
       }
-      if (linhas[0].pessoaId === g.id) throw proprioLancamento();
+      if (linhas[0].pessoaId === g.id) throw proprioLancamento(PROPRIO);
       if (!linhas[0].dentro) throw foraDaUnidade();
       if (linhas[0].situacao !== 'pendente') throw naoPendente();
       await m.query(
@@ -146,19 +143,7 @@ export class AprovacaoService {
   }
 }
 
-function proprioLancamento(): ErroRegra {
-  return new ErroRegra(
-    'AP_PROPRIO_LANCAMENTO',
-    'Ninguém aprova nem recusa os próprios lançamentos.',
-  );
-}
-
-function foraDaUnidade(): ErroRegra {
-  return new ErroRegra(
-    'AP_FORA_DA_UNIDADE',
-    'O lançamento é de uma OS fora da sua unidade.',
-  );
-}
+const PROPRIO = 'Ninguém aprova nem recusa os próprios lançamentos.';
 
 function naoPendente(): ErroRegra {
   return new ErroRegra(

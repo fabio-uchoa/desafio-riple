@@ -17,6 +17,13 @@ export const entradaApontamentoSchema = z.object({
 
 export type EntradaApontamento = z.infer<typeof entradaApontamentoSchema>;
 
+// O mínimo de 20 caracteres da justificativa é regra de negócio (422) e fica no serviço.
+export const edicaoGestorSchema = entradaApontamentoSchema.extend({
+  justificativa: z.string().max(500),
+});
+
+export type EdicaoGestor = z.infer<typeof edicaoGestorSchema>;
+
 /** Mês da consulta, AAAA-MM. */
 export const mesSchema = z
   .string()

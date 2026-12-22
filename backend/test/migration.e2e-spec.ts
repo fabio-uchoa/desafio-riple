@@ -285,6 +285,30 @@ describe('Migration da cadeia (e2e)', () => {
     });
   });
 
+  describe('alterações de apontamento', () => {
+    it('recusa justificativa com menos de 20 caracteres, sem contar as pontas', async () => {
+      const [{ def }] = await ds.query(
+        `SELECT string_agg(pg_get_constraintdef(oid), ' ') AS def FROM pg_constraint
+          WHERE conrelid = 'apontamentos_alteracoes'::regclass AND contype = 'c'`,
+      );
+      expect(def).toContain('btrim(justificativa)');
+      // O CHECK vale antes das chaves estrangeiras: ids quaisquer bastam.
+      const inserir = (justificativa: string) =>
+        ds.query(
+          `INSERT INTO apontamentos_alteracoes
+             (apontamento_id, alterado_por, justificativa, antes, depois)
+           VALUES (gen_random_uuid(), gen_random_uuid(), $1, '{}', '{}')`,
+          [justificativa],
+        );
+      await expect(inserir(`${'a'.repeat(19)}   `)).rejects.toMatchObject({
+        code: '23514',
+      });
+      await expect(inserir('a'.repeat(20))).rejects.toMatchObject({
+        code: '23503',
+      });
+    });
+  });
+
   describe('papéis de exemplo', () => {
     async function pessoas(): Promise<Record<string, string>> {
       const [{ id: unidade }] = await ds.query(

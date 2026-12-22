@@ -146,7 +146,8 @@ describe('Aprovação pelo gestor (e2e)', () => {
         saida: '12:00',
         minutos: 120,
         pessoa: { id: bruno, nome: 'Bruno Lima' },
-        os: { id: osId, numero: '1/2026' },
+        itemOsId: itemA,
+        os: { id: osId, numero: '1/2026', situacao: 'ativa' },
         perfil: 'Analista de Sistemas',
       });
       // Lançamento anterior à entrada e saída: sem horário.

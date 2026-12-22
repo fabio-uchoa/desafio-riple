@@ -44,13 +44,6 @@ describe('ApontamentosApi', () => {
     expect(req.request.body).toEqual(entrada);
   });
 
-  it('editar: PUT /api/apontamentos/:id com a entrada', () => {
-    api.editar('a1', entrada).subscribe();
-    const req = http.expectOne('/api/apontamentos/a1');
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual(entrada);
-  });
-
   it('excluir: DELETE /api/apontamentos/:id', () => {
     api.excluir('a1').subscribe();
     expect(http.expectOne('/api/apontamentos/a1').request.method).toBe('DELETE');
@@ -81,6 +74,26 @@ describe('AprovacaoApi', () => {
     const req = http.expectOne('/api/aprovacao/aprovar');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ ids: ['a1', 'a2'] });
+  });
+
+  it('itens: GET /api/aprovacao/:id/itens', () => {
+    api.itens('a1').subscribe();
+    expect(http.expectOne('/api/aprovacao/a1/itens').request.method).toBe('GET');
+  });
+
+  it('editar: PUT /api/aprovacao/:id com o lançamento e a justificativa', () => {
+    const corpo = {
+      itemOsId: 'i1',
+      data: '2026-12-22',
+      entrada: '08:00',
+      saida: '16:30',
+      atividade: 'Ajuste no relatório',
+      justificativa: 'Saída corrigida conforme a portaria',
+    };
+    api.editar('a1', corpo).subscribe();
+    const req = http.expectOne('/api/aprovacao/a1');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(corpo);
   });
 
   it('recusar: POST /api/aprovacao/:id/recusar com { motivo }', () => {

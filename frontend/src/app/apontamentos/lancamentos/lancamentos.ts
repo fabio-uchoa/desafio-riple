@@ -12,19 +12,12 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
-import { RELOGIO, ROTULOS_SITUACAO as ROTULOS_SITUACAO_OS } from '../../ordens-servico/situacao-os';
+import { RELOGIO } from '../../ordens-servico/situacao-os';
 import { Sessao } from '../../acesso/sessao';
 import {
   ApontamentosApi,
@@ -34,22 +27,13 @@ import {
   LancamentosDoMes,
   SituacaoLancamento,
 } from '../apontamentos.api';
+import {
+  CampoLancamento,
+  atividadeValida,
+  mensagemDoCampo,
+  saidaValida,
+} from '../campos-lancamento';
 import { calcularJornada, contaDaJornada, formatarHorario } from '../jornada';
-
-/** Um lançamento vai até 1200 minutos (20:00 h), já sem o almoço. */
-const MINUTOS_MAX = 1200;
-const ATIVIDADE_MAX = 1000;
-
-const MSG_SAIDA_ORDEM = 'A saída precisa ser depois da entrada, no mesmo dia.';
-const MSG_HORAS_FAIXA = 'O lançamento vai até 20:00 h.';
-const MSG_ATIVIDADE_LONGA = 'A atividade vai até 1.000 caracteres.';
-const MSGS_OBRIGATORIO: Record<string, string> = {
-  data: 'Informe a data.',
-  itemOsId: 'Selecione o item.',
-  entrada: 'Informe a entrada.',
-  saida: 'Informe a saída.',
-  atividade: 'Descreva a atividade.',
-};
 
 const MESES = [
   'janeiro',
@@ -71,23 +55,6 @@ const ROTULOS_SITUACAO: Record<SituacaoLancamento, string> = {
   aprovado: 'Aprovado',
   recusado: 'Recusado',
 };
-
-/** Saída vazia, até a entrada, ou que passa de 20:00 h de trabalho. */
-function saidaValida(c: AbstractControl<string>): ValidationErrors | null {
-  if (!c.value) return { required: true };
-  const entrada: unknown = c.parent?.get('entrada')?.value;
-  if (typeof entrada !== 'string' || !entrada) return null;
-  const jornada = calcularJornada(entrada, c.value);
-  if (!jornada) return { ordem: true };
-  return jornada.minutos > MINUTOS_MAX ? { faixa: true } : null;
-}
-
-/** Atividade de 1 a 1000 caracteres depois do trim, como o servidor confere. */
-function atividadeValida(c: AbstractControl): ValidationErrors | null {
-  const texto = typeof c.value === 'string' ? c.value.trim() : '';
-  if (!texto) return { required: true };
-  return texto.length > ATIVIDADE_MAX ? { longa: true } : null;
-}
 
 /** Mês `YYYY-MM` deslocado em meses: ("2026-01", -1) dá "2025-12". */
 function somarMeses(mes: string, delta: number): string {
@@ -111,10 +78,8 @@ interface LinhaLancamento {
   rotuloSituacao: string;
   /** Complemento do nome dos botões: "o lançamento de 7:30 h em 22/12, 2/2026". */
   descricao: string;
-  podeEditar: boolean;
-  podeExcluir: boolean;
-  /** Pendente de OS suspensa, concluída ou cancelada: só o gestor pode decidir. */
-  avisoOs: string | null;
+  /** "Alterado por Ana Souza em 22/12"; null se o gestor nunca editou. */
+  alterado: string | null;
 }
 
 type Formulario = FormGroup<{
@@ -124,11 +89,10 @@ type Formulario = FormGroup<{
   saida: FormControl<string>;
   atividade: FormControl<string>;
 }>;
-type NomeCampo = keyof Formulario['controls'];
 
 /**
- * Tela "Apontamentos" da pessoa alocada: lança as horas do dia num item de OS, edita ou exclui
- * o que ainda pode e vê o mês com o resumo por situação. Saldo, limite do dia, vigência e
+ * Tela "Apontamentos" da pessoa alocada: lança as horas do dia num item de OS, exclui o que foi
+ * recusado e vê o mês com o resumo por situação. Depois de enviado, quem corrige é o gestor. Saldo, limite do dia, vigência e
  * situação quem decide é o servidor; a tela só confere o formato antes de enviar.
  */
 @Component({
@@ -158,7 +122,7 @@ export class Lancamentos {
 
   /** Conta para a qual os dados na tela foram pedidos. */
   private contaId: string | null = null;
-  /** Muda a cada troca de conta: respostas de lançar, editar e excluir da anterior são ignoradas. */
+  /** Muda a cada troca de conta: respostas de lançar e excluir da anterior são ignoradas. */
   private geracao = 0;
 
   protected readonly itens = signal<readonly ItemDisponivel[] | null>(null);
@@ -171,7 +135,6 @@ export class Lancamentos {
   protected readonly dadosMes = signal<LancamentosDoMes | null>(null);
   protected readonly erroMes = signal<string | null>(null);
 
-  protected readonly editando = signal<Lancamento | null>(null);
   protected readonly confirmando = signal<string | null>(null);
   protected readonly salvando = signal(false);
   protected readonly excluindo = signal(false);
@@ -206,29 +169,17 @@ export class Lancamentos {
 
   protected readonly semItens = computed(() => this.itens()?.length === 0);
 
-  /** Itens do seletor; o do pendente em edição entra mesmo se a OS não está mais ativa. */
-  protected readonly opcoesItem = computed(() => {
-    const opcoes = (this.itens() ?? []).map((i) => ({
+  protected readonly opcoesItem = computed(() =>
+    (this.itens() ?? []).map((i) => ({
       id: i.itemOsId,
       rotulo: `${i.os.numero} · ${i.perfil}`,
-    }));
-    const l = this.editando();
-    if (l && !opcoes.some((o) => o.id === l.itemOsId)) {
-      opcoes.push({ id: l.itemOsId, rotulo: `${l.os.numero} · ${l.perfil}` });
-    }
-    return opcoes;
-  });
+    })),
+  );
 
-  /**
-   * "Cabem H:MM h neste item", do saldo em minutos. Ao editar um pendente do mesmo item, os
-   * minutos dele voltam ao saldo, porque o servidor confere sem contar o próprio lançamento.
-   */
+  /** "Cabem H:MM h neste item", do saldo em minutos. */
   protected readonly cabem = computed(() => {
     const item = this.itens()?.find((i) => i.itemOsId === this.itemEscolhido());
-    if (!item) return null;
-    const l = this.editando();
-    const devolvidos = l && l.itemOsId === item.itemOsId ? l.minutos : 0;
-    return formatarMinutos(Math.max(item.saldoMinutos + devolvidos, 0));
+    return item ? formatarMinutos(Math.max(item.saldoMinutos, 0)) : null;
   });
 
   protected readonly nomeMes = computed(() => nomeDoMes(this.mes()));
@@ -249,27 +200,23 @@ export class Lancamentos {
     };
   });
 
-  protected readonly linhas = computed<LinhaLancamento[]>(() => {
-    const comItens = !this.semItens();
-    return (this.dadosMes()?.lancamentos ?? []).map((l) => {
-      const osAtiva = l.os.situacao === 'ativa';
+  protected readonly linhas = computed<LinhaLancamento[]>(() =>
+    (this.dadosMes()?.lancamentos ?? []).map((l) => {
+      const dia = formatarData(l.data).slice(0, 5);
       return {
         l,
-        dia: formatarData(l.data).slice(0, 5),
+        dia,
         item: `${l.os.numero} · ${l.perfil}`,
         horario: formatarHorario(l),
         horas: formatarMinutos(l.minutos),
         rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
-        descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${formatarData(l.data).slice(0, 5)}, ${l.os.numero}`,
-        podeEditar: comItens && l.situacao === 'pendente' && osAtiva,
-        podeExcluir: l.situacao === 'recusado' || (l.situacao === 'pendente' && osAtiva),
-        avisoOs:
-          l.situacao === 'pendente' && !osAtiva
-            ? `OS ${ROTULOS_SITUACAO_OS[l.os.situacao].toLowerCase()}: aguarde a decisão do gestor.`
-            : null,
+        descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${dia}, ${l.os.numero}`,
+        alterado: l.alteracao
+          ? `Alterado por ${l.alteracao.por} em ${formatarData(l.alteracao.em).slice(0, 5)}`
+          : null,
       };
-    });
-  });
+    }),
+  );
 
   constructor() {
     // Uma carga por vez: o pedido novo cancela o anterior (troca de conta, de mês, recarga),
@@ -335,7 +282,6 @@ export class Lancamentos {
     if (id === this.contaId) return;
     this.contaId = id;
     this.geracao++;
-    this.editando.set(null);
     this.confirmando.set(null);
     this.salvando.set(false);
     this.excluindo.set(false);
@@ -359,15 +305,14 @@ export class Lancamentos {
 
   private receberItens(itens: readonly ItemDisponivel[]): void {
     this.itens.set(itens);
-    const editando = this.editando();
-    if (itens.length === 0 && !editando) {
+    if (itens.length === 0) {
       this.form.disable({ emitEvent: false });
       return;
     }
     this.form.enable({ emitEvent: false });
     // Um item só já vem escolhido; um item que sumiu da lista sai do seletor.
     const item = this.form.controls.itemOsId;
-    if (!editando && !itens.some((i) => i.itemOsId === item.value)) {
+    if (!itens.some((i) => i.itemOsId === item.value)) {
       item.setValue(itens.length === 1 ? itens[0].itemOsId : '');
     }
   }
@@ -405,25 +350,16 @@ export class Lancamentos {
     this.tentou.set(false);
   }
 
-  private visivel(c: AbstractControl): boolean {
+  protected invalido(nome: CampoLancamento): boolean {
+    const c = this.form.controls[nome];
     return c.enabled && c.invalid && (c.touched || this.tentou());
   }
 
-  protected invalido(nome: NomeCampo): boolean {
-    return this.visivel(this.form.controls[nome]);
+  protected erroDe(nome: CampoLancamento): string | null {
+    return this.invalido(nome) ? mensagemDoCampo(nome, this.form.controls[nome]) : null;
   }
 
-  protected erroDe(nome: NomeCampo): string | null {
-    const c = this.form.controls[nome];
-    if (!this.visivel(c)) return null;
-    if (c.hasError('required')) return MSGS_OBRIGATORIO[nome];
-    if (c.hasError('ordem')) return MSG_SAIDA_ORDEM;
-    if (c.hasError('faixa')) return MSG_HORAS_FAIXA;
-    if (c.hasError('longa')) return MSG_ATIVIDADE_LONGA;
-    return null;
-  }
-
-  protected descricao(nome: NomeCampo, ajuda: string | null = null): string | null {
+  protected descricao(nome: CampoLancamento, ajuda: string | null = null): string | null {
     const ids = [];
     if (ajuda) ids.push(ajuda);
     if (this.invalido(nome)) ids.push(`erro-${nome}`);
@@ -448,62 +384,31 @@ export class Lancamentos {
       saida: v.saida,
       atividade: v.atividade.trim(),
     };
-    const editando = this.editando();
     const geracao = this.geracao;
     this.salvando.set(true);
-    const chamada = editando ? this.api.editar(editando.id, entrada) : this.api.lancar(entrada);
-    chamada.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        if (geracao !== this.geracao) return;
-        this.salvando.set(false);
-        this.editando.set(null);
-        this.limparFormulario(entrada.itemOsId);
-        // O mês na tela passa a ser o do lançamento, para a pessoa ver o que acabou de gravar.
-        const mes = entrada.data.slice(0, 7);
-        if (mes !== this.mes()) {
-          this.mes.set(mes);
-          this.dadosMes.set(null);
-        }
-        this.recarregarTudo();
-        this.focarDepois(
-          editando ? [`#editar-${editando.id}`, '#campo-entrada'] : ['#campo-entrada'],
-        );
-      },
-      error: (e: unknown) => {
-        if (geracao !== this.geracao) return;
-        this.salvando.set(false);
-        this.erroServidor.set(mensagemDeErro(e));
-      },
-    });
-  }
-
-  protected editar(l: Lancamento): void {
-    // Com um POST/PUT no ar, a edição nova se perderia quando ele voltasse e limpasse o formulário.
-    if (this.salvando()) return;
-    this.confirmando.set(null);
-    this.erroExclusao.set(null);
-    this.erroServidor.set(null);
-    this.tentou.set(false);
-    this.editando.set(l);
-    this.form.enable({ emitEvent: false });
-    this.form.reset({
-      data: l.data,
-      itemOsId: l.itemOsId,
-      entrada: l.entrada ?? '',
-      saida: l.saida ?? '',
-      atividade: l.atividade,
-    });
-    this.focarDepois(['#campo-entrada']);
-  }
-
-  protected cancelarEdicao(): void {
-    const l = this.editando();
-    this.editando.set(null);
-    this.erroServidor.set(null);
-    const itens = this.itens() ?? [];
-    this.limparFormulario(itens.length === 1 ? itens[0].itemOsId : '');
-    if (itens.length === 0) this.form.disable({ emitEvent: false });
-    this.focarDepois(l ? [`#editar-${l.id}`, '#campo-data'] : ['#campo-data']);
+    this.api
+      .lancar(entrada)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (geracao !== this.geracao) return;
+          this.salvando.set(false);
+          this.limparFormulario(entrada.itemOsId);
+          // O mês na tela passa a ser o do lançamento, para a pessoa ver o que acabou de gravar.
+          const mes = entrada.data.slice(0, 7);
+          if (mes !== this.mes()) {
+            this.mes.set(mes);
+            this.dadosMes.set(null);
+          }
+          this.recarregarTudo();
+          this.focarDepois(['#campo-entrada']);
+        },
+        error: (e: unknown) => {
+          if (geracao !== this.geracao) return;
+          this.salvando.set(false);
+          this.erroServidor.set(mensagemDeErro(e));
+        },
+      });
   }
 
   // ---- excluir ----
@@ -539,7 +444,6 @@ export class Lancamentos {
           if (geracao !== this.geracao) return;
           this.excluindo.set(false);
           this.confirmando.set(null);
-          if (this.editando()?.id === l.id) this.cancelarEdicao();
           this.recarregarTudo();
           this.focarDepois(['#titulo-mes']);
         },

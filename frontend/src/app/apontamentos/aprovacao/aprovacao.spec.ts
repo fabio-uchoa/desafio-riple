@@ -7,10 +7,11 @@ import {
 } from '@angular/common/http/testing';
 import { Conta, Sessao } from '../../acesso/sessao';
 import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
-import { Pendente } from '../apontamentos.api';
+import { LancamentoDaFila } from '../apontamentos.api';
+import { fixarHoje } from '../../ordens-servico/situacao-os';
 import { Aprovacao } from './aprovacao';
 
-const PENDENTES: Pendente[] = [
+const PENDENTES: LancamentoDaFila[] = [
   {
     id: 'a1',
     data: '2026-12-22',
@@ -19,7 +20,8 @@ const PENDENTES: Pendente[] = [
     minutos: 450,
     atividade: 'Ajuste no relatório de horas',
     pessoa: { id: 'p3', nome: 'Carla Dias' },
-    os: { id: 'os2', numero: '2/2026' },
+    itemOsId: 'i1',
+    os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
     perfil: 'Analista de Sistemas',
   },
   {
@@ -30,7 +32,8 @@ const PENDENTES: Pendente[] = [
     minutos: 480,
     atividade: 'Correção do cadastro',
     pessoa: { id: 'p2', nome: 'Bruno Lima' },
-    os: { id: 'os3', numero: '3/2026' },
+    itemOsId: 'i2',
+    os: { id: 'os3', numero: '3/2026', situacao: 'ativa' },
     perfil: 'Desenvolvedor',
   },
   {
@@ -41,7 +44,8 @@ const PENDENTES: Pendente[] = [
     minutos: 480,
     atividade: 'Reunião de alinhamento',
     pessoa: { id: 'p3', nome: 'Carla Dias' },
-    os: { id: 'os2', numero: '2/2026' },
+    itemOsId: 'i1',
+    os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
     perfil: 'Analista de Sistemas',
   },
 ];
@@ -67,7 +71,12 @@ describe('Aprovacao', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), comSessao(GESTOR)],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        comSessao(GESTOR),
+        fixarHoje('2026-12-22'),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -242,7 +251,7 @@ describe('Aprovacao', () => {
   });
 
   it('o lote seleciona no máximo 200 e avisa; as demais caixas ficam desabilitadas', async () => {
-    const muitos: Pendente[] = Array.from({ length: 250 }, (_, i) => ({
+    const muitos: LancamentoDaFila[] = Array.from({ length: 250 }, (_, i) => ({
       ...PENDENTES[0],
       id: `m${i}`,
     }));
@@ -598,5 +607,90 @@ describe('Aprovacao', () => {
 
     expect(antigo.cancelled).toBe(true);
     http.expectNone((r) => r.url.startsWith('/api/aprovacao'));
+  });
+
+  // ---- editar (RN-40) ----
+
+  async function abrirEdicao(indice: number): Promise<HTMLElement> {
+    botao('Editar', linhas()[indice]).click();
+    await atualizar();
+    return campo('.linha-edicao');
+  }
+
+  function pedidoDosItens(id: string): TestRequest {
+    return http.expectOne((r) => r.url === `/api/aprovacao/${id}/itens` && r.method === 'GET');
+  }
+
+  it('Editar abre o formulário abaixo da linha e, de novo, fecha', async () => {
+    await montar();
+    const editar = botao('Editar', linhas()[0]);
+    expect(texto(editar)).toBe('Editar o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026');
+    expect(editar.getAttribute('aria-expanded')).toBe('false');
+    const edicao = await abrirEdicao(0);
+    pedidoDosItens('a1').flush([]);
+    expect(editar.getAttribute('aria-expanded')).toBe('true');
+    expect(linhas()[0].nextElementSibling).toBe(edicao);
+    editar.click();
+    await atualizar();
+    expect(el.querySelector('.linha-edicao')).toBeNull();
+  });
+
+  it('só um aberto por vez: edição fecha a recusa, e a recusa fecha a edição', async () => {
+    await montar();
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    await abrirEdicao(1);
+    pedidoDosItens('a2').flush([]);
+    expect(el.querySelector('.linha-recusa')).toBeNull();
+    botao('Recusar', linhas()[0]).click();
+    await atualizar();
+    expect(el.querySelector('.linha-edicao')).toBeNull();
+    expect(el.querySelector('.linha-recusa')).not.toBeNull();
+  });
+
+  it('salvar a edição avisa, recarrega a fila e leva o foco ao título', async () => {
+    await montar();
+    await abrirEdicao(0);
+    pedidoDosItens('a1').flush([]);
+    const c = campo<HTMLTextAreaElement>('#edicao-justificativa');
+    c.value = 'Saída corrigida conforme a portaria';
+    c.dispatchEvent(new Event('input'));
+    const saida = campo<HTMLInputElement>('#edicao-saida');
+    saida.value = '17:00';
+    saida.dispatchEvent(new Event('input'));
+    botao('Salvar alteração').click();
+    await atualizar();
+    const put = http.expectOne((r) => r.url === '/api/aprovacao/a1' && r.method === 'PUT');
+    // Com a edição no ar, as outras ações esperam.
+    expect(botao('Aprovar', linhas()[1]).disabled).toBe(true);
+    put.flush({ id: 'a1' });
+    await atualizar();
+    pedidoDosPendentes().flush(PENDENTES);
+    await atualizar();
+    expect(el.querySelector('.linha-edicao')).toBeNull();
+    expect(texto(campo('.aprovacao__status'))).toBe('Lançamento alterado.');
+    expect(document.activeElement).toBe(campo('#titulo-aprovacao'));
+    expect(botao('Aprovar', linhas()[1]).disabled).toBe(false);
+  });
+
+  it('cancelar a edição fecha e devolve o foco ao Editar da linha', async () => {
+    await montar();
+    const edicao = await abrirEdicao(0);
+    pedidoDosItens('a1').flush([]);
+    botao('Cancelar', edicao).click();
+    await atualizar();
+    expect(el.querySelector('.linha-edicao')).toBeNull();
+    expect(document.activeElement).toBe(botao('Editar', linhas()[0]));
+  });
+
+  it('com a OS fora de "ativa", não há Editar e a linha diz por quê', async () => {
+    const suspensa = {
+      ...PENDENTES[0],
+      os: { ...PENDENTES[0].os, situacao: 'suspensa' as const },
+    };
+    await montar([suspensa]);
+    expect(() => botao('Editar', linhas()[0])).toThrow();
+    expect(botao('Aprovar', linhas()[0])).toBeTruthy();
+    expect(texto(linhas()[0])).toContain('OS suspensa: não dá para editar.');
   });
 });

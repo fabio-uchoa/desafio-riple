@@ -24,7 +24,9 @@ import { formatarData, formatarMinutos } from '../../formatacao';
 import { formatarHorario } from '../jornada';
 import { Icone } from '../../icone';
 import { Sessao } from '../../acesso/sessao';
-import { AprovacaoApi, Pendente } from '../apontamentos.api';
+import { ROTULOS_SITUACAO } from '../../ordens-servico/situacao-os';
+import { AprovacaoApi, LancamentoDaFila } from '../apontamentos.api';
+import { EdicaoLancamento } from './edicao-lancamento';
 
 /** O servidor aprova até 200 lançamentos por pedido. */
 const LOTE_MAX = 200;
@@ -40,23 +42,26 @@ function motivoValido(c: AbstractControl): ValidationErrors | null {
 }
 
 interface LinhaPendente {
-  p: Pendente;
+  p: LancamentoDaFila;
   dia: string;
   item: string;
   horario: string;
   horas: string;
   /** Complemento do nome dos botões: "o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026". */
   descricao: string;
+  /** Por que não dá para editar; null se dá. */
+  avisoOs: string | null;
 }
 
 /**
  * Tela "Aprovação" do gestor: a fila de lançamentos pendentes das OS da unidade dele e das
- * unidades abaixo, para aprovar um, vários de uma vez, ou recusar com motivo. Quem pode e o que
+ * unidades abaixo, para aprovar um, vários de uma vez, recusar com motivo ou
+ * corrigir com justificativa. Quem pode e o que
  * ainda está pendente quem decide é o servidor; depois de cada ação a fila é pedida de novo.
  */
 @Component({
   selector: 'app-aprovacao',
-  imports: [ReactiveFormsModule, Icone],
+  imports: [ReactiveFormsModule, Icone, EdicaoLancamento],
   templateUrl: './aprovacao.html',
   styleUrl: './aprovacao.scss',
 })
@@ -80,13 +85,17 @@ export class Aprovacao {
   /** Muda a cada troca de conta: respostas de aprovar e recusar da anterior são ignoradas. */
   private geracao = 0;
 
-  protected readonly pendentes = signal<readonly Pendente[] | null>(null);
+  protected readonly pendentes = signal<readonly LancamentoDaFila[] | null>(null);
   protected readonly erroCarga = signal<string | null>(null);
   /** Uma recarga da fila está no ar: as linhas na tela podem já ter mudado no servidor. */
   protected readonly recarregando = signal(false);
   protected readonly selecionados = signal<ReadonlySet<string>>(new Set());
   /** A linha com o campo de motivo aberto; uma por vez. */
   protected readonly recusando = signal<string | null>(null);
+  /** A linha com o formulário de edição aberto; nunca junto com a recusa. */
+  protected readonly editando = signal<string | null>(null);
+  /** A edição está sendo gravada: as outras ações esperam. */
+  protected readonly gravandoEdicao = signal(false);
   private readonly tentouRecusar = signal(false);
   /** Aprovar ou recusar no ar: as outras ações esperam. */
   protected readonly enviando = signal(false);
@@ -111,7 +120,9 @@ export class Aprovacao {
   protected readonly unidade = computed(() => this.sessao.usuario()?.unidade?.nome ?? null);
 
   /** Uma ação ou uma recarga no ar: os botões esperam para não agir sobre uma fila velha. */
-  protected readonly ocupado = computed(() => this.enviando() || this.recarregando());
+  protected readonly ocupado = computed(
+    () => this.enviando() || this.recarregando() || this.gravandoEdicao(),
+  );
 
   protected readonly linhas = computed<LinhaPendente[]>(() =>
     (this.pendentes() ?? []).map((p) => {
@@ -124,6 +135,10 @@ export class Aprovacao {
         horario: formatarHorario(p),
         horas,
         descricao: `o lançamento de ${p.pessoa.nome}, ${horas} h em ${dia}, ${p.os.numero}`,
+        avisoOs:
+          p.os.situacao === 'ativa'
+            ? null
+            : `OS ${ROTULOS_SITUACAO[p.os.situacao].toLowerCase()}: não dá para editar.`,
       };
     }),
   );
@@ -199,6 +214,7 @@ export class Aprovacao {
     this.erroCarga.set(null);
     this.selecionados.set(new Set());
     this.fecharRecusa();
+    this.fecharEdicao();
     this.enviando.set(false);
     this.aprovandoLote.set(false);
     this.focarErroNaRecarga = false;
@@ -208,12 +224,14 @@ export class Aprovacao {
     this.pedidos.next(id);
   }
 
-  /** A fila nova: a seleção recomeça, e o campo de motivo fecha se a linha dele saiu. */
-  private receber(lista: readonly Pendente[]): void {
+  /** A fila nova: a seleção recomeça, e a recusa ou a edição fecha se a linha dela saiu. */
+  private receber(lista: readonly LancamentoDaFila[]): void {
     this.pendentes.set(lista);
     this.selecionados.set(new Set());
     const aberto = this.recusando();
     if (aberto && !lista.some((p) => p.id === aberto)) this.fecharRecusa();
+    const editando = this.editando();
+    if (editando && !lista.some((p) => p.id === editando)) this.fecharEdicao();
   }
 
   private recarregar(): void {
@@ -245,7 +263,7 @@ export class Aprovacao {
 
   // ---- aprovar ----
 
-  protected aprovarLinha(p: Pendente): void {
+  protected aprovarLinha(p: LancamentoDaFila): void {
     this.aprovar([p.id], false);
   }
 
@@ -280,12 +298,13 @@ export class Aprovacao {
   // ---- recusar ----
 
   /** Alterna: Recusar na linha já aberta fecha o campo, como diz o aria-expanded. */
-  protected pedirRecusa(p: Pendente): void {
+  protected pedirRecusa(p: LancamentoDaFila): void {
     if (this.ocupado()) return;
     if (this.recusando() === p.id) {
       this.fecharRecusa();
       return;
     }
+    this.fecharEdicao();
     this.recusando.set(p.id);
     this.motivo.reset('');
     this.tentouRecusar.set(false);
@@ -313,7 +332,7 @@ export class Aprovacao {
     return this.motivo.hasError('longo') ? MSG_MOTIVO_LONGO : MSG_MOTIVO_OBRIGATORIO;
   }
 
-  protected confirmarRecusa(p: Pendente): void {
+  protected confirmarRecusa(p: LancamentoDaFila): void {
     if (this.ocupado()) return;
     this.tentouRecusar.set(true);
     if (this.motivo.invalid) {
@@ -337,6 +356,33 @@ export class Aprovacao {
           this.falharAcao(e);
         },
       });
+  }
+
+  // ---- editar ----
+
+  /** Alterna, como a recusa. O formulário é o `EdicaoLancamento`, que foca o primeiro campo. */
+  protected pedirEdicao(p: LancamentoDaFila): void {
+    if (this.ocupado()) return;
+    const abrir = this.editando() !== p.id;
+    this.fecharRecusa();
+    this.editando.set(abrir ? p.id : null);
+  }
+
+  protected edicaoSalva(): void {
+    this.fecharEdicao();
+    this.erroAcao.set(null);
+    this.terminarAcao('Lançamento alterado.');
+  }
+
+  protected cancelarEdicao(): void {
+    const id = this.editando();
+    this.fecharEdicao();
+    if (id) this.focarDepois([`#editar-${id}`, '#titulo-aprovacao']);
+  }
+
+  private fecharEdicao(): void {
+    this.editando.set(null);
+    this.gravandoEdicao.set(false);
   }
 
   // ---- ação: começo e fim ----

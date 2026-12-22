@@ -9,6 +9,7 @@ import {
 } from '../apontamentos/pessoa-agindo.js';
 
 const TABELAS = [
+  'apontamentos_alteracoes',
   'apontamentos',
   'sessoes',
   'usuarios_perfis',

@@ -1,0 +1,134 @@
+<form class="edicao" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+  <div class="edicao__campos">
+    <div class="campo edicao__data">
+      <label class="campo__rotulo" for="edicao-data">Data</label>
+      <input
+        type="date"
+        id="edicao-data"
+        class="campo__controle"
+        formControlName="data"
+        required
+        [attr.aria-invalid]="invalido('data') ? 'true' : null"
+        [attr.aria-describedby]="descricao('data')"
+        [attr.max]="hoje()"
+      />
+      @if (erroDe('data'); as msg) {
+        <p class="campo__erro" id="erro-edicao-data">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo edicao__item">
+      <label class="campo__rotulo" for="edicao-item">Item</label>
+      <select
+        id="edicao-item"
+        class="campo__controle"
+        formControlName="itemOsId"
+        required
+        [attr.aria-invalid]="invalido('itemOsId') ? 'true' : null"
+        [attr.aria-describedby]="descricao('itemOsId', cabem() ? 'ajuda-edicao-cabem' : null)"
+      >
+        @for (o of opcoes(); track o.id) {
+          <option [value]="o.id" [selected]="o.id === form.controls.itemOsId.value">
+            {{ o.rotulo }}
+          </option>
+        }
+      </select>
+      @if (erroDe('itemOsId'); as msg) {
+        <p class="campo__erro" id="erro-edicao-itemOsId">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo edicao__hora">
+      <label class="campo__rotulo" for="edicao-entrada">Entrada</label>
+      <input
+        type="time"
+        id="edicao-entrada"
+        class="campo__controle"
+        formControlName="entrada"
+        required
+        [attr.aria-invalid]="invalido('entrada') ? 'true' : null"
+        [attr.aria-describedby]="descricao('entrada')"
+      />
+      @if (erroDe('entrada'); as msg) {
+        <p class="campo__erro" id="erro-edicao-entrada">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo edicao__hora">
+      <label class="campo__rotulo" for="edicao-saida">Saída</label>
+      <input
+        type="time"
+        id="edicao-saida"
+        class="campo__controle"
+        formControlName="saida"
+        required
+        [attr.aria-invalid]="invalido('saida') ? 'true' : null"
+        [attr.aria-describedby]="descricao('saida')"
+      />
+      @if (erroDe('saida'); as msg) {
+        <p class="campo__erro" id="erro-edicao-saida">{{ msg }}</p>
+      }
+    </div>
+    <div class="edicao__contas">
+      @if (cabem(); as saldo) {
+        <p id="ajuda-edicao-cabem">Cabem {{ saldo }} h neste item</p>
+      }
+      <!-- Sempre na página, para o leitor de tela anunciar quando a conta muda. -->
+      <p class="edicao__conta" role="status">{{ conta() }}</p>
+    </div>
+    <div class="campo edicao__largo">
+      <label class="campo__rotulo" for="edicao-atividade">Atividade</label>
+      <textarea
+        rows="2"
+        id="edicao-atividade"
+        class="campo__controle"
+        formControlName="atividade"
+        required
+        [attr.aria-invalid]="invalido('atividade') ? 'true' : null"
+        [attr.aria-describedby]="descricao('atividade')"
+      ></textarea>
+      @if (erroDe('atividade'); as msg) {
+        <p class="campo__erro" id="erro-edicao-atividade">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo edicao__largo">
+      <label class="campo__rotulo" for="edicao-justificativa">Justificativa da alteração</label>
+      <textarea
+        rows="2"
+        id="edicao-justificativa"
+        class="campo__controle"
+        formControlName="justificativa"
+        required
+        [attr.aria-invalid]="invalido('justificativa') ? 'true' : null"
+        [attr.aria-describedby]="descricao('justificativa', 'ajuda-edicao-justificativa')"
+      ></textarea>
+      <p class="campo__ajuda" id="ajuda-edicao-justificativa">
+        {{ digitados() }} de {{ minimo }} caracteres no mínimo. A pessoa vê este texto.
+      </p>
+      @if (erroDe('justificativa'); as msg) {
+        <p class="campo__erro" id="erro-edicao-justificativa">{{ msg }}</p>
+      }
+    </div>
+  </div>
+  @if (erroItens()) {
+    <div class="alerta alerta--erro" role="alert">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>Os outros itens não carregaram.</p>
+      <button type="button" class="botao" (click)="carregarItens()">Tentar de novo</button>
+    </div>
+  }
+  @if (erroServidor(); as mensagem) {
+    <div class="alerta alerta--erro" role="alert">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    </div>
+  }
+  <div class="edicao__acoes">
+    <button
+      type="submit"
+      class="botao botao--principal"
+      [disabled]="salvando()"
+      [attr.aria-busy]="salvando() ? 'true' : null"
+    >
+      Salvar alteração
+    </button>
+    <button type="button" class="botao" [disabled]="salvando()" (click)="cancelado.emit()">
+      Cancelar
+    </button>
+  </div>
+</form>

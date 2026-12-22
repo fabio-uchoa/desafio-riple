@@ -101,7 +101,9 @@
           @for (linha of linhas(); track linha.p.id) {
             <tr
               class="linha-pendente"
-              [class.linha-pendente--recusando]="recusando() === linha.p.id"
+              [class.linha-pendente--aberta]="
+                recusando() === linha.p.id || editando() === linha.p.id
+              "
               role="row"
             >
               <td role="cell" class="aprovacao__marca">
@@ -153,6 +155,20 @@
                 >
                   Recusar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
                 </button>
+                @if (linha.avisoOs; as aviso) {
+                  <small class="aprovacao__aviso-os">{{ aviso }}</small>
+                } @else {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'editar-' + linha.p.id"
+                    [disabled]="ocupado()"
+                    [attr.aria-expanded]="editando() === linha.p.id"
+                    (click)="pedirEdicao(linha.p)"
+                  >
+                    Editar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
+                  </button>
+                }
               </td>
             </tr>
             @if (recusando() === linha.p.id) {
@@ -189,6 +205,20 @@
                       </button>
                     </div>
                   </div>
+                </td>
+              </tr>
+            }
+            @if (editando() === linha.p.id) {
+              <tr class="linha-edicao" role="row">
+                <td colspan="7" role="cell">
+                  <app-edicao-lancamento
+                    role="group"
+                    [attr.aria-label]="'Editar ' + linha.descricao"
+                    [lancamento]="linha.p"
+                    [(salvando)]="gravandoEdicao"
+                    (salvo)="edicaoSalva()"
+                    (cancelado)="cancelarEdicao()"
+                  />
                 </td>
               </tr>
             }

@@ -30,6 +30,8 @@ export interface Lancamento {
   atividade: string;
   situacao: SituacaoLancamento;
   motivoRecusa: string | null;
+  /** A última edição feita pelo gestor; `em` é `YYYY-MM-DD`. */
+  alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
@@ -43,7 +45,7 @@ export interface LancamentosDoMes {
   lancamentos: Lancamento[];
 }
 
-/** Corpo de lançar e editar. */
+/** Corpo de lançar. */
 export interface EntradaLancamento {
   itemOsId: string;
   data: string;
@@ -51,6 +53,11 @@ export interface EntradaLancamento {
   entrada: string;
   saida: string;
   atividade: string;
+}
+
+/** Corpo da edição pelo gestor. */
+export interface EntradaEdicao extends EntradaLancamento {
+  justificativa: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -70,17 +77,13 @@ export class ApontamentosApi {
     return this.http.post<{ id: string }>(this.base, e);
   }
 
-  editar(id: string, e: EntradaLancamento): Observable<{ id: string }> {
-    return this.http.put<{ id: string }>(`${this.base}/${id}`, e);
-  }
-
   excluir(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 }
 
 /** Lançamento pendente na fila do gestor: das OS da unidade dele e das unidades abaixo. */
-export interface Pendente {
+export interface LancamentoDaFila {
   id: string;
   /** `YYYY-MM-DD`. */
   data: string;
@@ -90,7 +93,8 @@ export interface Pendente {
   minutos: number;
   atividade: string;
   pessoa: { id: string; nome: string };
-  os: { id: string; numero: string };
+  itemOsId: string;
+  os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
 }
 
@@ -99,8 +103,8 @@ export class AprovacaoApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/aprovacao';
 
-  pendentes(): Observable<Pendente[]> {
-    return this.http.get<Pendente[]>(`${this.base}/pendentes`);
+  pendentes(): Observable<LancamentoDaFila[]> {
+    return this.http.get<LancamentoDaFila[]>(`${this.base}/pendentes`);
   }
 
   /** Tudo ou nada: se um dos ids não pode ser aprovado, nenhum é (422). */
@@ -110,5 +114,14 @@ export class AprovacaoApi {
 
   recusar(id: string, motivo: string): Observable<{ id: string }> {
     return this.http.post<{ id: string }>(`${this.base}/${id}/recusar`, { motivo });
+  }
+
+  /** Itens para onde o lançamento pode ir: os da pessoa dona, nas OS que o gestor alcança. */
+  itens(id: string): Observable<ItemDisponivel[]> {
+    return this.http.get<ItemDisponivel[]>(`${this.base}/${id}/itens`);
+  }
+
+  editar(id: string, e: EntradaEdicao): Observable<{ id: string }> {
+    return this.http.put<{ id: string }>(`${this.base}/${id}`, e);
   }
 }

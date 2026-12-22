@@ -133,9 +133,9 @@
   }
 }
 
-// A linha em recusa e a do motivo dividem o mesmo fundo; o Recusar aberto (aria-expanded)
+// A linha em recusa ou em edição e a de baixo dela dividem o mesmo fundo; o Recusar aberto (aria-expanded)
 // fica no desenho do hover de perigo. Sem tarja de lado.
-.linha-pendente--recusando td {
+.linha-pendente--aberta td {
   background: var(--cor-linha-hover);
 }
 
@@ -144,9 +144,23 @@
   background: var(--cor-critico-fundo);
 }
 
+// O aviso de OS fora de "ativa", no lugar do Editar.
+.tabela small.aprovacao__aviso-os {
+  display: block;
+  max-width: 28ch;
+  margin: var(--esp-1) 0 0 auto;
+  white-space: normal;
+}
+
 // ---- recusa: o motivo e as ações na linha de baixo ----
 
-.linha-recusa td {
+.aprovacao__acoes .botao[aria-expanded='true']:not(.botao--perigo) {
+  border-color: var(--cor-acao);
+  color: var(--cor-acao);
+}
+
+.linha-recusa td,
+.linha-edicao td {
   height: auto;
   padding-top: var(--esp-3);
   padding-bottom: var(--esp-3);

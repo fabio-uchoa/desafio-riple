@@ -1,0 +1,56 @@
+// Edição de um lançamento, aberta abaixo da linha na tela Aprovação. Campos, botões e alerta vêm de
+// src/styles; aqui fica só a grade, a mesma do formulário de lançar.
+:host {
+  display: block;
+  container-type: inline-size;
+  // Dentro da célula da tabela: o texto quebra, mesmo que a célula peça uma linha só.
+  white-space: normal;
+}
+
+.edicao {
+  display: grid;
+  gap: var(--esp-4);
+  max-width: 48rem;
+}
+
+.edicao__campos {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) 7.5rem 7.5rem;
+  gap: var(--esp-4);
+}
+
+.edicao__contas {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--esp-1) var(--esp-4);
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.edicao__largo {
+  grid-column: 1 / -1;
+
+  textarea.campo__controle {
+    min-height: 4.25rem;
+  }
+}
+
+.edicao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+@container (max-width: 40rem) {
+  .edicao__campos {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .edicao__data,
+  .edicao__item {
+    grid-column: 1 / -1;
+  }
+}
