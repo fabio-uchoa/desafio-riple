@@ -16,7 +16,7 @@ export const GESTOR: Conta = {
   nome: 'Ana Souza',
   email: 'gestor@exemplo.test',
   perfis: ['gestor'],
-  permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar'],
+  permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar', 'periodo:fechar'],
   unidade: { id: 'un-ti', nome: 'Diretoria de Tecnologia' },
 };
 

@@ -64,7 +64,14 @@ interface LinhaFila {
   /** Complemento do nome dos botões: "o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026". */
   descricao: string;
   /** Por que não dá para editar; null se dá. */
-  avisoOs: string | null;
+  aviso: string | null;
+}
+
+/** O período fechado vem antes, como no servidor: reativar a OS não o reabre. */
+function avisoDe({ periodoFechado, os }: LancamentoDaFila): string | null {
+  if (periodoFechado) return 'Período fechado: não dá para editar.';
+  if (os.situacao === 'ativa') return null;
+  return `OS ${ROTULOS_SITUACAO[os.situacao].toLowerCase()}: não dá para editar.`;
 }
 
 /**
@@ -200,10 +207,7 @@ export class Aprovacao {
         horario: formatarHorario(p),
         horas,
         descricao: `o lançamento de ${p.pessoa.nome}, ${horas} h em ${dia}, ${p.os.numero}`,
-        avisoOs:
-          p.os.situacao === 'ativa'
-            ? null
-            : `OS ${ROTULOS_SITUACAO[p.os.situacao].toLowerCase()}: não dá para editar.`,
+        aviso: avisoDe(p),
       };
     }),
   );

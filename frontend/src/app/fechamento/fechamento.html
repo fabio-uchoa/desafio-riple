@@ -1,0 +1,249 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1 id="titulo-fechamento" tabindex="-1">Fechamento</h1>
+    @if (unidade(); as nome) {
+      <p class="fechamento__sub">Horas aprovadas das OS da unidade {{ nome }} e das abaixo dela</p>
+    }
+  </div>
+  @if (opcoes().length > 0) {
+    <label class="fechamento__periodo">
+      <span>Período</span>
+      <select
+        id="periodo"
+        class="seletor"
+        [disabled]="fechando()"
+        (change)="escolherPeriodo($event)"
+      >
+        @for (p of opcoes(); track p.id) {
+          <option [value]="p.id" [selected]="p.id === periodo()?.id">{{ p.rotulo }}</option>
+        }
+      </select>
+    </label>
+  }
+</div>
+
+<!-- Sempre na página, para o leitor de tela anunciar quando o texto muda. -->
+<p class="fechamento__status" role="status">{{ status() }}</p>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro fechamento__erro" role="alert" tabindex="-1">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
+
+@if (semPessoa()) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto">
+      <svg appIcone="alerta"></svg>Sua conta não está ligada a uma pessoa dos dados de exemplo.
+    </p>
+  </div>
+} @else if (erroCarga(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="tentarDeNovo()">Tentar de novo</button>
+  </div>
+} @else if (ordens() === null) {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+} @else if (linhas().length === 0) {
+  <div class="vazio">
+    <p class="vazio__frase">{{ fraseVazia() }}</p>
+  </div>
+} @else {
+  <section class="folha" aria-labelledby="titulo-fechamento">
+    <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+      <caption class="visualmente-oculto">
+        Ordens de serviço do período com pendentes, horas aprovadas, valor e situação
+      </caption>
+      <colgroup>
+        <col class="fechamento__col-os" />
+        <col class="fechamento__col-pendentes" />
+        <col class="fechamento__col-horas" />
+        <col class="fechamento__col-valor" />
+        <col class="fechamento__col-situacao" />
+        <col class="fechamento__col-acoes" />
+      </colgroup>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">OS e projeto</th>
+          <th role="columnheader" scope="col" class="numero">Pendentes</th>
+          <th role="columnheader" scope="col" class="numero">Horas aprovadas</th>
+          <th role="columnheader" scope="col" class="numero">Valor</th>
+          <th role="columnheader" scope="col">Situação</th>
+          <th role="columnheader" scope="col"><span class="visualmente-oculto">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        @for (l of linhas(); track l.o.os.id) {
+          <tr
+            class="linha-os"
+            [class.linha-os--aberta]="confirmando() === l.o.os.id || detalhando() === l.o.os.id"
+            role="row"
+          >
+            <td role="cell" data-rotulo="OS e projeto">
+              <span>
+                <span class="numero-estreito fechamento__numero">{{
+                  l.o.os.numero
+                }}</span>&ngsp;<small>{{ l.o.projeto }}</small>
+              </span>
+            </td>
+            <td role="cell" data-rotulo="Pendentes" class="numero">
+              <span>
+                {{ l.o.pendentes }}
+                @if (l.o.pendentes > 0) {
+                  &ngsp;<small class="fechamento__impede">{{
+                    l.o.pendentes === 1 ? 'impede fechar' : 'impedem fechar'
+                  }}</small>
+                }
+              </span>
+            </td>
+            <td role="cell" data-rotulo="Horas aprovadas" class="numero">
+              <span class="numero-estreito fechamento__horas">{{ l.horas }} h</span>
+            </td>
+            <td role="cell" data-rotulo="Valor" class="numero">
+              <span>{{ l.valor }}</span>
+            </td>
+            <td role="cell" data-rotulo="Situação">
+              <span>
+                <span
+                  class="situacao"
+                  [class.situacao--concluida]="l.fechada"
+                  [class.situacao--ativa]="!l.fechada"
+                  >{{ l.fechada ? 'Fechada' : 'Aberta' }}</span
+                >
+                @if (l.fechada; as quem) {
+                  &ngsp;<small>{{ quem }}</small>
+                }
+              </span>
+            </td>
+            <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
+            <td role="cell" class="fechamento__acoes">
+              <div class="fechamento__botoes">
+                <button
+                  type="button"
+                  class="botao botao--compacto"
+                  [attr.aria-expanded]="detalhando() === l.o.os.id"
+                  (click)="alternarDetalhe(l.o)"
+                >
+                  Detalhar<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
+                </button>
+                @if (l.o.pendentes > 0) {
+                  <a
+                    class="botao botao--compacto"
+                    routerLink="/aprovacao"
+                    [queryParams]="{
+                      os: l.o.os.numero,
+                      inicio: periodo()?.inicio,
+                      fim: periodo()?.fim,
+                    }"
+                    >Ver pendentes<span class="visualmente-oculto">
+                      da OS {{ l.o.os.numero }}</span
+                    ></a
+                  >
+                } @else if (!l.fechada && !periodo()?.futuro) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'fechar-' + l.o.os.id"
+                    [disabled]="ocupado()"
+                    [attr.aria-expanded]="confirmando() === l.o.os.id"
+                    (click)="pedirConfirmacao(l.o)"
+                  >
+                    Fechar<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+          @if (confirmando() === l.o.os.id) {
+            <tr class="linha-confirmacao" role="row">
+              <td colspan="6" role="cell">
+                <div
+                  class="confirmacao"
+                  role="group"
+                  aria-labelledby="pergunta-fechar"
+                  aria-describedby="aviso-fechar"
+                  tabindex="-1"
+                >
+                  <div class="fechamento__pergunta">
+                    <p id="pergunta-fechar">
+                      Fechar a OS {{ l.o.os.numero }} em {{ periodo()?.nome }}, com {{ l.horas }} h
+                      e {{ l.valor }}?
+                    </p>
+                    <p id="aviso-fechar" class="fechamento__aviso">
+                      Depois disso, nada do período pode ser lançado, alterado nem excluído nesta
+                      OS.
+                      @if (periodo(); as p) {
+                        @if (!p.terminou) {
+                          O período ainda não terminou: até {{ formatarData(p.fim) }} ninguém lança
+                          horas nesta OS.
+                        }
+                      }
+                    </p>
+                  </div>
+                  <div class="confirmacao__acoes">
+                    <button
+                      type="button"
+                      class="botao botao--principal"
+                      [disabled]="ocupado()"
+                      [attr.aria-busy]="fechando() ? 'true' : null"
+                      (click)="confirmar(l.o)"
+                    >
+                      Sim, fechar
+                    </button>
+                    <button type="button" class="botao" [disabled]="fechando()" (click)="voltar()">
+                      Voltar
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          }
+          @if (detalhando() === l.o.os.id) {
+            <tr class="linha-detalhe" role="row">
+              <td colspan="6" role="cell">
+                @if (detalhe(); as d) {
+                  @if (d.erro; as mensagem) {
+                    <div class="alerta alerta--erro" role="alert">
+                      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+                      <button type="button" class="botao" (click)="pedirDetalhe(l.o)">
+                        Tentar de novo
+                      </button>
+                    </div>
+                  } @else if (itens().length === 0) {
+                    <p>Nenhuma hora aprovada neste período.</p>
+                  } @else {
+                    <ul
+                      class="detalhe"
+                      [attr.aria-label]="'Horas da OS ' + l.o.os.numero + ' por item e por pessoa'"
+                    >
+                      @for (i of itens(); track i.id) {
+                        <li class="detalhe__item">
+                          <p class="detalhe__perfil">{{ i.perfil }}</p>
+                          <p class="detalhe__conta">{{ i.conta }}</p>
+                          <ul class="detalhe__pessoas">
+                            @for (p of i.pessoas; track p.id) {
+                              <li class="detalhe__pessoa">
+                                <span>{{ p.nome }}</span>&ngsp;<span>{{ p.horas }} h</span>
+                              </li>
+                            }
+                          </ul>
+                        </li>
+                      }
+                    </ul>
+                  }
+                } @else {
+                  <p aria-busy="true">Carregando...</p>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </section>
+}

@@ -35,6 +35,8 @@ export interface Lancamento {
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
+  /** O período já fechou para a OS: nada muda no lançamento. */
+  periodoFechado: boolean;
 }
 
 export interface LancamentosDoMes {
@@ -100,6 +102,8 @@ export interface LancamentoDaFila {
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
+  /** O período já fechou para a OS: não dá para editar. */
+  periodoFechado: boolean;
 }
 
 /** O lançamento como a tela o mostrou. */

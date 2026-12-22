@@ -25,6 +25,7 @@ const PENDENTES: LancamentoDaFila[] = [
     itemOsId: 'i1',
     os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
     perfil: 'Analista de Sistemas',
+    periodoFechado: false,
   },
   {
     id: 'a2',
@@ -38,6 +39,7 @@ const PENDENTES: LancamentoDaFila[] = [
     itemOsId: 'i2',
     os: { id: 'os3', numero: '3/2026', situacao: 'ativa' },
     perfil: 'Desenvolvedor',
+    periodoFechado: false,
   },
   {
     id: 'a3',
@@ -51,6 +53,7 @@ const PENDENTES: LancamentoDaFila[] = [
     itemOsId: 'i1',
     os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
     perfil: 'Analista de Sistemas',
+    periodoFechado: false,
   },
 ];
 
@@ -948,5 +951,11 @@ describe('Aprovacao', () => {
     expect(() => botao('Editar', linhas()[0])).toThrow();
     expect(botao('Aprovar', linhas()[0])).toBeTruthy();
     expect(texto(linhas()[0])).toContain('OS suspensa: não dá para editar.');
+  });
+
+  it('com o período fechado, não há Editar e a linha diz por quê', async () => {
+    await montar([{ ...PENDENTES[0], periodoFechado: true }]);
+    expect(() => botao('Editar', linhas()[0])).toThrow();
+    expect(texto(linhas()[0])).toContain('Período fechado: não dá para editar.');
   });
 });

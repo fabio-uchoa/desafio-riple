@@ -8,7 +8,8 @@ export type Permissao =
   | 'os:consultar_alocadas'
   | 'os:gerenciar'
   | 'apontamento:lancar'
-  | 'apontamento:aprovar';
+  | 'apontamento:aprovar'
+  | 'periodo:fechar';
 
 /** A conta autenticada, como a API devolve em `/api/auth/eu` e ao entrar. */
 export interface Conta {

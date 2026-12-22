@@ -1,0 +1,71 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
+
+export interface Periodo {
+  id: string;
+  /** "dezembro de 2026". */
+  nome: string;
+  /** `YYYY-MM-DD`, inclusivas. */
+  inicio: string;
+  fim: string;
+  terminou: boolean;
+  /** Ainda não começou: não fecha. */
+  futuro: boolean;
+}
+
+export interface OsNoPeriodo {
+  os: { id: string; numero: string; situacao: SituacaoOs };
+  projeto: string;
+  pendentes: number;
+  /** Só os aprovados. O valor vem em texto decimal ("9600.00"). */
+  minutos: number;
+  valor: string;
+  /** Quem fechou e o dia, `YYYY-MM-DD`; nulo na OS aberta. */
+  fechamento: { por: string; em: string } | null;
+}
+
+export interface Painel {
+  /** Do mais recente ao mais antigo. */
+  periodos: Periodo[];
+  /** O pedido ou, sem pedir nenhum, o último que terminou. */
+  periodo: Periodo | null;
+  ordens: OsNoPeriodo[];
+}
+
+export interface DetalheDaOs {
+  itens: {
+    itemOsId: string;
+    perfil: string;
+    /** Preço da hora gravado na OS. */
+    valorUnitario: string;
+    minutos: number;
+    valor: string;
+    pessoas: { id: string; nome: string; minutos: number }[];
+  }[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class FechamentoApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/fechamento';
+
+  painel(periodoId: string | null): Observable<Painel> {
+    return this.http.get<Painel>(this.base, { params: periodoId ? { periodo: periodoId } : {} });
+  }
+
+  detalhe(periodoId: string, osId: string): Observable<DetalheDaOs> {
+    return this.http.get<DetalheDaOs>(this.rota(periodoId, osId));
+  }
+
+  /** Vai com os totais que a tela mostrou: se mudaram, o servidor não fecha (422). */
+  fechar(periodoId: string, o: OsNoPeriodo): Observable<{ id: string }> {
+    const { minutos, valor } = o;
+    return this.http.post<{ id: string }>(this.rota(periodoId, o.os.id), { minutos, valor });
+  }
+
+  private rota(periodoId: string, osId: string): string {
+    return `${this.base}/${periodoId}/ordens/${osId}`;
+  }
+}

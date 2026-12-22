@@ -176,8 +176,8 @@
   background: var(--cor-critico-fundo);
 }
 
-// O aviso de OS fora de "ativa", no lugar do Editar.
-.tabela small.aprovacao__aviso-os {
+// O aviso de período fechado ou de OS fora de "ativa", no lugar do Editar.
+.tabela small.aprovacao__aviso {
   display: block;
   max-width: 28ch;
   margin: var(--esp-1) 0 0 auto;

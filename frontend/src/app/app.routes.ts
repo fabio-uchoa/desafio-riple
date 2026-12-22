@@ -37,6 +37,11 @@ export const routes: Routes = [
     component: Aprovacao,
     canActivate: [exigePermissao('apontamento:aprovar')],
   },
+  {
+    path: 'fechamento',
+    loadComponent: () => import('./fechamento/fechamento').then((m) => m.Fechamento),
+    canActivate: [exigePermissao('periodo:fechar')],
+  },
   // Endereço que não existe: a tela inicial do perfil, ou a entrada.
   {
     path: '**',

@@ -32,6 +32,15 @@
           >Aprovação</a
         >
       }
+      @if (fechaPeriodo()) {
+        <a
+          class="casco__link"
+          routerLink="/fechamento"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          >Fechamento</a
+        >
+      }
       <a
         class="casco__link"
         routerLink="/"

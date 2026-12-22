@@ -1,0 +1,305 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { EMPTY, Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
+import { Sessao } from '../acesso/sessao';
+import { mensagemDeErro } from '../erro-api';
+import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
+import { Icone } from '../icone';
+import { DetalheDaOs, FechamentoApi, OsNoPeriodo, Painel, Periodo } from './fechamento.api';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** O que se pede ao servidor, ou a mensagem do erro. */
+interface Resposta<T> {
+  dados: T | null;
+  erro: string | null;
+}
+
+function comErro<T>(pedido: Observable<T>): Observable<Resposta<T>> {
+  return pedido.pipe(
+    map((dados) => ({ dados, erro: null })),
+    catchError((e: unknown) => of({ dados: null, erro: mensagemDeErro(e) })),
+  );
+}
+
+/**
+ * Tela "Fechamento" do gestor: escolhe o período e vê, em cada OS das unidades dele, o que falta
+ * decidir, as horas aprovadas e o valor. Fecha uma OS por vez, depois de confirmar. O período mora
+ * no endereço; quem decide se dá para fechar é o servidor, e depois de cada tentativa a lista é
+ * pedida de novo.
+ */
+@Component({
+  selector: 'app-fechamento',
+  imports: [RouterLink, Icone],
+  templateUrl: './fechamento.html',
+  styleUrl: './fechamento.scss',
+})
+export class Fechamento {
+  private readonly api = inject(FechamentoApi);
+  private readonly sessao = inject(Sessao);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly rota = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  private readonly parametros = toSignal(this.rota.queryParamMap, { requireSync: true });
+  /** O período do endereço; sem ele, ou com um que não faz sentido, a API escolhe. */
+  private readonly pedido = computed(() => {
+    const id = this.parametros().get('periodo') ?? '';
+    return UUID.test(id) ? id : null;
+  });
+
+  /** A conta para quem a lista foi pedida. */
+  private contaId: string | null = null;
+  /** Muda a cada troca de conta ou de período: a resposta de um fechamento anterior é ignorada. */
+  private geracao = 0;
+
+  /** Os períodos ficam na tela enquanto a lista de outro carrega. */
+  private readonly periodos = signal<readonly Periodo[]>([]);
+  protected readonly periodo = signal<Periodo | null>(null);
+  protected readonly ordens = signal<readonly OsNoPeriodo[] | null>(null);
+  protected readonly erroCarga = signal<string | null>(null);
+  private readonly recarregando = signal(false);
+
+  /** A OS com a confirmação aberta e a OS com o detalhe aberto; uma de cada por vez. */
+  protected readonly confirmando = signal<string | null>(null);
+  protected readonly detalhando = signal<string | null>(null);
+  protected readonly detalhe = signal<Resposta<DetalheDaOs> | null>(null);
+
+  protected readonly fechando = signal(false);
+  /** Depois de um erro ao fechar, o foco vai para o alerta assim que a lista recarregar. */
+  private focarErroNaRecarga = false;
+  protected readonly erroAcao = signal<string | null>(null);
+  /** Resultado curto da última ação, lido pela região de status. */
+  protected readonly status = signal('');
+
+  private readonly cargas = new Subject<{ periodo: string | null } | null>();
+  /** Pede o detalhe de uma OS; null só cancela o pedido no ar. */
+  private readonly detalhes = new Subject<{ periodo: string; os: string } | null>();
+
+  protected readonly unidade = computed(() => this.sessao.usuario()?.unidade?.nome ?? null);
+  protected readonly semPessoa = computed(() => {
+    const conta = this.sessao.usuario();
+    return conta !== null && conta.unidade === null;
+  });
+  protected readonly ocupado = computed(() => this.fechando() || this.recarregando());
+
+  /** Um período futuro só aparece se o endereço pediu por ele. */
+  protected readonly opcoes = computed(() => {
+    const atual = this.periodo()?.id;
+    return this.periodos()
+      .filter((p) => !p.futuro || p.id === atual)
+      .map((p) => ({
+        id: p.id,
+        rotulo: `${p.nome} (${formatarData(p.inicio)} a ${formatarData(p.fim)})`,
+      }));
+  });
+
+  protected readonly linhas = computed(() =>
+    (this.ordens() ?? []).map((o) => ({
+      o,
+      horas: formatarMinutos(o.minutos),
+      valor: formatarReais(o.valor),
+      fechada: o.fechamento ? `por ${o.fechamento.por} em ${formatarData(o.fechamento.em)}` : null,
+    })),
+  );
+
+  protected readonly fraseVazia = computed(() => {
+    const periodo = this.periodo();
+    return periodo
+      ? `Nenhuma OS das suas unidades em ${periodo.nome}.`
+      : 'Nenhum período cadastrado.';
+  });
+
+  protected readonly itens = computed(() =>
+    (this.detalhe()?.dados?.itens ?? []).map((i) => ({
+      id: i.itemOsId,
+      perfil: i.perfil,
+      conta: `${formatarMinutos(i.minutos)} h × ${formatarReais(i.valorUnitario)} = ${formatarReais(i.valor)}`,
+      pessoas: i.pessoas.map((p) => ({ ...p, horas: formatarMinutos(p.minutos) })),
+    })),
+  );
+
+  constructor() {
+    // Uma carga por vez: a nova cancela a anterior (troca de conta, de período, recarga).
+    this.cargas
+      .pipe(
+        switchMap((c) => (c ? comErro(this.api.painel(c.periodo)) : EMPTY)),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ dados, erro }) => {
+        this.recarregando.set(false);
+        this.erroCarga.set(erro);
+        if (dados) this.receber(dados);
+        if (this.focarErroNaRecarga) {
+          this.focarErroNaRecarga = false;
+          this.focarDepois(['.fechamento__erro', '#titulo-fechamento']);
+        }
+      });
+
+    this.detalhes
+      .pipe(
+        switchMap((d) => (d ? comErro(this.api.detalhe(d.periodo, d.os)) : EMPTY)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((resposta) => this.detalhe.set(resposta));
+
+    // A tela segue a conta e o período do endereço: mudou um deles, tudo é pedido de novo.
+    effect(() => {
+      const conta = this.sessao.usuario();
+      const id = conta?.unidade ? conta.id : null;
+      const periodo = this.pedido();
+      untracked(() => this.recomecar(id, periodo));
+    });
+  }
+
+  // ---- carga ----
+
+  private recomecar(contaId: string | null, periodo: string | null): void {
+    if (contaId !== this.contaId) {
+      this.contaId = contaId;
+      this.periodos.set([]);
+      this.periodo.set(null);
+    }
+    this.geracao++;
+    this.ordens.set(null);
+    this.erroCarga.set(null);
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.fechando.set(false);
+    this.focarErroNaRecarga = false;
+    this.confirmando.set(null);
+    this.fecharDetalhe();
+    this.recarregando.set(contaId !== null);
+    this.cargas.next(contaId === null ? null : { periodo });
+  }
+
+  private receber({ periodos, periodo, ordens }: Painel): void {
+    this.periodos.set(periodos);
+    this.periodo.set(periodo);
+    this.ordens.set(ordens);
+  }
+
+  /** Pede de novo o período que está na tela, mesmo que o endereço não o diga. */
+  private recarregar(): void {
+    this.recarregando.set(true);
+    this.cargas.next({ periodo: this.pedido() ?? this.periodo()?.id ?? null });
+  }
+
+  protected tentarDeNovo(): void {
+    this.erroCarga.set(null);
+    this.recarregar();
+  }
+
+  protected escolherPeriodo(evento: Event): void {
+    void this.router.navigate([], {
+      relativeTo: this.rota,
+      queryParams: { periodo: (evento.target as HTMLSelectElement).value },
+      replaceUrl: true,
+    });
+  }
+
+  // ---- detalhe ----
+
+  protected alternarDetalhe(o: OsNoPeriodo): void {
+    if (this.detalhando() === o.os.id) {
+      this.fecharDetalhe();
+      return;
+    }
+    this.detalhando.set(o.os.id);
+    this.pedirDetalhe(o);
+  }
+
+  protected pedirDetalhe(o: OsNoPeriodo): void {
+    const periodo = this.periodo();
+    if (!periodo) return;
+    this.detalhe.set(null);
+    this.detalhes.next({ periodo: periodo.id, os: o.os.id });
+  }
+
+  private fecharDetalhe(): void {
+    this.detalhando.set(null);
+    this.detalhe.set(null);
+    this.detalhes.next(null);
+  }
+
+  // ---- fechar ----
+
+  protected pedirConfirmacao(o: OsNoPeriodo): void {
+    if (this.ocupado()) return;
+    this.confirmando.set(o.os.id);
+    this.focarDepois(['.confirmacao']);
+  }
+
+  protected voltar(): void {
+    const id = this.confirmando();
+    this.confirmando.set(null);
+    if (id) this.focarDepois([`#fechar-${id}`]);
+  }
+
+  protected confirmar(o: OsNoPeriodo): void {
+    const periodo = this.periodo();
+    if (this.ocupado() || !periodo) return;
+    const geracao = this.geracao;
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.fechando.set(true);
+    this.api
+      .fechar(periodo.id, o)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (geracao !== this.geracao) return;
+          this.terminar();
+          this.status.set(`OS ${o.os.numero} fechada em ${periodo.nome}.`);
+          // O botão some com a recarga: o foco vai para o título da tela.
+          this.focarDepois(['#titulo-fechamento']);
+        },
+        error: (e: unknown) => {
+          if (geracao !== this.geracao) return;
+          this.focarErroNaRecarga = true;
+          this.terminar();
+          this.erroAcao.set(mensagemDeErro(e));
+        },
+      });
+  }
+
+  /** Fechada ou recusada, a lista na tela está velha: pede de novo. */
+  private terminar(): void {
+    this.fechando.set(false);
+    this.confirmando.set(null);
+    this.fecharDetalhe();
+    this.recarregar();
+  }
+
+  /** Foca o primeiro seletor que existir depois da próxima renderização. */
+  private focarDepois(seletores: string[]): void {
+    afterNextRender(
+      () => {
+        for (const seletor of seletores) {
+          const alvo = this.host.nativeElement.querySelector<HTMLElement>(seletor);
+          if (alvo) {
+            alvo.focus();
+            return;
+          }
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected readonly formatarData = formatarData;
+}
