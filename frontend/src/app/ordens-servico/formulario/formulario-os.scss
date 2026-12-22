@@ -1,5 +1,6 @@
-// Formulário da OS. O que é de todo o app (.trilha, .cabecalho-pagina, .grupo, .campo, .folha,
-// .tabela, .barra, .botao, .alerta, .confirmacao, .situacao) vem de src/styles; aqui fica só o
+// Formulário da OS. O que é de todo o app (.voltar, .cabecalho-pagina, .grupo, .campo, .folha,
+// .tabela, .barra, .chave, .botao, .alerta, .confirmacao, .situacao) vem de src/styles, com os
+// raios, o cabeçalho da tabela em caixa normal e as barras arredondadas do C2; aqui fica só o
 // que é desta tela: o título com o número estreito, o rótulo do grupo à esquerda em tela larga,
 // as colunas da tabela de itens, a linha de total e a pilha do celular.
 
@@ -162,12 +163,12 @@
     vertical-align: baseline;
   }
 
+  // O rótulo da linha não é cabeçalho de coluna: sem o fundo cinza nem a voz pequena do <th>.
   th {
     font-size: var(--fonte-md);
     font-weight: var(--peso-forte);
-    letter-spacing: 0;
-    text-transform: none;
     color: var(--cor-texto);
+    background: none;
   }
 
   // O total das horas para onde termina o número dentro do campo de horas (padding e borda).
@@ -241,15 +242,14 @@
     }
 
     // "Item do contrato" em cima do select, no mesmo desenho do rótulo das outras células
-    // (o ::before de data-rotulo em _tabela.scss). O select fica com a largura toda do cartão.
+    // (o ::before de data-rotulo em _tabela.scss, em caixa normal como o <th>). O select fica
+    // com a largura toda do cartão.
     .rotulo-celular {
       display: block;
       margin-bottom: var(--esp-2);
-      font-size: var(--fonte-2xs);
-      font-weight: 620;
-      letter-spacing: 0.05em;
+      font-size: var(--fonte-xs);
+      font-weight: 500;
       line-height: 1.3;
-      text-transform: uppercase;
       color: var(--cor-texto-2);
     }
 

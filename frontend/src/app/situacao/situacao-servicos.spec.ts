@@ -62,7 +62,7 @@ describe('SituacaoServicos', () => {
     expect(el.querySelector('.servicos__nota')).toBeNull();
   });
 
-  it('cada serviço tem nome e situação em quadradinho mais texto, não só cor', async () => {
+  it('cada serviço tem nome e situação em ponto mais texto, não só cor', async () => {
     const el = await abrir((r) => r.flush({ api: 'ok', banco: 'indisponivel' }));
     expect([...el.querySelectorAll('dt')].map((dt) => dt.textContent?.trim())).toEqual([
       'API',

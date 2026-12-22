@@ -266,28 +266,61 @@ describe('FormularioOs', () => {
     );
   });
 
-  it('a trilha da criação é Ordens de serviço › Nova OS, com Nova OS como página atual', async () => {
-    await abrir('/ordens-servico/nova');
-    const trilha = campo<HTMLElement>('nav.trilha');
-    expect(trilha.getAttribute('aria-label')).toBe('Trilha');
-    const links = [...trilha.querySelectorAll('a')];
-    expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
-      ['Ordens de serviço', '/ordens-servico'],
-    ]);
-    const atual = trilha.querySelectorAll('[aria-current="page"]');
-    expect(atual).toHaveLength(1);
-    expect(atual[0].textContent?.trim()).toBe('Nova OS');
-    // As setas são desenho: escondidas do leitor de tela.
-    for (const seta of trilha.querySelectorAll('svg')) {
-      expect(seta.getAttribute('aria-hidden')).toBe('true');
+  describe('link de volta (.voltar)', () => {
+    function voltar(): HTMLAnchorElement {
+      return campo<HTMLAnchorElement>('a.voltar');
     }
-  });
 
-  it('a trilha vem antes do título', async () => {
-    await abrir('/ordens-servico/nova');
-    const trilha = campo<HTMLElement>('nav.trilha');
-    const h1 = campo<HTMLElement>('h1');
-    expect(trilha.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    it('na criação é "Ordens de serviço" e leva à lista', async () => {
+      await abrir('/ordens-servico/nova');
+      expect(el.querySelectorAll('a.voltar')).toHaveLength(1);
+      expect(voltar().textContent?.trim()).toBe('Ordens de serviço');
+      expect(voltar().getAttribute('href')).toBe('/ordens-servico');
+      // Um nível acima só: sem a trilha de vários níveis.
+      expect(el.querySelector('nav.trilha')).toBeNull();
+    });
+
+    it('a seta é desenho: o ícone "voltar" fica escondido do leitor de tela', async () => {
+      await abrir('/ordens-servico/nova');
+      const seta = voltar().querySelector('svg');
+      expect(seta?.classList).toContain('icone');
+      expect(seta?.getAttribute('aria-hidden')).toBe('true');
+      // A seta vem antes do texto, como o "< Ordens de serviço" do esboço.
+      expect(voltar().firstElementChild).toBe(seta);
+    });
+
+    it('vem antes do título', async () => {
+      await abrir('/ordens-servico/nova');
+      const h1 = campo<HTMLElement>('h1');
+      expect(voltar().compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('na edição é "OS N" e leva ao detalhe da OS', async () => {
+      await abrir('/ordens-servico/os-1/editar', detalhe);
+      expect(el.querySelectorAll('a.voltar')).toHaveLength(1);
+      expect(voltar().textContent?.trim()).toBe('OS 7/2026');
+      expect(voltar().getAttribute('href')).toBe('/ordens-servico/os-1');
+    });
+
+    it('na edição, enquanto a OS não chega, já leva ao detalhe', async () => {
+      await harness.navigateByUrl('/ordens-servico/os-1/editar');
+      el = harness.routeNativeElement as HTMLElement;
+      expect(voltar().textContent?.trim()).toBe('Voltar à OS');
+      expect(voltar().getAttribute('href')).toBe('/ordens-servico/os-1');
+      http.expectOne('/api/contratos').flush(contratos);
+      http.expectOne('/api/projetos').flush(projetos);
+      http.expectOne('/api/unidades').flush(unidades);
+      http.expectOne('/api/ordens-servico/os-1').flush(detalhe);
+      await atualizar();
+      expect(voltar().textContent?.trim()).toBe('OS 7/2026');
+    });
+
+    it('clicar volta ao detalhe da OS', async () => {
+      await abrir('/ordens-servico/os-1/editar', detalhe);
+      voltar().click();
+      await atualizar();
+      expect(TestBed.inject(Router).url).toBe('/ordens-servico/os-1');
+    });
   });
 
   it('trocar o projeto troca as ESPs oferecidas', async () => {
@@ -347,10 +380,14 @@ describe('FormularioOs', () => {
       await abrir('/ordens-servico/nova');
       await escolher('#campo-contratoId', 'c1');
       await escolher('#item-0-itemContratoId', 'ic1'); // 150 h disponíveis
+      const parte = () => barra()!.querySelector<HTMLElement>('.barra__parte')!;
       expect(largura()).toBe('0%');
+      // Sem pedido, a parte sai do fluxo: a barra inteira é o livre, sem o vão entre partes.
+      expect(parte().hidden).toBe(true);
       expect(barra()!.getAttribute('role')).toBe('img');
       await digitar('#item-0-horas', '30');
       expect(largura()).toBe('20%');
+      expect(parte().hidden).toBe(false);
       expect(barra()!.getAttribute('aria-label')).toBe('Esta OS pede 20% das horas disponíveis');
       await digitar('#item-0-horas', '0,5');
       expect(barra()!.getAttribute('aria-label')).toBe(
@@ -378,7 +415,7 @@ describe('FormularioOs', () => {
       return el.querySelector('ul.chave');
     }
 
-    it('tem chave: cobalto é "Esta OS" e o trilho é "Disponível", com as mesmas cores da barra', async () => {
+    it('tem chave: cobalto é "Esta OS" e o livre é "Disponível", com as mesmas cores da barra', async () => {
       await abrir('/ordens-servico/nova');
       await escolher('#campo-contratoId', 'c1');
       expect(chave()).not.toBeNull();
@@ -389,10 +426,13 @@ describe('FormularioOs', () => {
           [...li.querySelector('.amostra')!.classList].find((c) => c.startsWith('amostra--')),
         ]),
       ).toEqual([
-        // amostra--consumo é a cor de .barra__parte; amostra--vazia é o trilho contornado.
+        // amostra--consumo é a cor de .barra__parte; amostra--livre é o resto da .barra--partes.
         ['Esta OS', 'amostra--consumo'],
-        ['Disponível', 'amostra--vazia'],
+        ['Disponível', 'amostra--livre'],
       ]);
+      await escolher('#item-0-itemContratoId', 'ic1');
+      expect(barra()!.classList).toContain('barra--partes');
+      expect(barra()!.classList).toContain('barra--fina');
       // A chave fica fora da tabela: o <thead> some no celular e ela tem de continuar visível.
       expect(chave()!.closest('table')).toBeNull();
       expect(
@@ -693,17 +733,6 @@ describe('FormularioOs', () => {
       expect(campo<HTMLSelectElement>('#item-1-itemContratoId').value).toBe('ic2');
       expect(campo('#item-1-horas').value).toBe('50');
       expect(campo('#valor-total-os').textContent).toContain('R$ 14.000,00');
-    });
-
-    it('a trilha leva à lista e à OS, e marca Editar como página atual', async () => {
-      await abrir('/ordens-servico/os-1/editar', detalhe);
-      const trilha = campo<HTMLElement>('nav.trilha');
-      const links = [...trilha.querySelectorAll('a')];
-      expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
-        ['Ordens de serviço', '/ordens-servico'],
-        ['OS 7/2026', '/ordens-servico/os-1'],
-      ]);
-      expect(trilha.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Editar');
     });
 
     it('o cabeçalho mostra a situação da OS em texto, não só em cor', async () => {

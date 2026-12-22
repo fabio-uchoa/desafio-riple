@@ -215,6 +215,16 @@ export class FormularioOs {
     this.osId ? ['/ordens-servico', this.osId] : ['/ordens-servico'],
   );
 
+  /**
+   * Texto do link de volta, acima do título: "Ordens de serviço" na criação e "OS 2/2026" na
+   * edição. Enquanto a OS não chega (ou se ela não carregar), o link já leva ao detalhe.
+   */
+  protected readonly textoVoltar = computed(() => {
+    if (!this.osId) return 'Ordens de serviço';
+    const os = this.original();
+    return os ? `OS ${os.numero}` : 'Voltar à OS';
+  });
+
   protected readonly contratoEscolhido = computed(() => {
     this.versao();
     return this.contratos().find((c) => c.id === this.form.controls.contratoId.value) ?? null;

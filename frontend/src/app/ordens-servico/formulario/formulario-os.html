@@ -1,16 +1,5 @@
-<nav class="trilha" aria-label="Trilha">
-  <a routerLink="/ordens-servico">Ordens de serviço</a>
-  <svg appIcone="seta"></svg>
-  @if (osId) {
-    @if (original(); as os) {
-      <a [routerLink]="voltarPara()">OS {{ os.numero }}</a>
-      <svg appIcone="seta"></svg>
-    }
-    <span aria-current="page">Editar</span>
-  } @else {
-    <span aria-current="page">Nova OS</span>
-  }
-</nav>
+<!-- Volta para a página de cima (C2 .voltar): a lista na criação, o detalhe da OS na edição. -->
+<a class="voltar" [routerLink]="voltarPara()"><svg appIcone="voltar"></svg>{{ textoVoltar() }}</a>
 
 <div class="cabecalho-pagina">
   <div class="titulo">
@@ -256,11 +245,12 @@
       <div class="grupo__corpo">
         @if (contratoEscolhido()) {
           <!-- Chave da barra fina de "Disponível no contrato": cobalto é o que esta OS pede, o
-               trilho é o disponível. Fica fora da tabela para valer também no celular, onde o
-               cabeçalho some. Cada barra já diz o mesmo em texto no aria-label. -->
+               claro contornado é o que continua livre no item, como o "Livre" do detalhe. Fica
+               fora da tabela para valer também no celular, onde o cabeçalho some. Cada barra já
+               diz o mesmo em texto no aria-label. -->
           <ul class="chave chave-itens" aria-label="Legenda da barra de disponível">
             <li class="chave__item"><i class="amostra amostra--consumo"></i>Esta OS</li>
-            <li class="chave__item"><i class="amostra amostra--vazia"></i>Disponível</li>
+            <li class="chave__item"><i class="amostra amostra--livre"></i>Disponível</li>
           </ul>
         }
         <div class="folha">
@@ -345,17 +335,22 @@
                       <span class="disponivel">
                         <span>{{ linha.disponivel }}</span>
                         @if (linha.pedido; as pedido) {
-                          <!-- Barra fina: parte do disponível que esta linha pede. O texto vai no aria-label. -->
+                          <!-- Barra fina de distribuição: a parte do disponível que esta linha
+                               pede e, depois dela, o livre (o resto da .barra--partes, claro e
+                               contornado, que é a amostra "Disponível"). O texto vai no aria-label. -->
                           <span
-                            class="barra barra--fina"
+                            class="barra barra--partes barra--fina"
                             role="img"
                             [attr.aria-label]="pedido.texto"
                           >
-                            <!-- Pedido pequeno (7,25 h de 1.840 h) continua visível: 2px, como no esboço. -->
+                            <!-- Pedido pequeno (7,25 h de 1.840 h) continua visível: 2px, como no
+                                 esboço. Sem pedido, a parte sai do fluxo para o vão de 2px entre
+                                 as partes não sobrar na ponta do livre. -->
                             <span
                               class="barra__parte"
                               [style.width.%]="pedido.largura"
                               [style.min-width.px]="pedido.largura > 0 ? 2 : null"
+                              [hidden]="pedido.largura === 0"
                             ></span>
                           </span>
                         }

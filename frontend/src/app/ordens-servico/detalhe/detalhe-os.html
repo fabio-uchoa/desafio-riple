@@ -1,8 +1,4 @@
-<nav class="trilha" aria-label="Trilha">
-  <a routerLink="/ordens-servico">Ordens de serviço</a>
-  <svg appIcone="seta"></svg>
-  <span aria-current="page">{{ rotuloTrilha() }}</span>
-</nav>
+<a class="voltar" routerLink="/ordens-servico"><svg appIcone="voltar"></svg>Ordens de serviço</a>
 
 @if (carregando()) {
   <h1 class="titulo-provisorio">Ordem de serviço</h1>
@@ -24,15 +20,24 @@
     </div>
   </div>
 } @else if (os(); as os) {
-  <div class="cabecalho-pagina cabecalho-os">
+  <!-- Cabeçalho: no DOM, título, meta e ações (a ordem de leitura). Na tela larga, título e
+       ações na primeira linha (as ações à direita, alinhadas embaixo) e a meta de ponta a ponta
+       na linha de baixo; sem espaço, as ações descem para a linha delas. -->
+  <div class="cabecalho-os">
     <!-- A situação fica dentro do h1: ao receber o foco depois de mudar a situação, o leitor de
          tela anuncia o número e a situação nova. -->
     <h1 class="titulo-os" tabindex="-1">
-      <span><span class="titulo-os__prefixo">OS</span> {{ os.numero }}</span>&ngsp;<span
-        class="situacao" [class]="'situacao--' + os.situacao">{{ rotuloSituacao() }}</span>
+      <span class="titulo-os__numero"><span class="titulo-os__prefixo">OS</span> {{ os.numero }}</span
+      >&ngsp;<span class="situacao" [class]="'situacao--' + os.situacao">{{ rotuloSituacao() }}</span>
     </h1>
+    <!-- O espaço inseparável prende o "·" à palavra anterior: a linha nunca começa com ele. -->
+    <p class="meta-os">
+      Processo SEI <b>{{ os.processoSei }}</b><span aria-hidden="true">&nbsp;· </span
+      >{{ os.projeto.codigo }} {{ os.projeto.nome }}<span aria-hidden="true">&nbsp;· </span
+      >{{ os.fornecedor.razaoSocial }}
+    </p>
     @if (editavel()) {
-      <div class="cabecalho-pagina__acoes acoes-situacao">
+      <div class="acoes-situacao">
         <a class="botao" [routerLink]="['/ordens-servico', os.id, 'editar']">Editar</a>
         @if (os.situacao === 'ativa') {
           <button
@@ -115,140 +120,167 @@
     </div>
   }
 
-  <!-- O espaço inseparável prende o "·" à palavra anterior: a linha nunca começa com ele. -->
-  <p class="meta-os">
-    Processo SEI <b>{{ os.processoSei }}</b><span aria-hidden="true">&nbsp;· </span>
-    {{ os.fornecedor.razaoSocial }}<span aria-hidden="true">&nbsp;· </span>
-    {{ os.unidade.nome }}<span aria-hidden="true">&nbsp;· </span>
-    <span class="sem-quebra">{{ formatarReais(os.valorTotal) }}</span>
-  </p>
-
-  <div class="linha-um">
+  @if (horas(); as h) {
     @if (prazo(); as p) {
-      @if (horas(); as h) {
-        <section class="secao conta" aria-labelledby="titulo-prazo">
+      <!-- A conta da OS: alocadas − consumidas = saldo e, depois do fio, os dias até o fim da
+           vigência. Os operadores são desenho; cada termo se lê sozinho ("0,00 h consumidas"). -->
+      <div
+        class="conta conta--media conta-os"
+        role="group"
+        [attr.aria-label]="'Conta das horas e do prazo da OS ' + os.numero"
+      >
+        <div class="conta__termo conta__termo--alocadas">
+          <span class="conta__valor">{{ h.alocadas }}<span class="conta__unidade">h</span></span>
+          <span class="conta__rotulo">alocadas</span>
+        </div>
+        <span class="conta__operador" aria-hidden="true">−</span>
+        <!-- RN-22: no alerta, o consumo vai na cor do estado; o texto do aviso vem logo abaixo. -->
+        <div
+          class="conta__termo conta__termo--consumo"
+          [class.conta__termo--atencao]="h.alerta === 'atencao'"
+          [class.conta__termo--critico]="h.alerta === 'critico'"
+        >
+          <span class="conta__valor"
+            >{{ h.consumidasValor }}<span class="conta__unidade">h</span></span
+          >
+          <span class="conta__rotulo"
+            ><span class="amostra amostra--consumo" aria-hidden="true"></span>consumidas</span
+          >
+        </div>
+        <span class="conta__operador" aria-hidden="true">=</span>
+        <div
+          class="conta__termo conta__termo--saldo"
+          [class.conta__termo--secundario]="h.secundario"
+        >
+          <span class="conta__valor"
+            >{{ h.saldo }}@if (!h.devolvida) {<span class="conta__unidade">h</span>}</span
+          >
+          <!-- A amostra liga o termo às barras de "Horas por item": saldo em azul claro ou, na
+               OS cancelada, a hachura das horas devolvidas. -->
+          <span class="conta__rotulo"
+            ><span
+              class="amostra"
+              [class.amostra--saldo]="!h.devolvida"
+              [class.amostra--devolvida]="h.devolvida"
+              aria-hidden="true"
+            ></span
+            ><span class="conta__rotulo-texto">{{ h.rotuloSaldo }}</span></span
+          >
+        </div>
+        <span class="conta__divisor" aria-hidden="true"></span>
+        <!-- Prazo: informação neutra, sem cor de alerta em nenhuma situação. -->
+        <div class="conta__termo conta__termo--prazo">
+          <span class="conta__valor"
+            >{{ p.valor }}<span class="conta__unidade">{{ p.unidade }}</span></span
+          >
+          <span class="conta__rotulo">{{ p.rotulo }}</span>
+        </div>
+      </div>
+
+      @if (h.alerta; as alerta) {
+        <p class="aviso aviso-consumo" [class]="'aviso--' + alerta">
+          <svg appIcone="alerta"></svg>{{ h.textoAlerta }}
+        </p>
+      }
+
+      <div class="duas bloco">
+        <section class="pxc-secao" aria-labelledby="titulo-prazo">
           <div class="secao-cabecalho">
             <h2 id="titulo-prazo">Prazo x consumo de horas</h2>
             <span class="secao-cabecalho__meta">Vigência {{ p.inicio }} a {{ p.fim }}</span>
           </div>
 
-          <div class="par">
-            <p class="numero-grande numero-grande--medio par__prazo">
-              <span class="numero-grande__valor">{{ p.valor }}</span>&ngsp;<span
-                class="numero-grande__unidade"
-                >{{ p.unidade }}</span
-              >&ngsp;<span class="numero-grande__rotulo">{{ p.rotulo[0] }} <br />{{ p.rotulo[1] }}</span>
-            </p>
-            <p
-              class="numero-grande numero-grande--medio par__saldo"
-              [class.par__saldo--secundario]="h.secundario"
-              [class.numero-grande--atencao]="h.alerta === 'atencao'"
-              [class.numero-grande--critico]="h.alerta === 'critico'"
-            >
-              <span class="numero-grande__valor">{{ h.saldo }}</span>&ngsp;@if (h.unidade) {
-                <span class="numero-grande__unidade">{{ h.unidade }}</span>&ngsp;
-              }
-              <span class="numero-grande__rotulo">{{ h.rotulo[0] }} <br />{{ h.rotulo[1] }}</span>
-            </p>
-          </div>
-
-          <!-- Grade de três colunas (nome, barra, valor); a marca "hoje" cobre as duas barras. -->
+          <!-- Nome, barra e percentual em três colunas, com a legenda embaixo de cada barra; o
+               traço "hoje" atravessa as duas barras. O gráfico se lê pelo aria-label. -->
           <div class="pxc" role="img" [attr.aria-label]="descricaoPrazoConsumo()">
-            <span class="pxc__nome pxc__nome--prazo"
-              ><i class="amostra amostra--tempo"></i>Prazo decorrido</span
-            >
+            <span class="pxc__nome pxc__nome--prazo">Prazo decorrido</span>
             <span class="barra barra--tempo barra--grossa pxc__barra pxc__barra--prazo">
               <span class="barra__parte" [style.width]="p.largura"></span>
             </span>
-            <span class="pxc__valor pxc__valor--prazo">
-              <small>{{ p.decorrido }}</small>&ngsp;<span class="numero-estreito pxc__pct">{{
-                p.percentual
-              }}</span>
-            </span>
+            <span class="pxc__pct pxc__pct--prazo">{{ p.percentual }}</span>
+            <span class="pxc__legenda pxc__legenda--prazo">{{ p.decorrido }}</span>
 
-            <span class="pxc__nome pxc__nome--consumo"
-              ><i class="amostra amostra--consumo"></i>Horas consumidas</span
-            >
+            <span class="pxc__nome pxc__nome--consumo">Horas consumidas</span>
             <span class="barra barra--grossa pxc__barra pxc__barra--consumo">
               <span class="barra__parte" [style.width]="h.largura"></span>
             </span>
-            <span class="pxc__valor pxc__valor--consumo">
-              <small>{{ h.consumidasDoTotal }}</small>&ngsp;<span class="numero-estreito pxc__pct">{{
-                h.percentual
-              }}</span>
-            </span>
+            <span
+              class="pxc__pct pxc__pct--consumo"
+              [class.pxc__pct--atencao]="h.alerta === 'atencao'"
+              [class.pxc__pct--critico]="h.alerta === 'critico'"
+              >{{ h.percentual }}</span
+            >
+            <span class="pxc__legenda pxc__legenda--consumo">{{ h.consumidasDoTotal }}</span>
 
-            <span class="pxc__eixo"><span>{{ p.inicio }}</span><span>{{ p.fim }}</span></span>
             @if (p.marcaHoje; as x) {
-              <span class="pxc__hoje"><span class="pxc__marca" [style.left]="x">hoje</span></span>
+              <span class="pxc__hoje">
+                <span
+                  class="pxc__marca"
+                  [class.pxc__marca--direita]="p.rotuloHojeADireita"
+                  [style.left]="x"
+                  ><span class="pxc__marca-rotulo">{{ p.rotuloHoje }}</span></span
+                >
+              </span>
             }
           </div>
-
-          @if (h.alerta; as alerta) {
-            <p class="aviso aviso-consumo" [class]="'aviso--' + alerta">
-              <svg appIcone="alerta"></svg>{{ h.textoAlerta }}
-            </p>
-          }
         </section>
-      }
-    }
 
-    <section class="secao por-item" aria-labelledby="titulo-por-item">
-      <div class="secao-cabecalho">
-        <h2 id="titulo-por-item">Horas por item</h2>
-        <ul class="chave" aria-label="Legenda">
-          @if (cancelada()) {
-            <!-- Cancelada não tem saldo: as horas dos itens voltaram ao contrato. -->
-            <li class="chave__item">
-              <i class="amostra amostra--devolvida"></i>Devolvidas ao contrato
-            </li>
-          } @else {
-            <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
-            <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
-          }
-        </ul>
-      </div>
-      <ul class="por-item__lista">
-        @for (item of horasPorItem(); track item.id) {
-          <li class="por-item__item">
-            <div class="por-item__topo">
-              <span>{{ item.perfil }}</span>&ngsp;<span class="numero-grande numero-grande--pequeno"
-                ><span class="numero-grande__valor">{{ item.horas }}</span>&ngsp;<span
-                  class="numero-grande__unidade"
-                  >h</span
-                ></span
-              >
-            </div>
-            <!-- Só desenho: horas e consumo estão escritos ao lado. -->
-            <span
-              class="barra"
-              [class.barra--devolvida]="item.consumo === null"
-              aria-hidden="true"
-              [style.width]="item.trilho"
-            >
-              @if (item.consumo; as consumo) {
-                <span class="barra__parte" [style.width]="consumo"></span>
+        <section class="por-item" aria-labelledby="titulo-por-item">
+          <div class="secao-cabecalho">
+            <h2 id="titulo-por-item">Horas por item</h2>
+            <span class="secao-cabecalho__meta por-item__meta">
+              @if (h.devolvida) {
+                <!-- Cancelada não tem saldo: a hachura é a das horas devolvidas ao contrato. -->
+                <span class="amostra amostra--devolvida" aria-hidden="true"></span>{{ h.total }} na
+                OS, devolvidas ao contrato
+              } @else {
+                {{ h.total }} na OS
               }
             </span>
-            <div class="por-item__rodape">
-              <span>{{ item.rodape }}</span>&ngsp;<span>{{ item.valor }}</span>
-            </div>
-          </li>
-        }
-      </ul>
-    </section>
-  </div>
+          </div>
+          <ul class="por-item__lista">
+            @for (item of horasPorItem(); track item.id) {
+              <li class="por-item__item">
+                <div class="por-item__topo">
+                  <span class="por-item__perfil">{{ item.perfil }}</span>&ngsp;<span
+                    class="por-item__horas"
+                    >{{ item.horas }}<span class="por-item__unidade">h</span></span
+                  >
+                </div>
+                <!-- Só desenho: horas, consumo e valor estão escritos ao lado e embaixo. -->
+                <span
+                  class="barra barra--grossa por-item__barra"
+                  [class.barra--saldo]="item.consumo !== null"
+                  [class.barra--devolvida]="item.consumo === null"
+                  aria-hidden="true"
+                  [style.width]="item.trilho"
+                >
+                  @if (item.consumo; as consumo) {
+                    <span class="barra__parte" [style.width]="consumo"></span>
+                  }
+                </span>
+                <p class="por-item__legenda">
+                  {{ item.legenda[0] }}<span aria-hidden="true"> · </span>{{ item.legenda[1]
+                  }}<span aria-hidden="true"> · </span
+                  ><span class="sem-quebra">{{ item.legenda[2] }}</span>
+                </p>
+              </li>
+            }
+          </ul>
+        </section>
+      </div>
+    }
+  }
 
-  <section class="secao parte" aria-labelledby="titulo-parte">
+  <section class="parte bloco" aria-labelledby="titulo-parte">
     <div class="secao-cabecalho">
-      <h2 id="titulo-parte">
-        Parte desta OS no contrato {{ os.contrato.numero }} e na {{ os.esp.numero }}
-      </h2>
-      <!-- A chave fica no cabeçalho da seção, não no thead, que some no celular. -->
-      <ul class="chave" aria-label="Legenda">
-        <li class="chave__item"><i class="amostra amostra--consumo"></i>Esta OS</li>
-        <li class="chave__item"><i class="amostra amostra--outras"></i>Outras OS</li>
-        <li class="chave__item"><i class="amostra amostra--vazia"></i>Livre</li>
+      <h2 id="titulo-parte">Parte desta OS na ESP e no contrato</h2>
+      <!-- No celular os cabeçalhos das colunas saem de vista: a chave das cores vem para cá.
+           Só desenho (os rótulos de cada valor continuam escritos), então fica fora da leitura. -->
+      <ul class="chave parte__chave" aria-hidden="true">
+        <li class="chave__item"><span class="amostra amostra--consumo"></span>Esta OS</li>
+        <li class="chave__item"><span class="amostra amostra--outras"></span>Outras OS</li>
+        <li class="chave__item"><span class="amostra amostra--livre"></span>Livre</li>
       </ul>
     </div>
     @if (os.situacao === 'cancelada') {
@@ -257,47 +289,64 @@
         voltou à {{ os.esp.numero }}. Por isso a parte desta OS está zerada.
       </p>
     }
-    <div class="parte__rolagem" role="region" aria-labelledby="titulo-parte" tabindex="0">
-      <table class="tabela tabela--empilhada tabela-parte" role="table">
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader" scope="col">Contrato ou ESP</th>
-            <th role="columnheader" scope="col" class="numero">Total</th>
-            <th role="columnheader" scope="col">Distribuição</th>
-            <th role="columnheader" scope="col" class="numero">Esta OS</th>
-            <th role="columnheader" scope="col" class="numero">Outras OS</th>
-            <th role="columnheader" scope="col" class="numero">Livre</th>
+    <!-- Tabela leve, direto no papel: linhas em grade, sem folha. Os papéis ARIA ficam explícitos
+         porque o display de grade tira a semântica de tabela em alguns leitores de tela. -->
+    <table class="parte__tabela" role="table" aria-labelledby="titulo-parte">
+      <thead role="rowgroup">
+        <tr class="parte__linha parte__linha--cabecalho" role="row">
+          <th role="columnheader" scope="col">
+            <span class="visualmente-oculto">ESP ou item do contrato</span>
+          </th>
+          <th role="columnheader" scope="col">
+            <span class="visualmente-oculto">Distribuição</span>
+          </th>
+          <th class="parte__valor" role="columnheader" scope="col">
+            <span class="amostra amostra--consumo" aria-hidden="true"></span>Esta OS
+          </th>
+          <th class="parte__valor" role="columnheader" scope="col">
+            <span class="amostra amostra--outras" aria-hidden="true"></span>Outras OS
+          </th>
+          <th class="parte__valor" role="columnheader" scope="col">
+            <span class="amostra amostra--livre" aria-hidden="true"></span>Livre
+          </th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        @for (linha of partes(); track linha.chave) {
+          <tr class="parte__linha" role="row">
+            <th class="parte__nome" role="rowheader" scope="row">
+              <b>{{ linha.nome }}</b>&ngsp;<small>{{ linha.detalhe }}</small>
+            </th>
+            <td class="parte__distribuicao" role="cell">
+              <span
+                class="barra barra--partes barra--grossa"
+                role="img"
+                [attr.aria-label]="linha.descricao"
+              >
+                @if (linha.larguraEsta; as w) {
+                  <span class="barra__parte" [style.width]="w"></span>
+                }
+                @if (linha.larguraOutras; as w) {
+                  <span class="barra__parte barra__parte--outras" [style.width]="w"></span>
+                }
+              </span>
+            </td>
+            <td class="parte__valor parte__valor--esta" role="cell" data-rotulo="Esta OS">
+              {{ linha.esta }}
+            </td>
+            <td class="parte__valor" role="cell" data-rotulo="Outras OS">{{ linha.outras }}</td>
+            <td class="parte__valor" role="cell" data-rotulo="Livre">{{ linha.livre }}</td>
           </tr>
-        </thead>
-        <tbody role="rowgroup">
-          @for (linha of partes(); track linha.chave) {
-            <tr role="row">
-              <td role="cell">
-                <b>{{ linha.nome }}</b><span class="parte__detalhe"> {{ linha.detalhe }}</span>
-              </td>
-              <td role="cell" class="numero" data-rotulo="Total">{{ linha.total }}</td>
-              <td role="cell" class="parte__distribuicao" data-rotulo="Distribuição">
-                <span class="barra" role="img" [attr.aria-label]="linha.descricao">
-                  @if (linha.larguraEsta; as w) {
-                    <span class="barra__parte" [style.width]="w"></span>
-                  }
-                  @if (linha.larguraOutras; as w) {
-                    <span class="barra__parte barra__parte--outras" [style.width]="w"></span>
-                  }
-                </span>
-              </td>
-              <td role="cell" class="numero parte__esta" data-rotulo="Esta OS">{{ linha.esta }}</td>
-              <td role="cell" class="numero" data-rotulo="Outras OS">{{ linha.outras }}</td>
-              <td role="cell" class="numero" data-rotulo="Livre">{{ linha.livre }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+        }
+      </tbody>
+    </table>
   </section>
 
-  <section class="secao" aria-labelledby="titulo-vinculos">
-    <h2 id="titulo-vinculos">Vínculos</h2>
+  <section class="bloco" aria-labelledby="titulo-vinculos">
+    <div class="secao-cabecalho">
+      <h2 id="titulo-vinculos">Vínculos</h2>
+    </div>
+    <!-- Sem links: ainda não há telas de projeto, contrato nem ESP. -->
     <dl class="vinculos">
       <div>
         <dt>Projeto</dt>
@@ -346,7 +395,7 @@
     </dl>
   </section>
 
-  <section class="secao itens" aria-labelledby="titulo-itens">
+  <section class="bloco itens" aria-labelledby="titulo-itens">
     <div class="secao-cabecalho">
       <h2 id="titulo-itens">Itens e pessoas alocadas</h2>
       <span class="secao-cabecalho__meta"
@@ -366,7 +415,7 @@
               <th role="columnheader" scope="col" class="numero">Valor/h</th>
               <th role="columnheader" scope="col" class="numero">Valor</th>
               <th role="columnheader" scope="col" class="numero">Consumidas</th>
-              <th role="columnheader" scope="col">Pessoas alocadas</th>
+              <th role="columnheader" scope="col">Pessoa alocada</th>
               @if (editavel()) {
                 <th role="columnheader" scope="col">Alocar pessoa</th>
               }
@@ -388,7 +437,7 @@
                 <td class="numero" role="cell" data-rotulo="Consumidas">
                   {{ formatarHoras(item.horasConsumidas) }}
                 </td>
-                <td role="cell" data-rotulo="Pessoas alocadas">
+                <td role="cell" data-rotulo="Pessoa alocada">
                   @if (item.alocados.length === 0) {
                     <p class="ninguem" [class.ninguem--pendente]="editavel()">
                       Ninguém alocado neste item.
@@ -452,9 +501,11 @@
                                   <option [value]="pessoa.id">{{ pessoa.nome }}</option>
                                 }
                               </select>
+                              <!-- Item sem ninguém: alocar é a ação que falta, em cobalto. -->
                               <button
                                 type="button"
                                 class="botao botao--compacto"
+                                [class.botao--principal]="item.alocados.length === 0"
                                 [attr.aria-label]="'Alocar pessoa no item ' + item.perfil"
                                 [disabled]="ocupado() || !escolhas()[item.id]"
                                 (click)="alocar(item.id)"

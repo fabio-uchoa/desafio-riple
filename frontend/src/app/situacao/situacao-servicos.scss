@@ -1,13 +1,15 @@
-// Situação dos serviços: uma linha por serviço, separadas por fios (sem caixas), com o nome à
-// esquerda e a situação (quadradinho mais texto) à direita. O .situacao global só traz as
-// situações da OS; as três de serviço ficam aqui.
+// Situação dos serviços (C2): o h1 da página e uma linha por serviço, separadas por fios, sem
+// caixa. O nome fica à esquerda, na voz dos títulos de seção, e a situação à direita: ponto mais
+// texto na cor do estado, como a da OS. O desenho vem do .situacao global; as três situações de
+// serviço só trocam as variáveis --situacao-ponto e --situacao-texto.
 
 .servicos {
   max-width: 40rem;
 }
 
+// Fio de cima e de baixo no tom das seções; entre os serviços, o fio claro das linhas da tabela.
 .servicos__lista {
-  border-top: 1px solid var(--cor-fio);
+  border-block: 1px solid var(--cor-fio);
 }
 
 .servico {
@@ -17,40 +19,41 @@
   justify-content: space-between;
   gap: var(--esp-2) var(--esp-6);
   padding: var(--esp-4) 0;
-  border-bottom: 1px solid var(--cor-fio);
+}
+
+.servico + .servico {
+  border-top: 1px solid var(--cor-fio-2);
 }
 
 .servico__nome {
-  font-size: var(--fonte-xl);
+  font-size: var(--fonte-lg);
   font-stretch: var(--largura-secao);
   font-weight: 680;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.006em;
 }
 
 .servico__estado {
   font-size: 0.9375rem;
 }
 
+// Respondendo: o verde da OS ativa, no ponto e no texto.
 .situacao--respondendo {
   --situacao-ponto: var(--cor-ativa-ponto);
+  --situacao-texto: var(--cor-ativa-texto);
 }
 
-// Fora do ar: quadradinho e texto no vermelho de estado crítico.
+// Fora do ar: o vermelho de estado crítico, no ponto e no texto.
 .situacao--fora {
   --situacao-ponto: var(--cor-critico);
-  color: var(--cor-critico-texto);
+  --situacao-texto: var(--cor-critico-texto);
 }
 
-// Desconhecido (o banco quando a API não responde): sem cor, como a OS cancelada:
-// quadradinho vazio contornado e texto secundário. Não é "fora do ar", é "não sei".
+// Desconhecido (o banco quando a API não responde): sem cor de estado, como a OS cancelada,
+// ponto cinza claro e texto secundário. Não é "fora do ar", é "não sei".
 .situacao--desconhecido {
-  color: var(--cor-texto-2);
-
-  &::before {
-    background: var(--cor-trilho);
-    border: 1px solid var(--cor-trilho-borda);
-  }
+  --situacao-ponto: var(--cor-cancelada-ponto);
+  --situacao-texto: var(--cor-texto-2);
 }
 
 .servicos__nota,

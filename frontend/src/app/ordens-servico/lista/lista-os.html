@@ -28,72 +28,56 @@
     >
   </div>
 } @else {
-  <!-- Resumo tipográfico: a conta das OS em andamento (ativas e suspensas), escrita direto no
-       papel. O dl não aceita nome: o grupo em volta é que leva o rótulo. -->
+  <!-- A conta das OS em andamento (ativas e suspensas), escrita direto no papel: quantas são e,
+       depois do divisor, alocadas − consumidas = saldo. O leitor de tela lê cada termo como
+       "valor, rótulo" ("747,25 horas, alocadas"); operadores, divisor, amostras e a unidade
+       abreviada ficam de fora (aria-hidden), e o "horas" por extenso vai em texto oculto. -->
   @let r = resumo();
-  <div class="resumo" role="group" aria-label="Resumo das OS em andamento: ativas e suspensas">
-    <dl class="resumo__lista">
-      <div class="numero-grande resumo__item">
-        <dt class="numero-grande__rotulo">
-          <span class="visualmente-oculto">OS em andamento: </span>ativas e suspensas
-        </dt>
-        <dd>
-          <span class="numero-grande__valor">{{ r.quantidade }}</span><span
-            class="numero-grande__unidade"
-            aria-hidden="true"
-            >OS</span
-          >
-        </dd>
-      </div>
-      <div class="numero-grande resumo__item">
-        <dt class="numero-grande__rotulo">
-          <span class="visualmente-oculto">Horas </span>alocadas
-        </dt>
-        <dd>
-          <span class="numero-grande__valor">{{ r.alocadas }}</span><span
-            class="numero-grande__unidade"
-            >h</span
-          >
-        </dd>
-      </div>
-      <div class="numero-grande numero-grande--consumo resumo__item">
-        <dt class="numero-grande__rotulo">
-          <span class="visualmente-oculto">Horas </span>consumidas
-        </dt>
-        <dd>
-          <span class="numero-grande__valor">{{ r.consumidas }}</span><span
-            class="numero-grande__unidade"
-            >h</span
-          >
-        </dd>
-      </div>
-      <div class="numero-grande resumo__item">
-        <dt class="numero-grande__rotulo">
-          <span class="visualmente-oculto">Horas </span>de saldo
-        </dt>
-        <dd>
-          <span class="numero-grande__valor">{{ r.saldo }}</span><span
-            class="numero-grande__unidade"
-            >h</span
-          >
-        </dd>
-      </div>
-    </dl>
+  <div
+    class="conta lista-os__conta"
+    role="group"
+    aria-label="Resumo das OS em andamento: ativas e suspensas"
+  >
+    <div class="conta__termo">
+      <span class="conta__valor">{{ r.quantidade }}</span>&ngsp;<span class="conta__rotulo"
+        >OS ativas e suspensas</span
+      >
+    </div>
+    <span class="conta__divisor" aria-hidden="true"></span>
+    <div class="conta__termo">
+      <span class="conta__valor"
+        >{{ r.alocadas }}<span class="conta__unidade" aria-hidden="true">h</span
+        ><span class="visualmente-oculto"> horas</span></span
+      >&ngsp;<span class="conta__rotulo">alocadas</span>
+    </div>
+    <span class="conta__operador" aria-hidden="true">−</span>
+    <div class="conta__termo conta__termo--consumo">
+      <span class="conta__valor"
+        >{{ r.consumidas }}<span class="conta__unidade" aria-hidden="true">h</span
+        ><span class="visualmente-oculto"> horas</span></span
+      >&ngsp;<span class="conta__rotulo"
+        ><span class="amostra amostra--consumo" aria-hidden="true"></span>consumidas</span
+      >
+    </div>
+    <span class="conta__operador" aria-hidden="true">=</span>
+    <div class="conta__termo conta__termo--saldo">
+      <span class="conta__valor"
+        >{{ r.saldo }}<span class="conta__unidade" aria-hidden="true">h</span
+        ><span class="visualmente-oculto"> horas</span></span
+      >&ngsp;<span class="conta__rotulo"
+        ><span class="amostra amostra--saldo" aria-hidden="true"></span>de saldo</span
+      >
+    </div>
   </div>
 
+  <!-- A visão, depois de um fio: as horas de cada OS em andamento e a contagem por situação. -->
   <div class="visao">
     <section class="visao__horas" aria-labelledby="titulo-horas-os">
       <div class="secao-cabecalho">
-        <h2 id="titulo-horas-os">
-          Horas por OS <span class="secao-cabecalho__sub">ativas e suspensas</span>
-        </h2>
-        <ul class="chave" aria-label="Legenda">
-          <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
-          <li class="chave__item"><i class="amostra amostra--vazia"></i>Saldo</li>
-          <li class="chave__item">
-            <i class="amostra amostra--tempo amostra--traco"></i>Prazo decorrido
-          </li>
-        </ul>
+        <h2 id="titulo-horas-os">Horas por OS</h2>
+        @if (grafico(); as g) {
+          <span class="secao-cabecalho__meta">{{ g.meta }}</span>
+        }
       </div>
 
       @if (grafico(); as g) {
@@ -111,9 +95,10 @@
                 [style.--linha]="i + 1"
                 [style.--linha-celular]="i * 2 + 1"
               >
-                <a class="numero-estreito" [routerLink]="['/ordens-servico', b.os.id]">{{
-                  b.os.numero
-                }}</a>&ngsp;<small>{{ b.os.fornecedor.razaoSocial }}</small>
+                <a
+                  class="numero-estreito lista-os__link"
+                  [routerLink]="['/ordens-servico', b.os.id]"
+                  >{{ b.os.numero }}</a>&ngsp;<small>{{ b.os.fornecedor.razaoSocial }}</small>
               </li>
             }
           </ul>
@@ -123,45 +108,46 @@
                 class="horas-os__plot"
                 [style.--linha]="i + 1"
                 [style.--linha-celular]="i * 2 + 2"
+                [style.--comprimento]="b.comprimento"
               >
-                @for (m of g.escala.marcas; track m.valor) {
-                  <i class="horas-os__grade" [style.left]="m.posicao"></i>
-                }
-                <!-- Anotação em cima, barra embaixo: a escala ocupa a largura toda da coluna. -->
-                <span class="horas-os__anotacao">
-                  <span class="horas-os__consumo"
-                    ><span
-                      class="numero-estreito horas-os__percentual"
-                      [class.horas-os__percentual--critico]="b.alerta === 'critico'"
-                      [class.horas-os__percentual--atencao]="b.alerta === 'atencao'"
-                      >{{ b.percentual }}</span
-                    >
-                    consumido</span
-                  >
-                  <span class="horas-os__prazo-texto"
-                    >prazo <span class="numero-estreito">{{ b.prazo.percentual }}%</span></span
-                  >
-                  @if (b.suspensa) {
-                    <span class="horas-os__suspensa"><svg appIcone="pausa"></svg>Suspensa</span>
+                <!-- A grade mede a escala: a coluna menos a reserva da anotação. -->
+                <span class="horas-os__grade">
+                  @for (m of g.escala.marcas; track m.valor) {
+                    <i [style.left]="m.posicao"></i>
                   }
+                </span>
+                <!-- A barra mede as horas totais na escala: o cobalto é o consumido e o azul claro
+                     do fundo, o saldo. Embaixo, um trilho fino do mesmo comprimento com o prazo
+                     decorrido em grafite e um traço no fim (100% do prazo). -->
+                <span class="horas-os__barra">
+                  <span class="barra barra--saldo barra--grossa horas-os__horas">
+                    <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
+                  </span>
+                  <span class="barra barra--tempo horas-os__prazo">
+                    <span class="barra__parte" [style.width]="b.prazo.largura"></span>
+                  </span>
+                </span>
+                <!-- A anotação à direita da barra: o consumo, o aviso da RN-22 ou a pausa da
+                     suspensa e, por último, o prazo em tom secundário. -->
+                <span class="horas-os__nota">
+                  <span
+                    class="horas-os__percentual"
+                    [class.horas-os__percentual--critico]="b.alerta === 'critico'"
+                    [class.horas-os__percentual--atencao]="b.alerta === 'atencao'"
+                    >{{ b.percentual }}</span>&ngsp;
                   @if (b.aviso; as aviso) {
                     <span
                       class="aviso aviso--compacto"
                       [class.aviso--critico]="b.alerta === 'critico'"
                       [class.aviso--atencao]="b.alerta === 'atencao'"
                       ><svg appIcone="alerta"></svg>{{ aviso }}</span
-                    >
+                    >&ngsp;
                   }
-                </span>
-                <!-- A barra mede as horas totais na escala; embaixo, um trilho do mesmo comprimento
-                     com o prazo decorrido em grafite e um traço no fim (100% do prazo). -->
-                <span class="horas-os__barra" [style.width]="b.larguraTotal">
-                  <span class="barra barra--grossa horas-os__horas">
-                    <span class="barra__parte" [style.width]="b.larguraConsumo"></span>
-                  </span>
-                  <span class="barra barra--tempo horas-os__prazo">
-                    <span class="barra__parte" [style.width]="b.prazo.largura"></span>
-                  </span>
+                  @if (b.suspensa) {
+                    <span class="horas-os__suspensa"><svg appIcone="pausa"></svg>Suspensa</span
+                    >&ngsp;
+                  }
+                  <span class="horas-os__prazo-texto">prazo {{ b.prazo.percentual }}%</span>
                 </span>
               </div>
             }
@@ -176,6 +162,13 @@
             </div>
           </div>
         </div>
+        <ul class="chave horas-os__chave" aria-label="Legenda">
+          <li class="chave__item"><i class="amostra amostra--consumo"></i>Consumidas</li>
+          <li class="chave__item"><i class="amostra amostra--saldo"></i>Saldo</li>
+          <li class="chave__item">
+            <i class="amostra amostra--tempo amostra--traco"></i>Prazo decorrido
+          </li>
+        </ul>
       } @else {
         <p class="visao__nada">Nenhuma OS ativa ou suspensa.</p>
       }
@@ -186,20 +179,23 @@
         <h2 id="titulo-por-situacao">Por situação</h2>
         <span class="secao-cabecalho__meta">{{ linhas().length }} OS</span>
       </div>
+      <!-- Um segmento por OS, na cor do ponto da situação, agrupados na ordem da lista. -->
       <div class="unidades" role="img" [attr.aria-label]="descricaoSituacoes()">
         @for (os of unidades(); track os.id) {
           <i [class]="'amostra amostra--' + os.situacao"></i>
         }
       </div>
+      <!-- Ponto e rótulo, os números das OS e a contagem à direita. -->
       <ul class="por-situacao">
         @for (g of porSituacao(); track g.situacao) {
           <li [class.por-situacao--zero]="g.quantidade === 0">
-            <span class="numero-estreito por-situacao__contagem">{{
-              g.quantidade
-            }}</span>&ngsp;<span [class]="'situacao situacao--' + g.situacao">{{ g.nome }}</span>
+            <span [class]="'situacao por-situacao__rotulo situacao--' + g.situacao">{{
+              g.nome
+            }}</span>&ngsp;
             @if (g.numeros) {
-              &ngsp;<small>{{ g.numeros }}</small>
+              <small class="por-situacao__numeros">{{ g.numeros }}</small>&ngsp;
             }
+            <span class="numero-estreito por-situacao__contagem">{{ g.quantidade }}</span>
           </li>
         }
       </ul>
@@ -261,23 +257,29 @@
             @for (l of linhasVisiveis(); track l.os.id) {
               <tr role="row">
                 <td role="cell" class="lista-os__os">
-                  <a class="numero-estreito" [routerLink]="['/ordens-servico', l.os.id]">{{
-                    l.os.numero
-                  }}</a>
+                  <a
+                    class="numero-estreito lista-os__link"
+                    [routerLink]="['/ordens-servico', l.os.id]"
+                    >{{ l.os.numero }}</a
+                  >
                 </td>
                 <td role="cell" data-rotulo="Situação">
                   <span [class]="'situacao situacao--' + l.os.situacao">{{
                     l.rotuloSituacao
                   }}</span>
                 </td>
-                <td role="cell" class="lista-os__projeto" data-rotulo="Projeto e fornecedor">
+                <td role="cell" data-rotulo="Projeto e fornecedor">
                   <span
                     >{{ l.os.projeto.codigo }}
                     <small>{{ l.os.fornecedor.razaoSocial }}</small></span
                   >
                 </td>
+                <!-- Vigência em duas linhas: o início e, embaixo, "a" mais o fim. -->
                 <td role="cell" data-rotulo="Vigência" class="lista-os__vigencia">
-                  <span>{{ l.vigencia }}</span>
+                  <span
+                    ><span class="lista-os__inicio">{{ l.inicio }}</span
+                    >&ngsp;<small>a {{ l.fim }}</small></span
+                  >
                 </td>
                 <td role="cell" data-rotulo="Consumo" class="lista-os__consumo">
                   @if (l.consumo; as c) {
@@ -286,7 +288,7 @@
                         <span class="barra__parte" [style.width]="c.largura"></span>
                       </span>
                       <span
-                        class="numero-estreito uso__percentual"
+                        class="uso__percentual"
                         [class.uso__percentual--critico]="l.alerta === 'critico'"
                         [class.uso__percentual--atencao]="l.alerta === 'atencao'"
                         >{{ c.percentual }}</span
@@ -311,14 +313,16 @@
                   <span>{{ l.consumidas }}</span>
                 </td>
                 <td role="cell" class="numero" data-rotulo="Saldo">
+                  <!-- Cancelada: sem saldo; as horas voltaram ao contrato. -->
                   <span
                     class="saldo"
                     [class.saldo--secundario]="l.exibicao.saldoSecundario"
+                    [class.saldo--cancelada]="l.cancelada"
                     [class.saldo--critico]="l.alerta === 'critico'"
                   >
                     <span class="saldo__valor">{{ l.exibicao.saldo }}</span>
-                    @if (l.exibicao.apoio; as apoio) {
-                      <small>{{ apoio }}</small>
+                    @if (l.cancelada) {
+                      &ngsp;<small>horas devolvidas</small>
                     }
                   </span>
                 </td>

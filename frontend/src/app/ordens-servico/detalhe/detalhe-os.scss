@@ -1,37 +1,19 @@
-// Detalhe da OS: a conta da OS em números estreitos e barras retas, direto no papel.
+// Detalhe da OS (C2, quadro 2 do esboço em .impeccable/mocks/decision/c2-archivo/): a conta da
+// OS em numerais estreitos e barras arredondadas, direto no papel, com fios entre os blocos.
 // Só a tabela de itens fica na folha branca. Celular: abaixo de 48rem.
 
-// Cabeçalho: "OS" leve e o número pesado, a situação ao lado, as ações à direita.
-.cabecalho-os {
-  align-items: flex-end;
-  margin-bottom: 0;
-}
+:host {
+  // Fundo das iniciais da pessoa alocada (C2 --av): cinza-azulado claro. Não há token global
+  // com este tom; fica aqui até a base ganhar um.
+  --cor-iniciais: #e2e7ef;
 
-.titulo-os {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--esp-2) var(--esp-5);
-
-  .situacao {
-    font-size: 0.9375rem;
-    font-stretch: var(--largura-normal);
-    line-height: 1.2;
-    letter-spacing: 0;
-  }
-}
-
-.acoes-situacao {
-  padding-bottom: var(--esp-1);
+  // A área de trabalho é o contêiner: o cabeçalho se ajusta à largura dela, não à da janela.
+  container: detalhe / inline-size;
+  display: block;
 }
 
 .titulo-provisorio {
   margin-bottom: var(--esp-5);
-}
-
-.confirmacao,
-.erro-situacao {
-  margin-top: var(--esp-4);
 }
 
 .acoes-erro {
@@ -40,182 +22,252 @@
   gap: var(--esp-2);
 }
 
+// Valor em reais não quebra entre o "R$" e o número.
+.sem-quebra {
+  white-space: nowrap;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cabeçalho: título e ações na primeira linha, alinhados embaixo; a meta na linha de baixo.
+// ---------------------------------------------------------------------------------------------
+.cabecalho-os {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.875rem var(--esp-6);
+}
+
+// O h1 usa a .titulo-os global (92px); aqui só o arranjo com a situação ao lado.
+.titulo-os {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-2) var(--esp-5);
+  min-width: 0;
+
+  // A situação herdaria a largura estreita e o peso do número: volta ao texto de interface.
+  .situacao {
+    font-size: 1rem;
+    font-stretch: var(--largura-normal);
+    line-height: 1.2;
+    letter-spacing: 0;
+
+    &::before {
+      width: 9px;
+      height: 9px;
+    }
+  }
+}
+
+// No DOM a meta vem antes das ações (ordem de leitura); na tela, as ações sobem para a linha
+// do título.
+.acoes-situacao {
+  display: flex;
+  flex-wrap: wrap;
+  order: 1;
+  gap: var(--esp-2);
+}
+
 .meta-os {
-  margin-top: 0.875rem;
-  padding-bottom: 1.125rem;
-  border-bottom: 1px solid var(--cor-fio);
+  order: 2;
+  flex-basis: 100%;
+  font-size: 0.9375rem;
   color: var(--cor-texto-2);
 
   b {
-    font-weight: var(--peso-medio);
+    font-weight: 500;
     color: var(--cor-texto);
   }
 }
 
-// Primeira linha: prazo x consumo à esquerda, horas por item à direita, separados por um fio.
-.linha-um {
-  display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
-  column-gap: var(--esp-14);
-  margin-top: 1.375rem;
-
-  > .secao {
-    margin-top: 0;
+// Área estreita para título e ações na mesma linha: volta a ordem do DOM (título, meta, ações),
+// para a meta não se separar do título.
+@container detalhe (max-width: 53rem) {
+  .acoes-situacao,
+  .meta-os {
+    order: 0;
   }
+}
+
+.confirmacao,
+.erro-situacao {
+  margin-top: var(--esp-5);
+}
+
+// ---------------------------------------------------------------------------------------------
+// A conta (.conta--media global): alocadas − consumidas = saldo | dias para o fim.
+// ---------------------------------------------------------------------------------------------
+.conta-os {
+  margin-top: 1.625rem;
+}
+
+// Concluída e cancelada: o saldo (ou o traço) sai do grafite para o tom secundário.
+.conta__termo--secundario .conta__valor {
+  color: var(--cor-texto-2);
+}
+
+// "sem saldo, 140,00 h devolvidas ao contrato" quebra em duas linhas em vez de alargar a conta.
+.conta__rotulo-texto {
+  max-width: 12.5rem;
+}
+
+.aviso-consumo {
+  display: flex;
+  margin-top: var(--esp-4);
+}
+
+// Blocos abaixo da conta: um fio em cima de cada um (C2 .sep), sem caixas.
+.bloco {
+  margin-top: var(--esp-7);
+  padding-top: var(--esp-6);
+  border-top: 1px solid var(--cor-fio);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Duas colunas: prazo x consumo à esquerda, horas por item à direita, com fio vertical.
+// ---------------------------------------------------------------------------------------------
+.duas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 
   > .por-item {
-    margin-left: calc(var(--esp-4) * -1);
+    margin-left: var(--esp-10);
     padding-left: var(--esp-10);
     border-left: 1px solid var(--cor-fio);
   }
 }
 
-.conta {
-  container: conta / inline-size;
+// Prazo x consumo (C2 .pc-graf): rótulo, barra grossa e percentual; a legenda embaixo da barra.
+.pxc-secao {
+  container: pxc / inline-size;
+  min-width: 0;
 }
 
-.par {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-4) var(--esp-11);
-  margin: 2px 0 var(--esp-6);
-}
-
-.par__saldo--secundario :is(.numero-grande__valor, .numero-grande__unidade) {
-  color: var(--cor-texto-2);
-}
-
-// Prazo x consumo: nome, barra e valor em três colunas; a marca "hoje" cobre as duas barras.
 .pxc {
   display: grid;
-  grid-template-columns: 8.25rem minmax(0, 1fr) auto;
+  grid-template-columns: 8rem minmax(0, 1fr) 3.25rem;
+  grid-template-areas:
+    'nome-prazo barra-prazo pct-prazo'
+    '. legenda-prazo .'
+    'nome-consumo barra-consumo pct-consumo'
+    '. legenda-consumo .';
   align-items: center;
-  gap: var(--esp-4);
-  padding-top: var(--esp-5);
+  column-gap: 0.875rem;
+  // Respiro em cima para o rótulo "hoje".
+  padding-top: 1.375rem;
 }
 
 .pxc__nome {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-2);
-  font-size: 0.84375rem;
-  font-weight: 520;
-
-  .amostra {
-    display: none;
-  }
-}
-
-.pxc__valor {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: var(--esp-2);
-
-  small {
-    color: var(--cor-texto-2);
-  }
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 .pxc__pct {
-  min-width: 2.25rem;
-  font-size: var(--fonte-2xl);
+  font-size: var(--numero-sm);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  line-height: 1;
   text-align: right;
 }
 
-.pxc__nome--prazo { grid-area: 1 / 1; }
-.pxc__barra--prazo { grid-area: 1 / 2; }
-.pxc__valor--prazo { grid-area: 1 / 3; }
-.pxc__nome--consumo { grid-area: 2 / 1; }
-.pxc__barra--consumo { grid-area: 2 / 2; }
-.pxc__valor--consumo { grid-area: 2 / 3; }
-
-.pxc__eixo {
-  grid-area: 3 / 2;
-  display: flex;
-  justify-content: space-between;
-  margin-top: calc(var(--esp-3) * -1);
-  font-size: var(--fonte-xs);
-  color: var(--cor-texto-3);
+// O consumo vai em cobalto; no alerta da RN-22 (só OS ativa), na cor do estado.
+.pxc__pct--consumo {
+  color: var(--cor-acao);
 }
 
+.pxc__pct--atencao {
+  color: var(--cor-atencao-texto);
+}
+
+.pxc__pct--critico {
+  color: var(--cor-critico-texto);
+}
+
+.pxc__legenda {
+  margin: 5px 0 var(--esp-4);
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+.pxc__legenda--consumo {
+  margin-bottom: 0;
+}
+
+.pxc__nome--prazo { grid-area: nome-prazo; }
+.pxc__barra--prazo { grid-area: barra-prazo; }
+.pxc__pct--prazo { grid-area: pct-prazo; }
+.pxc__legenda--prazo { grid-area: legenda-prazo; }
+.pxc__nome--consumo { grid-area: nome-consumo; }
+.pxc__barra--consumo { grid-area: barra-consumo; }
+.pxc__pct--consumo { grid-area: pct-consumo; }
+.pxc__legenda--consumo { grid-area: legenda-consumo; }
+
+// O traço "hoje" cobre a coluna das barras, da primeira à segunda barra.
 .pxc__hoje {
-  grid-area: 1 / 2 / 3 / 3;
-  align-self: stretch;
   position: relative;
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: stretch;
   pointer-events: none;
 }
 
-// Rótulo "hoje" em cima e a linha tracejada até o pé da segunda barra.
 .pxc__marca {
   position: absolute;
-  top: calc(var(--esp-5) * -1);
+  top: -1.375rem;
   bottom: -2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: translateX(-50%);
+  border-left: 1.5px dashed var(--cor-texto);
+}
+
+// O rótulo fica à esquerda do traço, no alto; no começo da vigência, à direita.
+.pxc__marca-rotulo {
+  position: absolute;
+  top: 0;
+  right: 7px;
   font-size: var(--fonte-xs);
   font-weight: 600;
   line-height: 1;
-
-  &::after {
-    content: '';
-    flex: 1;
-    margin-top: 3px;
-    border-left: 1.5px dashed var(--cor-texto);
-  }
+  white-space: nowrap;
 }
 
-.aviso-consumo {
-  margin-top: var(--esp-4);
+.pxc__marca--direita .pxc__marca-rotulo {
+  right: auto;
+  left: 7px;
 }
 
-// Estreito (celular ou coluna apertada): os dois nomes com amostra e valor em cima, as barras
-// juntas embaixo, para a marca "hoje" atravessar as duas sem cruzar texto.
-@container conta (max-width: 30rem) {
+// Coluna estreita (celular): o rótulo encolhe e quebra em duas linhas, a barra continua no meio.
+@container pxc (max-width: 26rem) {
   .pxc {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: var(--esp-2);
-    padding-top: 0;
+    grid-template-columns: 5.5rem minmax(0, 1fr) 2.75rem;
+    column-gap: var(--esp-3);
   }
 
-  .pxc__nome .amostra {
-    display: inline-block;
+  .pxc__nome {
+    font-size: var(--fonte-sm);
   }
 
-  .pxc__valor--prazo { grid-area: 1 / 2; }
-  .pxc__nome--consumo { grid-area: 2 / 1; }
-  .pxc__valor--consumo { grid-area: 2 / 2; }
-  .pxc__barra--prazo { grid-area: 3 / 1 / 4 / 3; margin-top: var(--esp-6); }
-  .pxc__barra--consumo { grid-area: 4 / 1 / 5 / 3; }
-  .pxc__eixo { grid-area: 5 / 1 / 6 / 3; margin-top: 0; }
-  .pxc__hoje { grid-area: 3 / 1 / 5 / 3; }
-
-  .pxc__marca {
-    top: var(--esp-1);
+  .pxc__pct {
+    font-size: var(--fonte-2xl);
   }
 }
 
-// Horas por item: o trilho tem o comprimento das horas do item, relativo ao maior.
+// Horas por item (C2 .hi): perfil e horas, a barra relativa ao maior item e a legenda.
+.por-item {
+  min-width: 0;
+}
+
+.por-item__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .por-item__lista {
+  display: grid;
+  gap: 1.125rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.por-item__item {
-  padding: var(--esp-2) 0 var(--esp-3);
-  border-top: 1px solid var(--cor-fio-2);
-
-  &:first-child {
-    padding-top: 2px;
-    border-top: 0;
-  }
-
-  .barra {
-    min-width: 2px;
-  }
 }
 
 .por-item__topo {
@@ -223,154 +275,240 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--esp-3);
-  margin-bottom: var(--esp-2);
-  font-weight: 560;
+  margin-bottom: 7px;
 }
 
-// OS cancelada: as horas do item voltaram ao contrato. O trilho fica num tom neutro de
-// devolvido (hachura cinza), não no branco do saldo; a amostra da chave usa o mesmo tom.
-.barra--devolvida,
-.amostra--devolvida {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--cor-sublinhado) 0 1px,
-    var(--cor-fio-2) 1px 5px
-  );
+.por-item__perfil {
+  font-weight: 500;
 }
 
-.barra--devolvida::before {
-  border-color: var(--cor-fio);
+.por-item__horas {
+  font-size: var(--numero-sm);
+  font-stretch: var(--largura-estreita);
+  font-weight: var(--peso-numero);
+  line-height: 1;
+  white-space: nowrap;
 }
 
-.amostra--devolvida {
-  border: 1px solid var(--cor-fio);
-}
-
-.por-item__rodape {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--esp-1) var(--esp-3);
-  margin-top: 6px;
-  font-size: 0.78125rem;
+.por-item__unidade {
+  margin-left: 3px;
+  font-size: 1rem;
+  font-stretch: 70%;
+  font-weight: var(--peso-forte);
   color: var(--cor-texto-2);
 }
 
-// Parte desta OS: tabela direto no papel, sem folha.
+// O saldo leva o contorno do esboço para o azul claro não sumir no papel. A parte consumida
+// não tem largura mínima: consumo zero não pode aparecer como um fio cobalto.
+.por-item__barra {
+  min-width: 3px;
+  box-shadow: inset 0 0 0 1px var(--cor-saldo-borda);
+}
+
+// OS cancelada: as horas do item voltaram ao contrato. O trilho fica numa hachura neutra de
+// devolvido, não no azul do saldo; a amostra da conta e do cabeçalho usa o mesmo desenho.
+.barra--devolvida,
+.amostra--devolvida {
+  background: repeating-linear-gradient(-45deg, var(--cor-sublinhado) 0 1px, var(--cor-fio-2) 1px 5px);
+  box-shadow: inset 0 0 0 1px var(--cor-fio);
+}
+
+.por-item__legenda {
+  margin-top: 6px;
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parte desta OS na ESP e no contrato (C2 .parte): tabela leve no papel, linhas em grade.
+// ---------------------------------------------------------------------------------------------
+.parte {
+  container: parte / inline-size;
+}
+
+.parte .secao-cabecalho {
+  margin-bottom: 6px;
+}
+
+// A chave do cabeçalho só aparece no celular (no computador ela é o cabeçalho das colunas).
+.parte__chave {
+  display: none;
+}
+
 .parte__nota {
   max-width: 70ch;
   margin-bottom: var(--esp-3);
   color: var(--cor-texto-2);
 }
 
-.parte__rolagem {
+// Posicionada para conter o texto oculto dos cabeçalhos das duas primeiras colunas.
+.parte__tabela {
   position: relative;
-  overflow-x: auto;
-}
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
 
-.tabela-parte {
-  b {
-    font-weight: 560;
+  thead,
+  tbody {
+    display: block;
+  }
+
+  th,
+  td {
+    padding: 0;
+    font-weight: inherit;
+    text-align: left;
+  }
+
+  // Dentro da tabela, para vencer o reset de th e td acima.
+  .parte__valor {
+    text-align: right;
     white-space: nowrap;
   }
 
-  tbody tr:hover td {
-    background: none;
+  th.parte__valor {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
   }
 
-  .parte__detalhe {
-    font-weight: var(--peso-texto);
+  // Esta OS: cobalto e negrito, como a parte dela na barra.
+  .parte__valor--esta {
+    font-weight: 600;
+    color: var(--cor-acao);
+  }
+}
+
+.parte__linha {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16.375rem) minmax(6rem, 1fr) repeat(2, 8.25rem) 8.75rem;
+  align-items: center;
+  column-gap: var(--esp-6);
+}
+
+.parte__linha--cabecalho {
+  min-height: 1.625rem;
+  border-bottom: 1px solid var(--cor-fio);
+  font-size: var(--fonte-xs);
+  color: var(--cor-texto-2);
+}
+
+tbody .parte__linha {
+  min-height: 3.25rem;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--cor-fio-2);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.parte__nome {
+  b {
+    display: block;
+    font-size: 0.90625rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  small {
+    display: block;
+    line-height: 1.3;
     color: var(--cor-texto-2);
   }
+}
 
-  .parte__esta {
-    font-weight: 680;
+// Parte pequena demais (7,25 de 2.000 h) ainda aparece.
+.parte__distribuicao .barra__parte {
+  min-width: 3px;
+}
+
+// Estreito: cada linha empilha nome, barra e os três valores com rótulo; a chave sobe para o
+// cabeçalho da seção e o cabeçalho das colunas sai de vista (continua para o leitor de tela).
+@container parte (max-width: 52rem) {
+  .parte__chave {
+    display: flex;
   }
 
-  .barra__parte {
-    min-width: 2px;
+  .parte__tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  tbody .parte__linha {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'nome nome nome'
+      'barra barra barra'
+      'esta outras livre';
+    gap: var(--esp-2) var(--esp-3);
+    padding-block: var(--esp-3);
+  }
+
+  .parte__nome { grid-area: nome; }
+  .parte__distribuicao { grid-area: barra; }
+
+  .parte__tabela .parte__valor {
+    text-align: left;
+    white-space: normal;
+
+    &::before {
+      content: attr(data-rotulo);
+      display: block;
+      font-size: var(--fonte-xs);
+      font-weight: 500;
+      color: var(--cor-texto-2);
+    }
   }
 }
 
-@media (min-width: 48.0625rem) {
-  // Na tabela larga o botão Alocar fica ao lado do seletor, que encolhe até 9rem.
-  .alocar__linha {
-    flex-wrap: nowrap;
-
-    select {
-      min-width: 9rem;
-    }
-  }
-
-  .tabela-parte {
-    th,
-    td {
-      height: 2.375rem;
-    }
-
-    th:first-child,
-    td:first-child {
-      padding-left: 0;
-    }
-
-    th:last-child,
-    td:last-child {
-      padding-right: 0;
-    }
-
-    .parte__distribuicao {
-      width: 30%;
-      min-width: 7rem;
-      padding-left: var(--esp-7);
-    }
-  }
-}
-
-// Valor em reais não quebra entre o "R$" e o número.
-.sem-quebra {
-  white-space: nowrap;
-}
-
-// Vínculos: quatro colunas de rótulo e valor (duas em tela estreita), sem links.
+// ---------------------------------------------------------------------------------------------
+// Vínculos: quatro colunas de rótulo e valor, sem links.
+// ---------------------------------------------------------------------------------------------
 .vinculos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.875rem var(--esp-8);
-  margin-top: var(--esp-3);
-  padding-top: 0.875rem;
-  border-top: 1px solid var(--cor-fio);
+  gap: 1.125rem var(--esp-8);
 
   dt {
-    margin-bottom: 2px;
+    margin-bottom: 3px;
     font-size: var(--fonte-xs);
     color: var(--cor-texto-2);
   }
 
   dd {
-    font-weight: 520;
+    font-size: 0.90625rem;
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
 
   small {
     display: block;
-    font-size: var(--fonte-sm);
+    font-size: var(--fonte-xs);
     font-weight: var(--peso-texto);
     color: var(--cor-texto-2);
   }
 }
 
+// ---------------------------------------------------------------------------------------------
 // Itens e pessoas alocadas: a folha branca.
-.itens .secao-cabecalho {
-  margin-bottom: var(--esp-3);
-}
-
+// ---------------------------------------------------------------------------------------------
 .tabela-itens {
   td {
     padding-block: var(--esp-2);
   }
 
   .perfil {
-    font-weight: 560;
+    font-size: 0.90625rem;
+    font-weight: 600;
   }
 }
 
@@ -393,9 +531,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--esp-2);
-  font-weight: var(--peso-medio);
+  font-weight: 500;
 }
 
+// Iniciais num círculo claro (C2 .av), em grafite.
 .pessoa__iniciais {
   display: grid;
   flex: none;
@@ -403,11 +542,10 @@
   width: 1.625rem;
   height: 1.625rem;
   border-radius: 50%;
-  background: var(--cor-casco);
-  color: var(--cor-casco-texto);
+  background: var(--cor-iniciais);
+  color: var(--cor-casco);
   font-size: var(--fonte-2xs);
-  font-stretch: 90%;
-  font-weight: var(--peso-forte);
+  font-weight: 600;
 }
 
 .ninguem {
@@ -437,11 +575,27 @@
   }
 }
 
-// Entre o celular e a tela larga a primeira linha vira uma coluna e os vínculos, duas.
+@media (min-width: 48.0625rem) {
+  // Na tabela larga o botão Alocar fica ao lado do seletor, que encolhe até 9rem.
+  .alocar__linha {
+    flex-wrap: nowrap;
+
+    select {
+      min-width: 9rem;
+      max-width: 12.5rem;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Larguras menores
+// ---------------------------------------------------------------------------------------------
+
+// Abaixo de 75rem as duas colunas empilham (o fio vira horizontal) e os vínculos ficam em duas.
 @media (max-width: 75rem) {
-  .linha-um {
+  .duas {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--esp-7);
+    row-gap: var(--esp-6);
 
     > .por-item {
       margin-left: 0;
@@ -456,25 +610,22 @@
   }
 }
 
+// Celular: uma coluna; as ações viram uma grade de duas colunas, que quebra sem estourar.
 @media (max-width: 48rem) {
   .cabecalho-os {
     align-items: flex-start;
   }
 
-  // As ações viram uma grade de duas colunas: quebram linha sem estourar nem sobrar um botão esticado.
+  // Título, meta e ações, um embaixo do outro (a ordem do DOM, pela consulta de contêiner acima).
   .acoes-situacao {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 
-  .par {
-    column-gap: var(--esp-8);
-  }
-
-  // A tabela empilhada fica no papel: sem o recuo lateral que ela tem dentro da folha.
-  .tabela-parte tbody tr {
-    padding-inline: 0;
+  .bloco {
+    margin-top: var(--esp-6);
+    padding-top: var(--esp-5);
   }
 
   .vinculos {

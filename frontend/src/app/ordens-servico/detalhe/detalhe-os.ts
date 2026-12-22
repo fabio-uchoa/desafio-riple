@@ -68,12 +68,14 @@ function inteiro(n: number): string {
   return n.toLocaleString('pt-BR');
 }
 
-/** Uma linha da tabela "Parte desta OS": um item do contrato (em horas) ou a ESP (em reais). */
+/**
+ * Uma linha de "Parte desta OS": a ESP (em reais) ou um item do contrato (em horas). O total
+ * não tem coluna própria: vai escrito embaixo do nome ("R$ 200.000,00 na ESP").
+ */
 interface LinhaParte {
   chave: string;
   nome: string;
   detalhe: string;
-  total: string;
   esta: string;
   outras: string;
   livre: string;
@@ -94,7 +96,6 @@ function linhaParte(
     chave,
     nome,
     detalhe,
-    total: formatar(total),
     esta: formatar(esta),
     outras: formatar(outras),
     livre: formatar(livre),
@@ -157,12 +158,10 @@ export class DetalheDaOs {
     return situacao ? ROTULOS_SITUACAO[situacao] : '';
   });
 
-  protected readonly rotuloTrilha = computed(() => {
-    const os = this.os();
-    return os ? `OS ${os.numero}` : 'Ordem de serviço';
-  });
-
-  /** Prazo: dias até o fim da vigência e quanto dela já passou hoje. Não gera alerta. */
+  /**
+   * Prazo: dias até o fim da vigência (o último termo da conta) e quanto dela já passou hoje.
+   * Informação neutra: prazo não gera alerta, em nenhuma cor.
+   */
   protected readonly prazo = computed(() => {
     const os = this.os();
     if (!os) return null;
@@ -171,41 +170,51 @@ export class DetalheDaOs {
     const decorrido = prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, hoje);
     const comecou = diasParaOFim(os.vigenciaInicio, hoje) <= 0;
     const n = Math.abs(dias);
-    let rotulo: [string, string];
-    if (dias > 0) rotulo = ['para o fim', 'da vigência'];
-    else if (dias === 0) rotulo = ['a vigência', 'termina hoje'];
-    else rotulo = ['desde o fim', 'da vigência'];
+    const fim = formatarData(os.vigenciaFim);
+    let rotulo: string;
+    if (dias > 0) rotulo = `para o fim da vigência, em ${fim}`;
+    else if (dias === 0) rotulo = `a vigência termina hoje, ${fim}`;
+    else rotulo = `desde o fim da vigência, em ${fim}`;
     return {
       valor: inteiro(n),
       unidade: n === 1 ? 'dia' : 'dias',
       rotulo,
       inicio: formatarData(os.vigenciaInicio),
-      fim: formatarData(os.vigenciaFim),
+      fim,
       decorrido: `${inteiro(decorrido.dias)} de ${inteiro(decorrido.total)} ${decorrido.total === 1 ? 'dia' : 'dias'}`,
       percentual: `${decorrido.percentual}%`,
       largura: decorrido.largura,
-      // A marca "hoje" só cabe no eixo enquanto a vigência está em curso. Hoje já conta como
+      // A marca "hoje" só cabe nas barras enquanto a vigência está em curso. Hoje já conta como
       // decorrido, então a marca fica no fim do dia de hoje.
       marcaHoje: comecou && dias >= 0 ? decorrido.largura : null,
+      // "hoje, 21/12": dia e mês bastam, a vigência inteira está no cabeçalho do bloco.
+      rotuloHoje: `hoje, ${formatarData(hoje).slice(0, 5)}`,
+      // No começo da vigência o rótulo vai à direita do traço, para não cobrir os nomes.
+      rotuloHojeADireita: decorrido.percentual < 25,
     };
   });
 
-  /** Horas: saldo (pela situação), consumo e alerta de consumo (RN-22, só OS ativa). */
+  /**
+   * Horas da conta: alocadas − consumidas = saldo (pela situação), e o alerta de consumo
+   * (RN-22, só OS ativa), que pinta o termo de consumo e ganha texto logo abaixo da conta.
+   */
   protected readonly horas = computed(() => {
     const os = this.os();
     if (!os) return null;
     const exibicao = exibicaoDoSaldo(os.situacao, os.saldoHoras, os.horasTotais);
+    const devolvida = exibicao.devolvidas !== null;
     const percentual = `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`;
     const consumidas = formatarHoras(os.horasConsumidas);
     const total = formatarHoras(os.horasTotais);
     const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
     return {
-      // Cancelada: sem saldo, mas o total devolvido ao contrato fica escrito.
-      saldo: exibicao.devolvidas ? exibicao.saldo : formatarHorasSemUnidade(os.saldoHoras),
-      unidade: exibicao.devolvidas ? '' : 'h',
-      rotulo: exibicao.devolvidas
-        ? ['sem saldo,', `${exibicao.devolvidas} devolvidas ao contrato`]
-        : ['de saldo,', paraMicro(os.horasConsumidas) > 0n ? `${consumidas} consumidas` : 'nada consumido'],
+      /** Primeiro termo da conta: o total de horas da OS, sempre visível. */
+      alocadas: formatarHorasSemUnidade(os.horasTotais),
+      consumidasValor: formatarHorasSemUnidade(os.horasConsumidas),
+      // Cancelada: sem saldo ("—"), mas o total devolvido ao contrato fica escrito.
+      saldo: devolvida ? exibicao.saldo : formatarHorasSemUnidade(os.saldoHoras),
+      devolvida,
+      rotuloSaldo: devolvida ? `sem saldo, ${exibicao.devolvidas} devolvidas ao contrato` : 'de saldo',
       secundario: exibicao.saldoSecundario,
       alerta,
       textoAlerta:
@@ -214,11 +223,11 @@ export class DetalheDaOs {
           : `Consumo em atenção: ${percentual} das horas já foram usadas.`,
       consumidas,
       total,
-      /** "30,00 h de 150,00 h": o total da OS fica visível no gráfico. */
-      consumidasDoTotal: `${consumidas} de ${total}`,
+      /** "0,00 de 127,25 h": o total da OS fica visível embaixo da barra de consumo. */
+      consumidasDoTotal: `${formatarHorasSemUnidade(os.horasConsumidas)} de ${total}`,
       percentual,
       largura: larguraDaParte(os.horasConsumidas, os.horasTotais),
-      descricao: exibicao.devolvidas ? `${exibicao.descricao}.` : '',
+      descricao: devolvida ? `${exibicao.descricao}.` : '',
     };
   });
 
@@ -238,7 +247,9 @@ export class DetalheDaOs {
 
   /**
    * Horas por item: o trilho é proporcional ao maior item; o preenchido, ao consumo do item.
-   * Na OS cancelada não há saldo: as horas voltaram ao contrato, e o trilho e o rodapé dizem isso.
+   * A legenda diz o peso do item na OS, o consumo e o valor ("94% da OS · 0,00 h consumidas ·
+   * R$ 12.000,00"). Na OS cancelada não há saldo: as horas voltaram ao contrato, e o trilho
+   * (hachura neutra) e a legenda dizem isso.
    */
   protected readonly horasPorItem = computed(() => {
     const os = this.os();
@@ -251,22 +262,35 @@ export class DetalheDaOs {
       horas: formatarHorasSemUnidade(item.horas),
       trilho: largura(maior > 0 ? (Number(item.horas) / maior) * 100 : 0),
       consumo: cancelada ? null : larguraDaParte(item.horasConsumidas, item.horas),
-      rodape: cancelada
-        ? 'devolvidas ao contrato'
-        : `${formatarHoras(item.horasConsumidas)} consumidas`,
-      valor: formatarReais(item.valorTotal),
+      legenda: [
+        `${pctDescrito(item.horas, os.horasTotais)} da OS`,
+        cancelada ? 'devolvidas ao contrato' : `${formatarHoras(item.horasConsumidas)} consumidas`,
+        formatarReais(item.valorTotal),
+      ],
     }));
   });
 
-  /** Parte desta OS: uma linha por item do contrato (horas) e a linha da ESP (reais). */
+  /** Parte desta OS: a ESP primeiro (em reais), depois uma linha por item do contrato (horas). */
   protected readonly partes = computed<LinhaParte[]>(() => {
     const os = this.os();
     if (!os) return [];
+    const esp = linhaParte(
+      'esp',
+      os.esp.numero,
+      `${formatarReais(os.esp.valorTotal)} na ESP`,
+      {
+        total: os.esp.valorTotal,
+        esta: os.esp.valorDestaOs,
+        outras: os.esp.valorOutrasOs,
+        livre: os.esp.saldoDisponivel,
+      },
+      formatarReais,
+    );
     const itens = os.itens.map((item) =>
       linhaParte(
         item.id,
-        item.perfil,
-        `contrato ${os.contrato.numero}`,
+        `Contrato ${os.contrato.numero} · ${item.perfil}`,
+        `${formatarHoras(item.noContrato.horasTotais)} no contrato`,
         {
           total: item.noContrato.horasTotais,
           esta: item.noContrato.horasDestaOs,
@@ -276,19 +300,7 @@ export class DetalheDaOs {
         formatarHoras,
       ),
     );
-    const esp = linhaParte(
-      'esp',
-      os.esp.numero,
-      'valor em R$',
-      {
-        total: os.esp.valorTotal,
-        esta: os.esp.valorDestaOs,
-        outras: os.esp.valorOutrasOs,
-        livre: os.esp.saldoDisponivel,
-      },
-      formatarReais,
-    );
-    return [...itens, esp];
+    return [esp, ...itens];
   });
 
   protected readonly pergunta = computed(() => {

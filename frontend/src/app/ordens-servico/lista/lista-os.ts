@@ -116,7 +116,10 @@ interface LinhaOs {
   os: ResumoOs;
   rotuloSituacao: string;
   exibicao: ExibicaoSaldo;
-  vigencia: string;
+  cancelada: boolean;
+  /** Vigência em duas linhas: o início e, embaixo, "a" mais o fim. */
+  inicio: string;
+  fim: string;
   horasTotais: string;
   consumidas: string;
   valor: string;
@@ -129,8 +132,11 @@ interface LinhaOs {
 
 interface BarraOs {
   os: ResumoOs;
-  /** Comprimento da barra (horas totais) na escala comum, em %. */
-  larguraTotal: string;
+  /**
+   * Comprimento da barra (horas totais) na escala comum, como fração de 0 a 1. A escala é a
+   * coluna do gráfico menos a reserva da anotação à direita; o CSS faz a conta.
+   */
+  comprimento: string;
   /** Parte consumida, em % da própria barra. */
   larguraConsumo: string;
   percentual: string;
@@ -140,6 +146,12 @@ interface BarraOs {
   alerta: AlertaConsumo | null;
   /** "Crítico: restam 20,00 h" ou "Atenção: restam 85,00 h". */
   aviso: string | null;
+}
+
+/** Fração de 0 a 1, com até quatro casas, para o comprimento das barras. Só desenha. */
+function fracao(parte: number, total: number): string {
+  const f = total > 0 && Number.isFinite(parte) ? Math.min(Math.max(parte / total, 0), 1) : 0;
+  return String(Number(f.toFixed(4)));
 }
 
 @Component({
@@ -173,7 +185,9 @@ export class ListaOs {
         os,
         rotuloSituacao: ROTULOS_SITUACAO[os.situacao],
         exibicao: exibicaoDoSaldo(os.situacao, os.saldoHoras, os.horasTotais),
-        vigencia: `${formatarData(os.vigenciaInicio)} a ${formatarData(os.vigenciaFim)}`,
+        cancelada,
+        inicio: formatarData(os.vigenciaInicio),
+        fim: formatarData(os.vigenciaFim),
         horasTotais: formatarHoras(os.horasTotais),
         consumidas: formatarHoras(os.horasConsumidas),
         valor: formatarReais(os.valorTotal),
@@ -189,7 +203,7 @@ export class ListaOs {
     }),
   );
 
-  // ---- Resumo tipográfico: só as OS em andamento (ativas e suspensas) ----
+  // ---- A conta: só as OS em andamento (ativas e suspensas) ----
   // O servidor considera que toda OS não cancelada reserva horas, inclusive a concluída. O
   // resumo não é esse total: é a conta das OS em andamento, por isso "horas alocadas" (as horas
   // dos itens dessas OS), e não "reservadas".
@@ -219,7 +233,7 @@ export class ListaOs {
       const alerta = alertaDeConsumo(os.situacao, os.horasConsumidas, os.horasTotais);
       return {
         os,
-        larguraTotal: largura((Number(os.horasTotais) / escala.fim) * 100),
+        comprimento: fracao(Number(os.horasTotais), escala.fim),
         larguraConsumo: larguraDaParte(os.horasConsumidas, os.horasTotais),
         percentual: `${percentualInteiro(os.horasConsumidas, os.horasTotais)}%`,
         prazo: prazoDecorrido(os.vigenciaInicio, os.vigenciaFim, hoje),
@@ -240,6 +254,8 @@ export class ListaOs {
     return {
       escala,
       barras,
+      /** Meta do cabeçalho: "Ativas e suspensas, de 0 a 400 h". */
+      meta: `Ativas e suspensas, de 0 a ${fim}`,
       descricao: [
         `Horas por OS ativas e suspensas, escala de 0 a ${fim}, com o prazo decorrido de cada uma.`,
         ...frases,

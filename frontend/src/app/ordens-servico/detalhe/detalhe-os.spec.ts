@@ -83,6 +83,31 @@ const ELEGIVEIS: PessoaElegivel[] = [
   { id: 'pe-2', nome: 'Bruno Lima', unidadeId: 'u-1' },
 ];
 
+/** Texto direto de um nó, sem o dos filhos ("127,25" em "127,25<span>h</span>"). */
+function textoProprio(no: Element): string {
+  return Array.from(no.childNodes)
+    .filter((n) => n.nodeType === Node.TEXT_NODE)
+    .map((n) => n.textContent ?? '')
+    .join('')
+    .trim();
+}
+
+/** Termo da conta: o valor sem a unidade, a unidade (ou null) e o rótulo. */
+function lerTermo(t: Element): { valor: string; unidade: string | null; rotulo: string } {
+  const valor = t.querySelector('.conta__valor') as HTMLElement;
+  return {
+    valor: textoProprio(valor),
+    unidade: valor.querySelector('.conta__unidade')?.textContent?.trim() ?? null,
+    rotulo: t.querySelector('.conta__rotulo')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+  };
+}
+
+/** Horas de um item em "Horas por item": o número e a unidade, à parte. */
+function lerHoras(item: Element): [string, string] {
+  const horas = item.querySelector('.por-item__horas') as HTMLElement;
+  return [textoProprio(horas), horas.querySelector('.por-item__unidade')?.textContent?.trim() ?? ''];
+}
+
 describe('DetalheOs', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
@@ -147,6 +172,17 @@ describe('DetalheOs', () => {
     );
   }
 
+  /** Um termo da conta: o valor sem a unidade, a unidade e o rótulo, como aparecem na tela. */
+  function termo(modificador: string): {
+    el: HTMLElement;
+    valor: string;
+    unidade: string | null;
+    rotulo: string;
+  } {
+    const t = el.querySelector(`.conta-os .conta__termo--${modificador}`) as HTMLElement;
+    return { el: t, ...lerTermo(t) };
+  }
+
   it('mostra o esqueleto enquanto carrega', async () => {
     await harness.navigateByUrl('/ordens-servico/id-1');
     el = harness.routeNativeElement as HTMLElement;
@@ -155,50 +191,63 @@ describe('DetalheOs', () => {
     http.expectOne('/api/ordens-servico/id-1');
   });
 
-  it.each([
-    ['de itens', '.tabela-itens', 2],
-    ['"Parte desta OS"', '.tabela-parte', 3],
-  ])(
-    'empilha a tabela %s no celular: data-rotulo igual ao th em cada célula, menos a primeira',
-    async (_nome, seletor, quantas) => {
-      await abrir();
-      const tabela = el.querySelector(seletor) as HTMLTableElement;
-      expect(tabela.classList).toContain('tabela--empilhada');
-      expect(tabela.getAttribute('role')).toBe('table');
-      const cabecalhos = [...tabela.querySelectorAll('th[scope="col"]')].map((th) =>
-        th.textContent?.trim(),
-      );
-      const linhas = [...tabela.querySelectorAll('tbody tr')];
-      expect(linhas.length).toBe(quantas);
-      for (const linha of linhas) {
-        const celulas = [...linha.querySelectorAll('td')];
-        expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
-        expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
-          cabecalhos.slice(1),
-        );
-      }
-    },
-  );
-
-  it('mostra trilha, título, situação, meta, saldo, vínculos e itens', async () => {
+  it('empilha a tabela de itens no celular: data-rotulo igual ao th em cada célula, menos a primeira', async () => {
     await abrir();
-    const trilha = el.querySelector('nav.trilha') as HTMLElement;
-    expect(trilha.querySelector('a[href="/ordens-servico"]')?.textContent).toContain(
-      'Ordens de serviço',
+    const tabela = el.querySelector('.tabela-itens') as HTMLTableElement;
+    expect(tabela.classList).toContain('tabela--empilhada');
+    expect(tabela.getAttribute('role')).toBe('table');
+    const cabecalhos = [...tabela.querySelectorAll('th[scope="col"]')].map((th) =>
+      th.textContent?.trim(),
     );
-    expect(texto('[aria-current="page"]', trilha)).toBe('OS 1/2026');
+    const linhas = [...tabela.querySelectorAll('tbody tr')];
+    expect(linhas.length).toBe(2);
+    for (const linha of linhas) {
+      const celulas = [...linha.querySelectorAll('td')];
+      expect(celulas[0].hasAttribute('data-rotulo')).toBe(false);
+      expect(celulas.slice(1).map((td) => td.getAttribute('data-rotulo'))).toEqual(
+        cabecalhos.slice(1),
+      );
+    }
+  });
+
+  it('volta para a lista pelo .voltar, com a seta, em vez da trilha', async () => {
+    await harness.navigateByUrl('/ordens-servico/id-1');
+    el = harness.routeNativeElement as HTMLElement;
+    // Já enquanto carrega o caminho de volta está lá.
+    const carregando = el.querySelector('a.voltar') as HTMLAnchorElement;
+    expect(carregando.getAttribute('href')).toBe('/ordens-servico');
+    http.expectOne('/api/ordens-servico/id-1').flush(detalhe());
+    http.expectOne('/api/ordens-servico/id-1/pessoas-elegiveis').flush(ELEGIVEIS);
+    await atualizar();
+    const voltar = el.querySelector('a.voltar') as HTMLAnchorElement;
+    expect(el.firstElementChild).toBe(voltar);
+    expect(voltar.getAttribute('href')).toBe('/ordens-servico');
+    expect(voltar.textContent?.trim()).toBe('Ordens de serviço');
+    expect(voltar.querySelector('svg.icone')?.getAttribute('aria-hidden')).toBe('true');
+    expect(el.querySelector('nav.trilha')).toBeNull();
+    expect(el.querySelectorAll('a.voltar').length).toBe(1);
+  });
+
+  it('mostra título, situação, meta, conta, vínculos e itens', async () => {
+    await abrir();
     const h1 = el.querySelector('h1.titulo-os') as HTMLElement;
     expect(h1.textContent).toContain('OS 1/2026');
     expect(texto('.titulo-os__prefixo', h1)).toBe('OS');
     expect(texto('.situacao', h1)).toBe('Ativa');
     expect(h1.querySelector('.situacao')?.classList.contains('situacao--ativa')).toBe(true);
+    // Título, meta e ações no mesmo cabeçalho; no DOM a meta vem antes das ações.
+    const cabecalho = el.querySelector('.cabecalho-os') as HTMLElement;
+    expect(Array.from(cabecalho.children).map((c) => c.className.split(' ')[0])).toEqual([
+      'titulo-os',
+      'meta-os',
+      'acoes-situacao',
+    ]);
     expect(texto('.meta-os')).toBe(
-      'Processo SEI 359.00000001/2026-01 · Alfa Sistemas Ltda · Diretoria de Tecnologia · R$ 14.000,00',
+      'Processo SEI 359.00000001/2026-01 · PRJ-01 Portal · Alfa Sistemas Ltda',
     );
     expect(texto('.meta-os b')).toBe('359.00000001/2026-01');
-    const saldo = el.querySelector('.par__saldo') as HTMLElement;
-    expect(texto('.numero-grande__valor', saldo)).toBe('120,00');
-    expect(texto('.numero-grande__unidade', saldo)).toBe('h');
+    expect(termo('saldo').valor).toBe('120,00');
+    expect(termo('saldo').unidade).toBe('h');
     expect(el.querySelector('.pxc')?.getAttribute('aria-label')).toBe(
       'Prazo decorrido: 324 de 334 dias, 97%. Horas consumidas: 30,00 h de 150,00 h, 20%.',
     );
@@ -227,10 +276,10 @@ describe('DetalheOs', () => {
       'Valor/h',
       'Valor',
       'Consumidas',
-      'Pessoas alocadas',
+      'Pessoa alocada',
       'Alocar pessoa',
     ]);
-    expect(el.querySelector('.itens.secao .folha .tabela-itens')).not.toBeNull();
+    expect(el.querySelector('section.itens .folha .tabela-itens')).not.toBeNull();
     expect(texto('.itens .secao-cabecalho__meta')).toBe('2 itens');
     const primeira = linhasItens()[0];
     const celulas = Array.from(primeira.querySelectorAll('td')).slice(0, 5);
@@ -287,6 +336,29 @@ describe('DetalheOs', () => {
       .map((r) => r.style.getPropertyValue('color'))
       .filter(Boolean);
   }
+
+  it('pessoa alocada: iniciais no círculo claro, o nome e Remover; item sem ninguém ganha Alocar em cobalto', async () => {
+    await abrir();
+    const [primeira, segunda] = linhasItens();
+    const pessoa = primeira.querySelector('.pessoa') as HTMLElement;
+    expect(texto('.pessoa__iniciais', pessoa)).toBe('AS');
+    expect(pessoa.textContent?.replace(/\s+/g, ' ').trim()).toBe('ASAna Souza');
+    expect(botao('Remover', primeira)).not.toBeNull();
+    // O fundo das iniciais é claro (não o grafite do casco).
+    const fundos = Array.from(document.styleSheets)
+      .flatMap((folha) => Array.from(folha.cssRules))
+      .filter(
+        (r): r is CSSStyleRule =>
+          r instanceof CSSStyleRule && r.selectorText.includes('pessoa__iniciais'),
+      )
+      .map((r) => r.style.getPropertyValue('background'));
+    expect(fundos).toEqual(['var(--cor-iniciais)']);
+    // Alocar: principal só onde falta gente; continua desabilitado até escolher alguém.
+    expect(botao('Alocar', primeira)?.classList).not.toContain('botao--principal');
+    const alocar = botao('Alocar', segunda)!;
+    expect(alocar.classList).toContain('botao--principal');
+    expect(alocar.disabled).toBe(true);
+  });
 
   it('"Ninguém alocado neste item." fica na cor de texto secundária, não na de atenção', async () => {
     await abrir();
@@ -402,7 +474,7 @@ describe('DetalheOs', () => {
       );
     await atualizar();
     // Logo abaixo do cabeçalho com as ações.
-    const alerta = el.querySelector('.cabecalho-pagina + .alerta--erro.erro-situacao');
+    const alerta = el.querySelector('.cabecalho-os + .alerta--erro.erro-situacao');
     expect(alerta?.getAttribute('role')).toBe('alert');
     expect(alerta?.textContent).toContain('Transição não permitida.');
   });
@@ -638,20 +710,75 @@ describe('DetalheOs', () => {
     http.expectOne('/api/ordens-servico/id-1/itens/i-1/alocacoes/pe-1');
   });
 
+  describe('a conta (alocadas − consumidas = saldo | dias para o fim)', () => {
+    it('escreve os termos na ordem, com operadores e divisor só de desenho', async () => {
+      await abrir();
+      const conta = el.querySelector('.conta-os') as HTMLElement;
+      expect(conta.classList).toContain('conta');
+      expect(conta.classList).toContain('conta--media');
+      expect(conta.getAttribute('role')).toBe('group');
+      expect(conta.getAttribute('aria-label')).toBe('Conta das horas e do prazo da OS 1/2026');
+      // Ordem: alocadas, −, consumidas, =, saldo, divisor, prazo.
+      expect(
+        Array.from(conta.children).map((c) =>
+          c.classList.contains('conta__termo')
+            ? [...c.classList].find((k) => k.startsWith('conta__termo--'))
+            : c.className,
+        ),
+      ).toEqual([
+        'conta__termo--alocadas',
+        'conta__operador',
+        'conta__termo--consumo',
+        'conta__operador',
+        'conta__termo--saldo',
+        'conta__divisor',
+        'conta__termo--prazo',
+      ]);
+      expect(textos('.conta-os .conta__operador')).toEqual(['−', '=']);
+      for (const desenho of conta.querySelectorAll('.conta__operador, .conta__divisor')) {
+        expect(desenho.getAttribute('aria-hidden')).toBe('true');
+      }
+      // O total de horas da OS fica visível no primeiro termo.
+      expect(termo('alocadas')).toMatchObject({ valor: '150,00', unidade: 'h', rotulo: 'alocadas' });
+      expect(termo('consumo')).toMatchObject({ valor: '30,00', unidade: 'h', rotulo: 'consumidas' });
+      expect(termo('consumo').el.querySelector('.conta__rotulo .amostra--consumo')).not.toBeNull();
+      expect(termo('saldo')).toMatchObject({ valor: '120,00', unidade: 'h', rotulo: 'de saldo' });
+      expect(termo('saldo').el.querySelector('.conta__rotulo .amostra--saldo')).not.toBeNull();
+      expect(termo('prazo')).toMatchObject({
+        valor: '10',
+        unidade: 'dias',
+        rotulo: 'para o fim da vigência, em 31/12/2026',
+      });
+    });
+
+    it('"N dias" é informação neutra: sem amostra, sem cor de estado, nem com alerta de consumo', async () => {
+      // 90% consumido: a OS está em alerta crítico, mas o prazo continua neutro.
+      await abrir(detalhe({ horasConsumidas: '135.000000', saldoHoras: '15.000000' }));
+      const prazo = termo('prazo').el;
+      expect([...prazo.classList]).toEqual(['conta__termo', 'conta__termo--prazo']);
+      expect(prazo.querySelector('.amostra, .aviso, svg')).toBeNull();
+      // Nenhuma regra do componente pinta o termo do prazo.
+      expect(coresDasRegras('conta__termo--prazo')).toEqual([]);
+      expect(el.querySelector('.conta-os .aviso')).toBeNull();
+    });
+  });
+
   describe('saldo por situação', () => {
     it('OS cancelada mostra "—" sem unidade e deixa visível o total devolvido ao contrato', async () => {
       await abrir(
         detalhe({ situacao: 'cancelada', saldoHoras: '150.000000', horasConsumidas: '0.000000' }),
       );
-      const saldo = el.querySelector('.par__saldo') as HTMLElement;
-      expect(texto('.numero-grande__valor', saldo)).toBe('—');
-      expect(saldo.querySelector('.numero-grande__unidade')).toBeNull();
-      expect(texto('.numero-grande__rotulo', saldo)).toBe(
-        'sem saldo, 150,00 h devolvidas ao contrato',
-      );
-      expect(saldo.classList).toContain('par__saldo--secundario');
-      // O total da OS também fica escrito no consumo do gráfico.
-      expect(texto('.pxc__valor--consumo small')).toBe('0,00 h de 150,00 h');
+      const saldo = termo('saldo');
+      expect(saldo.valor).toBe('—');
+      expect(saldo.unidade).toBeNull();
+      expect(saldo.rotulo).toBe('sem saldo, 150,00 h devolvidas ao contrato');
+      expect(saldo.el.classList).toContain('conta__termo--secundario');
+      // A amostra é a hachura das horas devolvidas, não o azul do saldo.
+      expect(saldo.el.querySelector('.amostra--devolvida')).not.toBeNull();
+      expect(saldo.el.querySelector('.amostra--saldo')).toBeNull();
+      // O total da OS continua escrito na conta e embaixo da barra de consumo.
+      expect(termo('alocadas').valor).toBe('150,00');
+      expect(texto('.pxc__legenda--consumo')).toBe('0,00 de 150,00 h');
       expect(el.querySelector('.pxc')?.getAttribute('aria-label')).toContain(
         'OS cancelada: 150,00 h devolvidas ao contrato.',
       );
@@ -659,14 +786,13 @@ describe('DetalheOs', () => {
 
     it('OS concluída mantém o número do saldo, em tom secundário', async () => {
       await abrir(detalhe({ situacao: 'concluida' }));
-      const saldo = el.querySelector('.par__saldo') as HTMLElement;
-      expect(texto('.numero-grande__valor', saldo)).toBe('120,00');
-      expect(saldo.classList).toContain('par__saldo--secundario');
+      expect(termo('saldo').valor).toBe('120,00');
+      expect(termo('saldo').el.classList).toContain('conta__termo--secundario');
     });
 
     it('OS ativa mantém o saldo em destaque', async () => {
       await abrir();
-      expect(el.querySelector('.par__saldo')?.classList).not.toContain('par__saldo--secundario');
+      expect(termo('saldo').el.classList).not.toContain('conta__termo--secundario');
     });
   });
 
@@ -674,46 +800,61 @@ describe('DetalheOs', () => {
     it('vigência 01/02/2026 a 31/12/2026: 10 dias para o fim e 324 de 334 dias decorridos', async () => {
       await abrir();
       expect(texto('#titulo-prazo')).toBe('Prazo x consumo de horas');
-      expect(texto('.conta .secao-cabecalho__meta')).toBe('Vigência 01/02/2026 a 31/12/2026');
-      const prazo = el.querySelector('.par__prazo') as HTMLElement;
-      expect(texto('.numero-grande__valor', prazo)).toBe('10');
-      expect(texto('.numero-grande__unidade', prazo)).toBe('dias');
-      expect(texto('.numero-grande__rotulo', prazo)).toBe('para o fim da vigência');
+      expect(texto('.pxc-secao .secao-cabecalho__meta')).toBe('Vigência 01/02/2026 a 31/12/2026');
+      expect(termo('prazo')).toMatchObject({
+        valor: '10',
+        unidade: 'dias',
+        rotulo: 'para o fim da vigência, em 31/12/2026',
+      });
       // Informação neutra: prazo não gera alerta.
-      expect(el.querySelector('.conta .aviso')).toBeNull();
-      expect(prazo.className).not.toMatch(/atencao|critico/);
+      expect(el.querySelector('.pxc-secao .aviso')).toBeNull();
+      expect(termo('prazo').el.className).not.toMatch(/atencao|critico/);
 
       const pxc = el.querySelector('.pxc') as HTMLElement;
       expect(pxc.getAttribute('role')).toBe('img');
       expect(texto('.pxc__nome--prazo', pxc)).toBe('Prazo decorrido');
       // Hoje conta como decorrido: 334 - 324 = 10, os mesmos dias para o fim.
-      expect(texto('.pxc__valor--prazo', pxc)).toBe('324 de 334 dias 97%');
-      expect(texto('.pxc__valor--prazo small', pxc)).toBe('324 de 334 dias');
-      expect(texto('.pxc__valor--prazo .pxc__pct', pxc)).toBe('97%');
+      expect(texto('.pxc__legenda--prazo', pxc)).toBe('324 de 334 dias');
+      expect(texto('.pxc__pct--prazo', pxc)).toBe('97%');
       const barraPrazo = pxc.querySelector('.pxc__barra--prazo') as HTMLElement;
       expect(barraPrazo.classList).toContain('barra--tempo');
+      expect(barraPrazo.classList).toContain('barra--grossa');
       expect((barraPrazo.querySelector('.barra__parte') as HTMLElement).style.width).toBe(
         '97.01%',
       );
-      expect(textos('.pxc__eixo span')).toEqual(['01/02/2026', '31/12/2026']);
+      // O traço "hoje" atravessa as duas barras, com o dia e o mês.
       const marca = pxc.querySelector('.pxc__hoje .pxc__marca') as HTMLElement;
-      expect(marca.textContent?.trim()).toBe('hoje');
+      expect(marca.textContent?.trim()).toBe('hoje, 21/12');
       expect(marca.style.left).toBe('97.01%');
+      expect(marca.classList).not.toContain('pxc__marca--direita');
+    });
+
+    it('no começo da vigência o rótulo "hoje" fica à direita do traço', async () => {
+      await abrir(detalhe({ vigenciaInicio: '2026-12-01', vigenciaFim: '2027-11-30' }));
+      const marca = el.querySelector('.pxc__marca') as HTMLElement;
+      expect(marca.classList).toContain('pxc__marca--direita');
+      expect(texto('.pxc__pct--prazo')).toBe('5%');
     });
 
     it('um dia só: "1 dia"', async () => {
       await abrir(detalhe({ vigenciaFim: '2026-12-22' }));
-      expect(texto('.par__prazo .numero-grande__valor')).toBe('1');
-      expect(texto('.par__prazo .numero-grande__unidade')).toBe('dia');
+      expect(termo('prazo')).toMatchObject({
+        valor: '1',
+        unidade: 'dia',
+        rotulo: 'para o fim da vigência, em 22/12/2026',
+      });
     });
 
     it('vigência encerrada: dias desde o fim, prazo cheio e sem a marca "hoje"', async () => {
       await abrir(detalhe({ vigenciaInicio: '2026-01-01', vigenciaFim: '2026-06-30' }));
-      const prazo = el.querySelector('.par__prazo') as HTMLElement;
-      expect(texto('.numero-grande__valor', prazo)).toBe('174');
-      expect(texto('.numero-grande__rotulo', prazo)).toBe('desde o fim da vigência');
-      expect(texto('.pxc__valor--prazo small')).toBe('181 de 181 dias');
-      expect(texto('.pxc__valor--prazo .pxc__pct')).toBe('100%');
+      expect(termo('prazo')).toMatchObject({
+        valor: '174',
+        unidade: 'dias',
+        rotulo: 'desde o fim da vigência, em 30/06/2026',
+      });
+      expect(termo('prazo').el.className).not.toMatch(/atencao|critico/);
+      expect(texto('.pxc__legenda--prazo')).toBe('181 de 181 dias');
+      expect(texto('.pxc__pct--prazo')).toBe('100%');
       expect(
         (el.querySelector('.pxc__barra--prazo .barra__parte') as HTMLElement).style.width,
       ).toBe('100%');
@@ -722,25 +863,28 @@ describe('DetalheOs', () => {
 
     it('vigência que ainda não começou: nada decorrido e sem a marca "hoje"', async () => {
       await abrir(detalhe({ vigenciaInicio: '2027-01-01', vigenciaFim: '2027-12-31' }));
-      expect(texto('.par__prazo .numero-grande__valor')).toBe('375');
-      expect(texto('.pxc__valor--prazo small')).toBe('0 de 365 dias');
-      expect(texto('.pxc__valor--prazo .pxc__pct')).toBe('0%');
+      expect(termo('prazo').valor).toBe('375');
+      expect(texto('.pxc__legenda--prazo')).toBe('0 de 365 dias');
+      expect(texto('.pxc__pct--prazo')).toBe('0%');
       expect(el.querySelector('.pxc__hoje')).toBeNull();
     });
 
     it('vigência que termina hoje: "0 dias", "termina hoje" e o prazo inteiro decorrido', async () => {
       await abrir(detalhe({ vigenciaFim: '2026-12-21' }));
-      expect(texto('.par__prazo .numero-grande__valor')).toBe('0');
-      expect(texto('.par__prazo .numero-grande__rotulo')).toBe('a vigência termina hoje');
-      expect(texto('.pxc__valor--prazo small')).toBe('324 de 324 dias');
-      expect(texto('.pxc__valor--prazo .pxc__pct')).toBe('100%');
+      expect(termo('prazo')).toMatchObject({
+        valor: '0',
+        unidade: 'dias',
+        rotulo: 'a vigência termina hoje, 21/12/2026',
+      });
+      expect(texto('.pxc__legenda--prazo')).toBe('324 de 324 dias');
+      expect(texto('.pxc__pct--prazo')).toBe('100%');
       expect(el.querySelector('.pxc__hoje')).not.toBeNull();
     });
 
     it('vigência de um dia, hoje: "1 de 1 dia"', async () => {
       await abrir(detalhe({ vigenciaInicio: '2026-12-21', vigenciaFim: '2026-12-21' }));
-      expect(texto('.pxc__valor--prazo small')).toBe('1 de 1 dia');
-      expect(texto('.pxc__valor--prazo .pxc__pct')).toBe('100%');
+      expect(texto('.pxc__legenda--prazo')).toBe('1 de 1 dia');
+      expect(texto('.pxc__pct--prazo')).toBe('100%');
     });
   });
 
@@ -751,41 +895,44 @@ describe('DetalheOs', () => {
       return os;
     }
 
-    it('consumo 0: "nada consumido", barra vazia, 0% e nenhum alerta', async () => {
+    it('consumo 0: "0,00 h consumidas", barra vazia, 0% e nenhum alerta', async () => {
       await abrir(semConsumo());
-      expect(texto('.par__saldo .numero-grande__valor')).toBe('150,00');
-      expect(texto('.par__saldo .numero-grande__rotulo')).toBe('de saldo, nada consumido');
-      expect(texto('.pxc__valor--consumo small')).toBe('0,00 h de 150,00 h');
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('0%');
+      expect(termo('consumo')).toMatchObject({ valor: '0,00', unidade: 'h', rotulo: 'consumidas' });
+      expect(termo('saldo')).toMatchObject({ valor: '150,00', rotulo: 'de saldo' });
+      expect(texto('.pxc__legenda--consumo')).toBe('0,00 de 150,00 h');
+      expect(texto('.pxc__pct--consumo')).toBe('0%');
       expect(
         (el.querySelector('.pxc__barra--consumo .barra__parte') as HTMLElement).style.width,
       ).toBe('0%');
       expect(el.querySelector('.aviso-consumo')).toBeNull();
-      expect(textos('.por-item__rodape span:first-child')).toEqual([
-        '0,00 h consumidas',
-        '0,00 h consumidas',
+      expect(textos('.por-item__legenda')).toEqual([
+        '66% da OS · 0,00 h consumidas · R$ 10.000,00',
+        '33% da OS · 0,00 h consumidas · R$ 4.000,00',
       ]);
     });
 
-    it('com consumo: "X h consumidas", "X h de Y h", barra em cobalto proporcional e percentual', async () => {
+    it('com consumo: termo de consumo, "X de Y h", barra em cobalto proporcional e percentual', async () => {
       await abrir();
-      expect(texto('.par__saldo .numero-grande__rotulo')).toBe('de saldo, 30,00 h consumidas');
-      expect(texto('.par__saldo')).not.toContain('nada consumido');
+      expect(termo('consumo').valor).toBe('30,00');
+      expect(termo('consumo').el.className).not.toMatch(/atencao|critico/);
       const barra = el.querySelector('.pxc__barra--consumo') as HTMLElement;
       expect(barra.classList).not.toContain('barra--tempo');
+      expect(barra.classList).toContain('barra--grossa');
       expect((barra.querySelector('.barra__parte') as HTMLElement).style.width).toBe('20%');
-      expect(texto('.pxc__valor--consumo small')).toBe('30,00 h de 150,00 h');
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('20%');
+      expect(texto('.pxc__legenda--consumo')).toBe('30,00 de 150,00 h');
+      expect(texto('.pxc__pct--consumo')).toBe('20%');
       expect(el.querySelector('.aviso-consumo')).toBeNull();
     });
 
-    it('RN-22: 80% das horas dá atenção, com texto e cor no saldo', async () => {
+    it('RN-22: 80% das horas dá atenção, com texto logo abaixo da conta e cor no termo de consumo', async () => {
       await abrir(detalhe({ horasConsumidas: '120.000000', saldoHoras: '30.000000' }));
-      const aviso = el.querySelector('.aviso-consumo') as HTMLElement;
+      const aviso = el.querySelector('.conta-os + .aviso-consumo') as HTMLElement;
       expect(aviso.classList).toContain('aviso--atencao');
       expect(aviso.textContent?.trim()).toBe('Consumo em atenção: 80% das horas já foram usadas.');
       expect(aviso.querySelector('svg.icone')).not.toBeNull();
-      expect(el.querySelector('.par__saldo')?.classList).toContain('numero-grande--atencao');
+      expect(termo('consumo').el.classList).toContain('conta__termo--atencao');
+      expect(termo('saldo').el.className).not.toMatch(/atencao|critico/);
+      expect(el.querySelector('.pxc__pct--consumo')?.classList).toContain('pxc__pct--atencao');
     });
 
     it('RN-22: 90% das horas dá crítico', async () => {
@@ -793,8 +940,9 @@ describe('DetalheOs', () => {
       const aviso = el.querySelector('.aviso-consumo') as HTMLElement;
       expect(aviso.classList).toContain('aviso--critico');
       expect(aviso.textContent?.trim()).toBe('Consumo crítico: 90% das horas já foram usadas.');
-      expect(el.querySelector('.par__saldo')?.classList).toContain('numero-grande--critico');
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('90%');
+      expect(termo('consumo').el.classList).toContain('conta__termo--critico');
+      expect(texto('.pxc__pct--consumo')).toBe('90%');
+      expect(el.querySelector('.pxc__pct--consumo')?.classList).toContain('pxc__pct--critico');
     });
 
     it('84,6 de 100 h é 84%, truncado como na lista, no gráfico e no texto do alerta', async () => {
@@ -805,7 +953,7 @@ describe('DetalheOs', () => {
           saldoHoras: '15.400000',
         }),
       );
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('84%');
+      expect(texto('.pxc__pct--consumo')).toBe('84%');
       const aviso = el.querySelector('.aviso-consumo') as HTMLElement;
       expect(aviso.classList).toContain('aviso--atencao');
       expect(aviso.textContent?.trim()).toBe('Consumo em atenção: 84% das horas já foram usadas.');
@@ -818,7 +966,7 @@ describe('DetalheOs', () => {
       const aviso = el.querySelector('.aviso-consumo') as HTMLElement;
       expect(aviso.classList).toContain('aviso--critico');
       expect(aviso.textContent?.trim()).toBe('Consumo crítico: 85% das horas já foram usadas.');
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('85%');
+      expect(texto('.pxc__pct--consumo')).toBe('85%');
     });
 
     it('OS suspensa não mostra alerta de consumo, mesmo com 90%', async () => {
@@ -826,8 +974,9 @@ describe('DetalheOs', () => {
         detalhe({ situacao: 'suspensa', horasConsumidas: '135.000000', saldoHoras: '15.000000' }),
       );
       expect(el.querySelector('.aviso-consumo')).toBeNull();
-      expect(el.querySelector('.par__saldo')?.className).not.toMatch(/atencao|critico/);
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('90%');
+      expect(termo('consumo').el.className).not.toMatch(/atencao|critico/);
+      expect(el.querySelector('.pxc__pct--consumo')?.className).not.toMatch(/atencao|critico/);
+      expect(texto('.pxc__pct--consumo')).toBe('90%');
     });
 
     it('OS concluída não mostra alerta de consumo, mesmo acima de 85%', async () => {
@@ -835,12 +984,12 @@ describe('DetalheOs', () => {
         detalhe({ situacao: 'concluida', horasConsumidas: '135.000000', saldoHoras: '15.000000' }),
       );
       expect(el.querySelector('.aviso-consumo')).toBeNull();
-      expect(el.querySelector('.par__saldo')?.classList).not.toContain('numero-grande--critico');
+      expect(termo('consumo').el.classList).not.toContain('conta__termo--critico');
     });
 
     it('consumo acima do total: o texto diz o percentual real e a barra para em 100%', async () => {
       await abrir(detalhe({ horasConsumidas: '165.000000', saldoHoras: '-15.000000' }));
-      expect(texto('.pxc__valor--consumo .pxc__pct')).toBe('110%');
+      expect(texto('.pxc__pct--consumo')).toBe('110%');
       expect(
         (el.querySelector('.pxc__barra--consumo .barra__parte') as HTMLElement).style.width,
       ).toBe('100%');
@@ -848,50 +997,75 @@ describe('DetalheOs', () => {
   });
 
   describe('horas por item', () => {
-    it('cada item tem perfil, horas, trilho relativo ao maior item e consumo preenchido', async () => {
+    it('cada item tem perfil, horas, trilho de saldo relativo ao maior item, consumo e legenda', async () => {
       const os = detalhe();
       os.itens[1].horasConsumidas = '5.000000';
       await abrir(os);
       expect(texto('#titulo-por-item')).toBe('Horas por item');
-      expect(textos('.por-item .chave__item')).toEqual(['Consumidas', 'Saldo']);
+      expect(texto('.por-item .secao-cabecalho__meta')).toBe('150,00 h na OS');
       const itens = Array.from(el.querySelectorAll<HTMLElement>('.por-item__item'));
-      expect(itens.map((i) => texto('.por-item__topo', i))).toEqual([
-        'Analista de Sistemas 100,00 h',
-        'Desenvolvedor 50,00 h',
+      expect(itens.map((i) => [texto('.por-item__perfil', i), lerHoras(i)])).toEqual([
+        ['Analista de Sistemas', ['100,00', 'h']],
+        ['Desenvolvedor', ['50,00', 'h']],
       ]);
       const trilhos = itens.map((i) => i.querySelector('.barra') as HTMLElement);
+      expect(trilhos.every((t) => t.classList.contains('barra--saldo'))).toBe(true);
       expect(trilhos.map((t) => t.style.width)).toEqual(['100%', '50%']);
       expect(
         trilhos.map((t) => (t.querySelector('.barra__parte') as HTMLElement).style.width),
       ).toEqual(['20%', '10%']);
       expect(trilhos.every((t) => t.getAttribute('aria-hidden') === 'true')).toBe(true);
-      expect(itens.map((i) => texto('.por-item__rodape', i))).toEqual([
-        '20,00 h consumidas R$ 10.000,00',
-        '5,00 h consumidas R$ 4.000,00',
+      // "N% da OS · X h consumidas · valor", com os separadores fora da leitura.
+      expect(itens.map((i) => texto('.por-item__legenda', i))).toEqual([
+        '66% da OS · 20,00 h consumidas · R$ 10.000,00',
+        '33% da OS · 5,00 h consumidas · R$ 4.000,00',
       ]);
+      expect(
+        Array.from(itens[0].querySelectorAll('.por-item__legenda > span[aria-hidden="true"]')).map(
+          (s) => s.textContent?.trim(),
+        ),
+      ).toEqual(['·', '·']);
     });
 
-    it('OS cancelada: chave e rodapé dizem "devolvidas ao contrato" e o trilho não é saldo', async () => {
+    it('OS cancelada: meta e legenda dizem "devolvidas ao contrato" e o trilho é hachura, não saldo', async () => {
       await abrir(detalhe({ situacao: 'cancelada' }));
-      expect(textos('.por-item .chave__item')).toEqual(['Devolvidas ao contrato']);
-      expect(el.querySelector('.por-item .chave .amostra--devolvida')).not.toBeNull();
-      expect(el.querySelector('.por-item .chave .amostra--vazia')).toBeNull();
+      expect(texto('.por-item .secao-cabecalho__meta')).toBe(
+        '150,00 h na OS, devolvidas ao contrato',
+      );
+      expect(el.querySelector('.por-item .secao-cabecalho .amostra--devolvida')).not.toBeNull();
       const itens = Array.from(el.querySelectorAll<HTMLElement>('.por-item__item'));
-      expect(itens.map((i) => texto('.por-item__rodape', i))).toEqual([
-        'devolvidas ao contrato R$ 10.000,00',
-        'devolvidas ao contrato R$ 4.000,00',
+      expect(itens.map((i) => texto('.por-item__legenda', i))).toEqual([
+        '66% da OS · devolvidas ao contrato · R$ 10.000,00',
+        '33% da OS · devolvidas ao contrato · R$ 4.000,00',
       ]);
       const trilhos = itens.map((i) => i.querySelector('.barra') as HTMLElement);
       expect(trilhos.every((t) => t.classList.contains('barra--devolvida'))).toBe(true);
+      expect(trilhos.some((t) => t.classList.contains('barra--saldo'))).toBe(false);
       expect(trilhos.map((t) => t.style.width)).toEqual(['100%', '50%']);
       expect(trilhos.some((t) => t.querySelector('.barra__parte'))).toBe(false);
       expect(el.querySelector('.por-item')?.textContent).not.toContain('Saldo');
+      expect(el.querySelector('.por-item')?.textContent).not.toContain('consumidas');
     });
 
-    it('OS ativa mantém a chave Consumidas e Saldo e o trilho comum', async () => {
+    it('a hachura das horas devolvidas é neutra: tons de fio, sem cor de estado', async () => {
+      await abrir(detalhe({ situacao: 'cancelada' }));
+      const regras = Array.from(document.styleSheets)
+        .flatMap((folha) => Array.from(folha.cssRules))
+        .filter(
+          (r): r is CSSStyleRule =>
+            r instanceof CSSStyleRule && r.selectorText.includes('barra--devolvida'),
+        );
+      expect(regras.length).toBeGreaterThan(0);
+      const fundo = regras.map((r) => r.style.getPropertyValue('background')).join(' ');
+      expect(fundo).toContain('repeating-linear-gradient');
+      expect(fundo).toContain('var(--cor-sublinhado)');
+      expect(fundo).not.toMatch(/atencao|critico|acao/);
+    });
+
+    it('OS ativa mantém o trilho de saldo, sem hachura', async () => {
       await abrir();
       expect(el.querySelector('.por-item .barra--devolvida')).toBeNull();
-      expect(el.querySelector('.por-item .chave .amostra--vazia')).not.toBeNull();
+      expect(el.querySelectorAll('.por-item .barra--saldo').length).toBe(2);
     });
 
     it('item com horas fracionadas fica proporcional ao maior (7,25 de 120 h)', async () => {
@@ -904,17 +1078,18 @@ describe('DetalheOs', () => {
     });
   });
 
-  describe('parte desta OS no contrato e na ESP', () => {
+  describe('parte desta OS na ESP e no contrato', () => {
+    /** Cada linha: o nome (com o total embaixo) e as células, como aparecem na tela. */
     function linhasParte(): string[][] {
-      return Array.from(el.querySelectorAll('.tabela-parte tbody tr')).map((tr) =>
-        Array.from(tr.querySelectorAll('td')).map(
-          (td) => td.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      return Array.from(el.querySelectorAll('.parte__tabela tbody tr')).map((tr) =>
+        Array.from(tr.querySelectorAll('th, td')).map(
+          (c) => c.textContent?.replace(/\s+/g, ' ').trim() ?? '',
         ),
       );
     }
 
     function barras(): { esta: string | null; outras: string | null; rotulo: string | null }[] {
-      return Array.from(el.querySelectorAll<HTMLElement>('.tabela-parte .barra')).map((b) => ({
+      return Array.from(el.querySelectorAll<HTMLElement>('.parte__tabela .barra')).map((b) => ({
         esta:
           (b.querySelector('.barra__parte:not(.barra__parte--outras)') as HTMLElement | null)
             ?.style.width ?? null,
@@ -923,50 +1098,116 @@ describe('DetalheOs', () => {
       }));
     }
 
-    it('uma linha por item do contrato, em horas, e a linha da ESP, em reais', async () => {
+    function amostraDe(no: Element): string | undefined {
+      return Array.from(no.querySelector('.amostra')?.classList ?? []).find((c) =>
+        c.startsWith('amostra--'),
+      );
+    }
+
+    it('a ESP primeiro (em reais), depois cada item do contrato (em horas)', async () => {
       await abrir();
-      expect(texto('#titulo-parte')).toBe('Parte desta OS no contrato CT-01/2025 e na ESP-10');
-      expect(textos('.tabela-parte th')).toEqual([
-        'Contrato ou ESP',
-        'Total',
+      expect(texto('#titulo-parte')).toBe('Parte desta OS na ESP e no contrato');
+      expect(linhasParte()).toEqual([
+        ['ESP-10 R$ 200.000,00 na ESP', '', 'R$ 14.000,00', 'R$ 100.000,00', 'R$ 86.000,00'],
+        [
+          'Contrato CT-01/2025 · Analista de Sistemas 1.000,00 h no contrato',
+          '',
+          '100,00 h',
+          '80,00 h',
+          '820,00 h',
+        ],
+        [
+          'Contrato CT-01/2025 · Desenvolvedor 2.000,00 h no contrato',
+          '',
+          '50,00 h',
+          '160,00 h',
+          '1.790,00 h',
+        ],
+      ]);
+      // O nome em negrito e o total embaixo, em small.
+      const nomes = Array.from(el.querySelectorAll('.parte__tabela tbody th.parte__nome'));
+      expect(nomes.map((n) => [texto('b', n), texto('small', n)])).toEqual([
+        ['ESP-10', 'R$ 200.000,00 na ESP'],
+        ['Contrato CT-01/2025 · Analista de Sistemas', '1.000,00 h no contrato'],
+        ['Contrato CT-01/2025 · Desenvolvedor', '2.000,00 h no contrato'],
+      ]);
+      // "Esta OS" em destaque (cobalto e negrito) em todas as linhas.
+      expect(
+        Array.from(el.querySelectorAll('.parte__tabela tbody tr')).map((tr) =>
+          tr.querySelector('td[data-rotulo="Esta OS"]')?.classList.contains('parte__valor--esta'),
+        ),
+      ).toEqual([true, true, true]);
+      expect(barras()).toEqual([
+        { esta: '7%', outras: '50%', rotulo: 'Esta OS 7%, outras OS 50%, livre 43%' },
+        { esta: '10%', outras: '8%', rotulo: 'Esta OS 10%, outras OS 8%, livre 82%' },
+        // Truncado, como todo percentual das telas de OS: 2,5% é 2% e 89,5% é 89%.
+        { esta: '2.5%', outras: '8%', rotulo: 'Esta OS 2%, outras OS 8%, livre 89%' },
+      ]);
+      const desenhos = Array.from(el.querySelectorAll('.parte__tabela .barra'));
+      expect(desenhos.every((b) => b.getAttribute('role') === 'img')).toBe(true);
+      expect(desenhos.every((b) => b.classList.contains('barra--partes'))).toBe(true);
+      expect(el.querySelector('.parte__nota')).toBeNull();
+    });
+
+    it('tabela leve e acessível: papéis explícitos, cabeçalhos com nome e a chave acima dos valores', async () => {
+      await abrir();
+      const tabela = el.querySelector('.parte__tabela') as HTMLTableElement;
+      expect(tabela.getAttribute('role')).toBe('table');
+      expect(tabela.getAttribute('aria-labelledby')).toBe('titulo-parte');
+      // Sem a tabela pesada global nem a folha: direto no papel.
+      expect(tabela.classList).not.toContain('tabela');
+      expect(tabela.closest('.folha')).toBeNull();
+      const cabecalhos = Array.from(tabela.querySelectorAll('thead th'));
+      expect(cabecalhos.every((th) => th.getAttribute('role') === 'columnheader')).toBe(true);
+      expect(cabecalhos.map((th) => th.textContent?.trim())).toEqual([
+        'ESP ou item do contrato',
         'Distribuição',
         'Esta OS',
         'Outras OS',
         'Livre',
       ]);
-      // A chave de cores fica no cabeçalho da seção (o thead some no celular), não no th.
-      expect(el.querySelectorAll('.tabela-parte th .amostra').length).toBe(0);
-      const chave = el.querySelector('.parte .secao-cabecalho .chave') as HTMLElement;
-      expect(chave.getAttribute('aria-label')).toBe('Legenda');
+      // A chave fica no cabeçalho das colunas de valor.
+      expect(cabecalhos.slice(2).map(amostraDe)).toEqual([
+        'amostra--consumo',
+        'amostra--outras',
+        'amostra--livre',
+      ]);
+      for (const linha of tabela.querySelectorAll('tbody tr')) {
+        expect(linha.getAttribute('role')).toBe('row');
+        expect(linha.querySelector('th')?.getAttribute('role')).toBe('rowheader');
+        // No celular cada valor leva o rótulo da coluna (data-rotulo), igual ao cabeçalho.
+        expect(
+          Array.from(linha.querySelectorAll('td[data-rotulo]')).map((td) =>
+            td.getAttribute('data-rotulo'),
+          ),
+        ).toEqual(['Esta OS', 'Outras OS', 'Livre']);
+      }
+    });
+
+    it('a chave também fica no cabeçalho da seção, para o celular (onde os cabeçalhos somem)', async () => {
+      await abrir();
+      const chave = el.querySelector('.parte .secao-cabecalho .chave.parte__chave') as HTMLElement;
+      expect(chave.getAttribute('aria-hidden')).toBe('true');
       expect(
         Array.from(chave.querySelectorAll('.chave__item')).map((li) => [
           li.textContent?.trim(),
-          Array.from(li.querySelector('.amostra')?.classList ?? []).find((c) =>
-            c.startsWith('amostra--'),
-          ),
+          amostraDe(li),
         ]),
       ).toEqual([
         ['Esta OS', 'amostra--consumo'],
         ['Outras OS', 'amostra--outras'],
-        ['Livre', 'amostra--vazia'],
+        ['Livre', 'amostra--livre'],
       ]);
-      expect(linhasParte()).toEqual([
-        ['Analista de Sistemas contrato CT-01/2025', '1.000,00 h', '', '100,00 h', '80,00 h', '820,00 h'],
-        ['Desenvolvedor contrato CT-01/2025', '2.000,00 h', '', '50,00 h', '160,00 h', '1.790,00 h'],
-        ['ESP-10 valor em R$', 'R$ 200.000,00', '', 'R$ 14.000,00', 'R$ 100.000,00', 'R$ 86.000,00'],
-      ]);
-      expect(barras()).toEqual([
-        { esta: '10%', outras: '8%', rotulo: 'Esta OS 10%, outras OS 8%, livre 82%' },
-        // Truncado, como todo percentual das telas de OS: 2,5% é 2% e 89,5% é 89%.
-        { esta: '2.5%', outras: '8%', rotulo: 'Esta OS 2%, outras OS 8%, livre 89%' },
-        { esta: '7%', outras: '50%', rotulo: 'Esta OS 7%, outras OS 50%, livre 43%' },
-      ]);
-      expect(
-        Array.from(el.querySelectorAll('.tabela-parte .barra')).every(
-          (b) => b.getAttribute('role') === 'img',
-        ),
-      ).toBe(true);
-      expect(el.querySelector('.parte__nota')).toBeNull();
+      // A regra que mostra a chave no celular existe no CSS do componente.
+      const regras = Array.from(document.styleSheets)
+        .flatMap((folha) => Array.from(folha.cssRules))
+        .filter((r): r is CSSContainerRule => r instanceof CSSContainerRule)
+        .flatMap((r) => Array.from(r.cssRules))
+        .filter(
+          (r): r is CSSStyleRule =>
+            r instanceof CSSStyleRule && r.selectorText.includes('parte__chave'),
+        );
+      expect(regras.map((r) => r.style.getPropertyValue('display'))).toContain('flex');
     });
 
     it('parte muito pequena aparece como "menos de 1%" na descrição', async () => {
@@ -978,7 +1219,7 @@ describe('DetalheOs', () => {
         horasLivres: '1832.750000',
       };
       await abrir(os);
-      expect(barras()[1]).toEqual({
+      expect(barras()[2]).toEqual({
         esta: '0.36%',
         outras: '8%',
         rotulo: 'Esta OS menos de 1%, outras OS 8%, livre 91%',
@@ -1004,17 +1245,16 @@ describe('DetalheOs', () => {
       expect(texto('.parte__nota')).toBe(
         'A OS foi cancelada: as horas voltaram ao contrato CT-01/2025 e o valor voltou à ESP-10. Por isso a parte desta OS está zerada.',
       );
-      expect(linhasParte().map((l) => l[3])).toEqual(['0,00 h', '0,00 h', 'R$ 0,00']);
-      expect(linhasParte()[2]).toEqual([
-        'ESP-10 valor em R$',
-        'R$ 200.000,00',
+      expect(linhasParte().map((l) => l[2])).toEqual(['R$ 0,00', '0,00 h', '0,00 h']);
+      expect(linhasParte()[0]).toEqual([
+        'ESP-10 R$ 200.000,00 na ESP',
         '',
         'R$ 0,00',
         'R$ 100.000,00',
         'R$ 100.000,00',
       ]);
       expect(barras().map((b) => b.esta)).toEqual([null, null, null]);
-      expect(barras()[2].rotulo).toBe('Esta OS 0%, outras OS 50%, livre 50%');
+      expect(barras()[0].rotulo).toBe('Esta OS 0%, outras OS 50%, livre 50%');
     });
   });
 
@@ -1118,7 +1358,7 @@ describe('DetalheOs', () => {
       const alerta = el.querySelector('.alocar .alerta--erro');
       expect(alerta?.getAttribute('role')).toBe('alert');
       expect(alerta?.textContent).toContain('Falha ao listar pessoas.');
-      expect(el.querySelector('.cabecalho-pagina + .alerta--erro')).toBeNull();
+      expect(el.querySelector('.cabecalho-os + .alerta--erro')).toBeNull();
       expect(el.textContent).not.toContain('Nenhuma outra pessoa elegível');
     });
   });
@@ -1192,8 +1432,8 @@ describe('DetalheOs com o relógio vivo', () => {
     http.expectOne('/api/ordens-servico/id-1/pessoas-elegiveis').flush(ELEGIVEIS);
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const valor = () => el.querySelector('.par__prazo .numero-grande__valor')?.textContent?.trim();
-    const decorrido = () => el.querySelector('.pxc__valor--prazo small')?.textContent?.trim();
+    const valor = () => lerTermo(el.querySelector('.conta-os .conta__termo--prazo')!).valor;
+    const decorrido = () => el.querySelector('.pxc__legenda--prazo')?.textContent?.trim();
     expect([valor(), decorrido()]).toEqual(['1', '333 de 334 dias']);
 
     hoje.set('2026-12-31');
