@@ -191,6 +191,28 @@ describe('Editar e excluir lançamento (e2e)', () => {
     expect(await consumoMinutos(itemA)).toBe(0);
   });
 
+  it('mover para item de outra OS em que a pessoa está alocada', async () => {
+    const outraOs = await criarOs({ ...base(), numero: '2/2026' });
+    const itemOutra = await itemOs(outraOs, ids['Analista de Sistemas']);
+    await alocar(outraOs, itemOutra, carla);
+    const id = await lancado({ minutos: 60 });
+    expect(await consumoMinutos(itemA)).toBe(60);
+    await editar(id, entrada({ itemOsId: itemOutra, minutos: 60 })).expect(200);
+    expect((await linha(id)).item_os_id).toBe(itemOutra);
+    expect(await consumoMinutos(itemOutra)).toBe(60);
+    expect(await consumoMinutos(itemA)).toBe(0);
+  });
+
+  it('editar que passa de 1200 minutos no dia responde AP_LIMITE_DO_DIA', async () => {
+    const id = await lancado({ minutos: 600 });
+    await lancado({ minutos: 600 });
+    const res = await editar(id, entrada({ minutos: 601 })).expect(422);
+    expect(res.body.codigo).toBe('AP_LIMITE_DO_DIA');
+    expect((await linha(id)).minutos).toBe(600);
+    // O dia já tem 1200 contando o próprio lançamento: manter 600 é aceito.
+    await editar(id, entrada({ minutos: 600 })).expect(200);
+  });
+
   it('editar aprovado ou recusado responde AP_NAO_EDITAVEL', async () => {
     const aprovado = await lancado({ data: '2026-12-01' });
     const recusado = await lancado({ data: '2026-12-02' });

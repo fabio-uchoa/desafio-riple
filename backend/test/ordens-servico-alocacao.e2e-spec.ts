@@ -143,6 +143,25 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     expect(await total()).toBe(0);
   });
 
+  it('gestor da unidade da OS não é elegível nem pode ser alocado', async () => {
+    await ds.query(`UPDATE pessoas SET papel = 'gestor' WHERE id = $1`, [
+      ids['Bruno Lima'],
+    ]);
+    const lista = await http()
+      .get(`/api/ordens-servico/${osId}/pessoas-elegiveis`)
+      .expect(200);
+    expect(lista.body.map((p: { nome: string }) => p.nome)).toEqual([
+      'Carla Dias',
+    ]);
+    const res = await alocar(itemA, ids['Bruno Lima']).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_PESSOA_NAO_ALOCAVEL',
+      mensagem:
+        'Só pessoas alocadas recebem horas: gestores não são alocados em itens de OS.',
+    });
+    expect(await total()).toBe(0);
+  });
+
   it('recusa repetida no mesmo item; no outro item da OS é aceita', async () => {
     await alocar(itemA, ids['Bruno Lima']).expect(201);
     const res = await alocar(itemA, ids['Bruno Lima']).expect(422);

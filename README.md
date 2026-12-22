@@ -70,6 +70,8 @@ O projeto no Railway precisa de um PostgreSQL e de um serviço ligado a este rep
 
 As migrations rodam sozinhas ao subir. Como não há login (os perfis são simulados), quem tiver o endereço pode ver e alterar os dados: use só dados fictícios.
 
+Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) pela migration, mas os lançamentos de exemplo só aparecem depois de recarregar os dados de exemplo (seed sem `--se-vazio`), o que apaga os dados.
+
 ## O que já funciona: Ordem de Serviço, Apontamento e Aprovação
 
 ### Perfis simulados

@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { criarApp } from './helpers/app.js';
 import { inserirApontamento } from './helpers/apontamentos.js';
+import { PapeisDeExemplo1766440000000 } from '../src/database/migrations/1766440000000-papeis-de-exemplo.js';
 import { limparBanco } from './helpers/banco.js';
 
 const TABELAS = [
@@ -241,6 +242,59 @@ describe('Migration da cadeia (e2e)', () => {
           c.pessoa,
         ]),
       ).rejects.toMatchObject({ code: '23514' });
+    });
+  });
+
+  describe('papéis de exemplo', () => {
+    async function pessoas(): Promise<Record<string, string>> {
+      const [{ id: unidade }] = await ds.query(
+        `INSERT INTO unidades (nome, tipo) VALUES ('Diretoria Teste', 'diretoria') RETURNING id`,
+      );
+      for (const [nome, email] of [
+        ['Ana Souza', 'ana.souza@exemplo.test'],
+        ['Diego Alves', 'diego.alves@exemplo.test'],
+        ['Bruno Lima', 'bruno.lima@exemplo.test'],
+      ]) {
+        // Sem papel: a coluna assume o padrão, como num banco povoado antes dela.
+        await ds.query(
+          `INSERT INTO pessoas (nome, email, unidade_id) VALUES ($1, $2, $3)`,
+          [nome, email, unidade],
+        );
+      }
+      const linhas: { nome: string; papel: string }[] = await ds.query(
+        'SELECT nome, papel FROM pessoas',
+      );
+      return Object.fromEntries(linhas.map((l) => [l.nome, l.papel]));
+    }
+
+    it('up promove os gestores de exemplo e down os devolve', async () => {
+      expect(await pessoas()).toEqual({
+        'Ana Souza': 'alocada',
+        'Diego Alves': 'alocada',
+        'Bruno Lima': 'alocada',
+      });
+      const migration = new PapeisDeExemplo1766440000000();
+      const qr = ds.createQueryRunner();
+      try {
+        await migration.up(qr);
+        const depois: { nome: string; papel: string }[] = await ds.query(
+          'SELECT nome, papel FROM pessoas',
+        );
+        expect(
+          Object.fromEntries(depois.map((l) => [l.nome, l.papel])),
+        ).toEqual({
+          'Ana Souza': 'gestor',
+          'Diego Alves': 'gestor',
+          'Bruno Lima': 'alocada',
+        });
+        await migration.down(qr);
+        const volta: { papel: string }[] = await ds.query(
+          'SELECT papel FROM pessoas',
+        );
+        expect(volta.every((l) => l.papel === 'alocada')).toBe(true);
+      } finally {
+        await qr.release();
+      }
     });
   });
 });

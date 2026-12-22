@@ -348,10 +348,19 @@ export class OrdensServicoService {
           'A pessoa informada não existe.',
         );
       }
-      if (!(await elegiveis(m, id)).some((p) => p.id === pessoaId)) {
+      const daArvore = (await pessoasDaArvore(m, id)).find(
+        (p) => p.id === pessoaId,
+      );
+      if (!daArvore) {
         throw new ErroRegra(
           'OS_PESSOA_FORA_DA_UNIDADE',
           'A pessoa não está lotada na unidade da OS nem em unidade abaixo dela.',
+        );
+      }
+      if (daArvore.papel !== 'alocada') {
+        throw new ErroRegra(
+          'OS_PESSOA_NAO_ALOCAVEL',
+          'Só pessoas alocadas recebem horas: gestores não são alocados em itens de OS.',
         );
       }
       const ja: unknown[] = await m.query(
@@ -811,19 +820,29 @@ async function itemDaOs(
     throw new NotFoundException('Item da OS não encontrado.');
 }
 
-async function elegiveis(
+async function pessoasDaArvore(
   q: Consulta,
   osId: string,
-): Promise<{ id: string; nome: string; unidadeId: string }[]> {
+): Promise<{ id: string; nome: string; unidadeId: string; papel: string }[]> {
   return q.query(
     `WITH RECURSIVE arvore AS (
        SELECT unidade_id AS id FROM ordens_servico WHERE id = $1
        UNION
        SELECT u.id FROM unidades u JOIN arvore a ON u.unidade_mae_id = a.id
      )
-     SELECT p.id, p.nome, p.unidade_id AS "unidadeId"
+     SELECT p.id, p.nome, p.unidade_id AS "unidadeId", p.papel
        FROM pessoas p JOIN arvore a ON a.id = p.unidade_id
       ORDER BY p.nome, p.id`,
     [osId],
   );
+}
+
+// Elegíveis para alocação: só pessoas alocadas (gestores não recebem horas).
+async function elegiveis(
+  q: Consulta,
+  osId: string,
+): Promise<{ id: string; nome: string; unidadeId: string }[]> {
+  return (await pessoasDaArvore(q, osId))
+    .filter((p) => p.papel === 'alocada')
+    .map(({ id, nome, unidadeId }) => ({ id, nome, unidadeId }));
 }
