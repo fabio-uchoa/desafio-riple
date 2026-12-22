@@ -1,4 +1,6 @@
+import { PasswordHasher } from '@nestjs/authentication';
 import { DataSource } from 'typeorm';
+import { semearAcessos, senhaUnicaDoAmbiente } from './acessos.js';
 import { migrations } from './migrations/index.js';
 import { semearComOrdens } from './seed.js';
 
@@ -10,6 +12,8 @@ try {
 }
 
 const env = process.env;
+// Antes de tocar no banco: em produção, sem a variável, nada é apagado.
+const senhaUnica = senhaUnicaDoAmbiente(env);
 const ds = new DataSource({
   type: 'postgres',
   host: env.DATABASE_HOST ?? 'localhost',
@@ -25,6 +29,7 @@ try {
   await ds.initialize();
   await ds.runMigrations();
   await semearComOrdens(ds);
+  await semearAcessos(ds, new PasswordHasher(), senhaUnica);
   console.log('Dados de exemplo carregados.');
 } finally {
   if (ds.isInitialized) await ds.destroy();

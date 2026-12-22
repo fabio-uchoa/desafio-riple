@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -21,8 +21,10 @@ describe('Editar OS e mudar situação (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
     ids = await carregarIds();
-    const res = await request(app.getHttpServer())
+    const res = await comoAdmin(app)
       .post('/api/ordens-servico')
       .send(base())
       .expect(201);
@@ -86,11 +88,11 @@ describe('Editar OS e mudar situação (e2e)', () => {
   ];
 
   const put = (id: string, corpo: unknown) =>
-    request(app.getHttpServer())
+    comoAdmin(app)
       .put(`/api/ordens-servico/${id}`)
       .send(corpo as object);
   const patch = (id: string, corpo: unknown) =>
-    request(app.getHttpServer())
+    comoAdmin(app)
       .patch(`/api/ordens-servico/${id}/situacao`)
       .send(corpo as object);
 
@@ -201,7 +203,7 @@ describe('Editar OS e mudar situação (e2e)', () => {
 
   it('manter o mesmo número não é duplicidade; número de outra OS é', async () => {
     await put(osId, base()).expect(200);
-    await request(app.getHttpServer())
+    await comoAdmin(app)
       .post('/api/ordens-servico')
       .send(
         base({

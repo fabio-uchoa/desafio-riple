@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -17,6 +17,8 @@ describe('Consultas de apoio (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
   });
 
   afterAll(async () => {
@@ -24,9 +26,7 @@ describe('Consultas de apoio (e2e)', () => {
   });
 
   it('GET /api/contratos traz 3 contratos com horas disponíveis', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/api/contratos')
-      .expect(200);
+    const res = await comoAdmin(app).get('/api/contratos').expect(200);
     expect(res.body).toHaveLength(3);
     const itens = res.body
       .filter((c: { numero: string }) => c.numero === '0001')
@@ -65,9 +65,7 @@ describe('Consultas de apoio (e2e)', () => {
     };
     await criar('1/2026', 'ativa');
     await criar('2/2026', 'cancelada');
-    const res = await request(app.getHttpServer())
-      .get('/api/contratos')
-      .expect(200);
+    const res = await comoAdmin(app).get('/api/contratos').expect(200);
     const dev = res.body
       .flatMap((c: { itens: unknown[] }) => c.itens)
       .find((i: { id: string }) => i.id === item.id);
@@ -75,9 +73,7 @@ describe('Consultas de apoio (e2e)', () => {
   });
 
   it('GET /api/projetos traz PRJ-001 com 2 ESPs', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/api/projetos')
-      .expect(200);
+    const res = await comoAdmin(app).get('/api/projetos').expect(200);
     const prj = res.body.find(
       (p: { codigo: string }) => p.codigo === 'PRJ-001',
     );
@@ -99,9 +95,7 @@ describe('Consultas de apoio (e2e)', () => {
   });
 
   it('GET /api/unidades traz 4', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/api/unidades')
-      .expect(200);
+    const res = await comoAdmin(app).get('/api/unidades').expect(200);
     expect(res.body).toHaveLength(4);
     expect(Object.keys(res.body[0]).sort()).toEqual(
       ['id', 'nome', 'tipo', 'unidadeMaeId'].sort(),
@@ -109,9 +103,7 @@ describe('Consultas de apoio (e2e)', () => {
   });
 
   it('GET /api/pessoas traz 4', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/api/pessoas')
-      .expect(200);
+    const res = await comoAdmin(app).get('/api/pessoas').expect(200);
     expect(res.body).toHaveLength(4);
     expect(Object.keys(res.body[0]).sort()).toEqual(
       ['email', 'id', 'nome', 'unidadeId'].sort(),

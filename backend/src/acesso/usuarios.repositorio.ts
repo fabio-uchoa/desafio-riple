@@ -1,0 +1,48 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { PERFIS, type Perfil } from './permissoes.js';
+
+export interface Usuario {
+  id: string;
+  nome: string;
+  email: string;
+  ativo: boolean;
+  pessoaId: string | null;
+  perfis: Perfil[];
+}
+
+const SELECAO = `
+  SELECT u.id, u.nome, u.email, u.ativo, u.pessoa_id AS "pessoaId",
+         u.senha_hash AS "senhaHash",
+         ARRAY(SELECT perfil FROM usuarios_perfis WHERE usuario_id = u.id) AS perfis
+    FROM usuarios u`;
+
+@Injectable()
+export class UsuariosRepositorio {
+  constructor(@InjectDataSource() private readonly ds: DataSource) {}
+
+  /** Conta ativa com os perfis de agora; inativa ou apagada é `null` e encerra a sessão. */
+  async ativoPorId(id: string): Promise<Usuario | null> {
+    const linha = await this.buscar('u.id = $1 AND u.ativo', id);
+    return linha?.usuario ?? null;
+  }
+
+  /** Única consulta que entrega o hash: só o login usa. */
+  comSenhaPorEmail(
+    email: string,
+  ): Promise<{ usuario: Usuario; senhaHash: string } | null> {
+    return this.buscar('lower(u.email) = lower($1)', email);
+  }
+
+  private async buscar(condicao: string, valor: string) {
+    const linhas: (Usuario & { senhaHash: string })[] = await this.ds.query(
+      `${SELECAO} WHERE ${condicao}`,
+      [valor],
+    );
+    if (linhas.length === 0) return null;
+    const { senhaHash, ...usuario } = linhas[0];
+    usuario.perfis.sort((a, b) => PERFIS.indexOf(a) - PERFIS.indexOf(b));
+    return { usuario, senhaHash };
+  }
+}

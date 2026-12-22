@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semear } from '../src/database/seed.js';
+import { abrirSessaoDoAdmin, comoAdmin } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -24,8 +24,10 @@ describe('Alocação de pessoas na OS (e2e)', () => {
   beforeEach(async () => {
     await limparBanco(ds);
     await semear(ds);
+    // O seed limpa as contas junto com as pessoas.
+    await abrirSessaoDoAdmin(ds);
     ids = await carregarIds();
-    const res = await request(app.getHttpServer())
+    const res = await comoAdmin(app)
       .post('/api/ordens-servico')
       .send(base())
       .expect(201);
@@ -90,7 +92,7 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     };
   }
 
-  const http = () => request(app.getHttpServer());
+  const http = () => comoAdmin(app);
   const alocar = (item: string, pessoaId: string, os = osId) =>
     http()
       .post(`/api/ordens-servico/${os}/itens/${item}/alocacoes`)
