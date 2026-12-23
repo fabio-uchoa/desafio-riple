@@ -98,6 +98,14 @@ As migrations rodam sozinhas ao subir. O acesso exige login, com as mesmas conta
 
 Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) pela migration, e a conta da Carla entra com as outras contas que faltarem. Os lançamentos de exemplo, porém, só aparecem depois de recarregar os dados de exemplo (seed sem `--se-vazio`), o que apaga os dados.
 
+### Quando o banco desliga
+
+Com o Serverless ligado, o Railway desliga o banco sozinho e só o religa quando alguém o procura, o que leva uns 5 segundos. A API espera: a chamada fica parada até ele voltar, por até 30 segundos, e então segue. O mesmo vale para a subida da API e para a carga dos exemplos. O log diz quando o banco parou de responder e quando voltou.
+
+A API responde 503, com `BANCO_INDISPONIVEL`, em dois casos: o banco não voltou nesses 30 segundos ou caiu no meio de uma ação. No segundo, ela não repete a ação sozinha, porque a gravação pode já ter acontecido.
+
+Para não haver espera, desligue o Serverless nos dois serviços (Settings > Deploy) e publique de novo.
+
 ## O que já funciona: Ordem de Serviço, Apontamento, Aprovação, Fechamento e Documentos
 
 ### Dados de exemplo
@@ -180,7 +188,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 
 | Método e rota | O que faz |
 | --- | --- |
-| `GET /api/health` | Diz se a API e o banco estão no ar |
+| `GET /api/health` | Diz se a API e o banco estão no ar. Com o banco desligado, espera por ele antes de responder, como as outras rotas |
 | `POST /api/auth/entrar` | Entra com `{ email, senha }`, abre a sessão e devolve a conta, com perfis e permissões |
 | `GET /api/auth/eu` | Devolve a conta da sessão |
 | `POST /api/auth/sair` | Encerra a sessão |
@@ -231,7 +239,7 @@ Cada passo dos documentos só vale na etapa dele. Fora dela, a API responde `DO_
 
 As rotas de consulta de OS, de apontamento, de aprovação, de fechamento e dos documentos pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor, e `periodo:consultar_fornecedor` e `documento:responder` são só do gestor do fornecedor; o administrador não tem nenhuma dessas cinco, porque a conta dele não está ligada a pessoa, unidade nem fornecedor. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
-Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
+Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404. Com o banco fora do ar, a API [espera ele voltar](#quando-o-banco-desliga) e, se não der, responde 503.
 
 ### Testes
 
