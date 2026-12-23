@@ -107,6 +107,13 @@
   width: 24%;
 }
 
+.fechamento__exportar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+}
+
 .fechamento__fornecedor,
 .fechamento__valor {
   font-weight: 600;

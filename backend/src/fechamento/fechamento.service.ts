@@ -5,6 +5,7 @@ import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
 import { exigirJustificativa } from '../erros/justificativa.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
+import { csvDoFechamento, type LinhaExportada } from './csv.js';
 import type { EntradaReabrir, TotaisVistos } from './dto.js';
 import {
   consolidar,
@@ -201,6 +202,42 @@ export class FechamentoService {
         ORDER BY split_part(o.numero, '/', 2), split_part(o.numero, '/', 1)::numeric`,
       [alcance.id, periodoId],
     );
+  }
+
+  /**
+   * As OS fechadas do período, um item por linha, com os números da fotografia: a soma do arquivo
+   * é o valor fechado do consolidado (DN-40).
+   */
+  async exportar(
+    g: PessoaAgindo,
+    periodoId: string,
+  ): Promise<{ nome: string; csv: string }> {
+    const { periodo } = await this.escolherPeriodo(periodoId);
+    const alcance = doGestor(g);
+    const linhas: LinhaExportada[] = await this.ds.query(
+      `${alcance.com}
+       SELECT o.numero, pr.codigo || ' ' || pr.nome AS projeto,
+              fo.razao_social AS fornecedor, i.perfil,
+              i.valor_unitario::text AS "valorUnitario",
+              COALESCE(i.minutos, 0) AS minutos,
+              COALESCE(i.valor, 0)::numeric(14,2)::text AS valor,
+              quem.nome AS "fechadoPor", ${dia('f.fechado_em')} AS "fechadoEm"
+         FROM fechamentos f
+         JOIN ordens_servico o ON o.id = f.os_id
+         JOIN projetos pr ON pr.id = o.projeto_id
+         JOIN contratos c ON c.id = o.contrato_id
+         JOIN fornecedores fo ON fo.id = c.fornecedor_id
+         JOIN pessoas quem ON quem.id = f.fechado_por
+         LEFT JOIN fechamentos_itens i ON i.fechamento_id = f.id
+        WHERE ${alcance.onde} AND f.periodo_id = $2 AND f.reaberto_em IS NULL
+        ORDER BY split_part(o.numero, '/', 2), split_part(o.numero, '/', 1)::numeric,
+                 i.perfil, i.item_os_id`,
+      [alcance.id, periodoId],
+    );
+    return {
+      nome: `fechamento-${periodo!.fim.slice(0, 7)}.csv`,
+      csv: csvDoFechamento(periodo!, linhas),
+    };
   }
 
   /** Horas e valor por item e os fechamentos já reabertos. */

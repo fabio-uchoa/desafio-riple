@@ -604,4 +604,69 @@ describe('Fechamento', () => {
       ]);
     });
   });
+
+  describe('exportar em CSV', () => {
+    const rotaDoCsv = `/api/fechamento/${DEZEMBRO.id}/csv`;
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('baixa o arquivo do período que está na tela', async () => {
+      const criarUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+      const soltarUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      let baixado = '';
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        baixado = `${this.download} ${this.href}`;
+      });
+      await montar();
+      await clicar('Exportar CSV');
+      expect(botao('Exportando').disabled).toBe(true);
+      const pedido = http.expectOne({ method: 'GET', url: rotaDoCsv });
+      expect(pedido.request.responseType).toBe('blob');
+      const arquivo = new Blob(['a;b']);
+      pedido.flush(arquivo);
+      await atualizar();
+      expect(criarUrl).toHaveBeenCalledWith(arquivo);
+      expect(baixado).toBe('fechamento-2026-12.csv blob:x');
+      await vi.waitFor(() => expect(soltarUrl).toHaveBeenCalledWith('blob:x'));
+      expect(botao('Exportar CSV').disabled).toBe(false);
+      expect(texto(el.querySelector('[role="status"]'))).toBe(
+        'Arquivo de dezembro de 2026 exportado.',
+      );
+    });
+
+    it('sem nenhuma OS fechada, o botão fica desligado e a tela diz por quê', async () => {
+      await montar(painel([OS2, OS3]));
+      expect(botao('Exportar CSV').disabled).toBe(true);
+      expect(texto(el)).toContain('Feche uma OS para exportar');
+    });
+
+    it('se falhar, mostra o erro e deixa tentar de novo', async () => {
+      await montar();
+      await clicar('Exportar CSV');
+      http
+        .expectOne(rotaDoCsv)
+        .flush(new Blob(['{}']), { status: 500, statusText: 'Internal Server Error' });
+      await atualizar();
+      expect(texto(el.querySelector('.fechamento__erro'))).toContain('Tente de novo');
+      expect(botao('Exportar CSV').disabled).toBe(false);
+    });
+
+    it('trocar de período antes da resposta não baixa o arquivo do anterior', async () => {
+      const criarUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+      await montar();
+      await clicar('Exportar CSV');
+      const pedido = http.expectOne(rotaDoCsv);
+      const seletor = el.querySelector<HTMLSelectElement>('#periodo')!;
+      seletor.value = JANEIRO.id;
+      seletor.dispatchEvent(new Event('change'));
+      await atualizar();
+      pedidoDoPainel().flush(painel([OS1], JANEIRO));
+      await atualizar();
+      if (!pedido.cancelled) pedido.flush(new Blob(['a']));
+      expect(criarUrl).not.toHaveBeenCalled();
+      expect(botao('Exportar CSV').disabled).toBe(false);
+    });
+  });
 });

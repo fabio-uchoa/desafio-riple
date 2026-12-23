@@ -838,10 +838,56 @@ describe('Fechamento do período (e2e)', () => {
     });
   });
 
+  describe('exportar em CSV', () => {
+    const csv = (periodo = dezembro, quem = ana): request.Test =>
+      como(quem).get(`/api/fechamento/${periodo}/csv`);
+    const linhasDoCsv = (res: request.Response) =>
+      res.text.replace('\uFEFF', '').trimEnd().split('\r\n').slice(1);
+
+    it('traz só as OS fechadas, com os números da fotografia', async () => {
+      await fechada();
+      // O preço muda depois de fechar, e a 3/2026 segue aberta com horas aprovadas.
+      await ds.query('UPDATE itens_os SET valor_unitario = 1 WHERE id = $1', [
+        analista,
+      ]);
+      const res = await csv().expect(200);
+      expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+      expect(res.headers['content-disposition']).toBe(
+        'attachment; filename="fechamento-2026-12.csv"',
+      );
+      expect(linhasDoCsv(res)).toEqual([
+        expect.stringMatching(
+          /^dezembro de 2026;21\/11\/2026;20\/12\/2026;OS 2\/2026;PRJ-001 Portal de Serviços;Alfa Sistemas Ltda;Analista de Sistemas;100,00;96:00;5760;9600,00;Ana Souza;\d{2}\/\d{2}\/\d{4}$/,
+        ),
+      ]);
+    });
+
+    it('a OS fechada sem horas aparece com zero', async () => {
+      await fechar(os2, ZERO, { periodo: novembro }).expect(201);
+      const linhas = linhasDoCsv(await csv(novembro).expect(200));
+      expect(linhas).toHaveLength(1);
+      expect(linhas[0]).toContain(
+        ';OS 2/2026;PRJ-001 Portal de Serviços;Alfa Sistemas Ltda;;;0:00;0;0,00;',
+      );
+    });
+
+    it('a OS reaberta sai do arquivo; sem nenhuma fechada, fica só o cabeçalho', async () => {
+      await reabrir(await fechada()).expect(200);
+      expect(linhasDoCsv(await csv().expect(200))).toEqual([]);
+    });
+
+    it('não traz a OS de outra unidade, e o período inexistente responde 404', async () => {
+      await fechada();
+      expect(linhasDoCsv(await csv(dezembro, diego).expect(200))).toEqual([]);
+      await csv(INEXISTENTE).expect(404);
+    });
+  });
+
   it('só o gestor ligado a uma pessoa entra', async () => {
     const chamadas = (c: ReturnType<typeof comCookie>) => [
       c.get('/api/fechamento'),
       c.get(rota(os2)),
+      c.get(`/api/fechamento/${dezembro}/csv`),
       c.post(rota(os2)).send(CHEIO),
       c.post(`${rota(os2)}/reabrir`).send({
         fechamentoId: INEXISTENTE,

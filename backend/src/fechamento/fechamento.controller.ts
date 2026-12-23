@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -43,6 +44,21 @@ export class FechamentoController {
       await pessoaDaConta(this.ds, usuario),
       periodo,
     );
+  }
+
+  @Get(':periodoId/csv')
+  async exportar(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+  ): Promise<StreamableFile> {
+    const { nome, csv } = await this.fechamento.exportar(
+      await pessoaDaConta(this.ds, usuario),
+      periodoId,
+    );
+    return new StreamableFile(Buffer.from(csv, 'utf8'), {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="${nome}"`,
+    });
   }
 
   @Get(':periodoId/ordens/:osId')

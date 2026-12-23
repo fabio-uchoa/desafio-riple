@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, Subject, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subject, Subscription, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
@@ -35,6 +35,16 @@ import {
   SomaDoPeriodo,
 } from './fechamento.api';
 import { ItensDoPeriodo } from './itens-do-periodo';
+
+function baixar(arquivo: Blob, nome: string): void {
+  const url = URL.createObjectURL(arquivo);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nome;
+  link.click();
+  // Só depois do clique: o navegador ainda está lendo o endereço.
+  setTimeout(() => URL.revokeObjectURL(url));
+}
 
 function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
   const { minutos, valor, pendentes } = s.emAberto;
@@ -102,6 +112,8 @@ export class Fechamento {
 
   /** Um fechamento ou uma reabertura no ar. */
   protected readonly enviando = signal(false);
+  protected readonly exportando = signal(false);
+  private exportacao: Subscription | null = null;
   /** Depois de um erro ao fechar ou reabrir, o foco vai para o alerta assim que a lista recarregar. */
   private focarErroNaRecarga = false;
   protected readonly erroAcao = signal<string | null>(null);
@@ -148,6 +160,11 @@ export class Fechamento {
     );
     return linhas.length > 1 ? [...linhas, linhaDoConsolidado('total', 'Total', c.total)] : linhas;
   });
+
+  /** Só o que fechou vai para o arquivo. */
+  protected readonly temFechada = computed(() =>
+    (this.ordens() ?? []).some((o) => o.fechamento !== null),
+  );
 
   protected readonly fraseVazia = computed(() => {
     const periodo = this.periodo();
@@ -213,6 +230,8 @@ export class Fechamento {
     this.erroAcao.set(null);
     this.status.set('');
     this.enviando.set(false);
+    this.exportacao?.unsubscribe();
+    this.exportando.set(false);
     this.focarErroNaRecarga = false;
     this.confirmando.set(null);
     this.fecharReabertura();
@@ -328,6 +347,32 @@ export class Fechamento {
   private fecharReabertura(): void {
     this.reabrindo.set(null);
     this.justificativa.reset();
+  }
+
+  // ---- exportar ----
+
+  /** Trocar de conta ou de período cancela o pedido no ar. */
+  protected exportar(): void {
+    const periodo = this.periodo();
+    if (this.exportando() || !periodo) return;
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.exportando.set(true);
+    this.exportacao = this.api
+      .exportar(periodo.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (arquivo) => {
+          this.exportando.set(false);
+          baixar(arquivo, `fechamento-${periodo.fim.slice(0, 7)}.csv`);
+          this.status.set(`Arquivo de ${periodo.nome} exportado.`);
+        },
+        error: (e: unknown) => {
+          this.exportando.set(false);
+          this.erroAcao.set(mensagemDeErro(e));
+          this.focarDepois(['.fechamento__erro']);
+        },
+      });
   }
 
   // ---- o que fechar e reabrir têm em comum ----
