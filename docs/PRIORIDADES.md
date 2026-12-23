@@ -14,7 +14,7 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 | Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fechar uma OS por período, com as travas, o consolidado por fornecedor, a reabertura com justificativa e a tela do gestor do fornecedor estão prontos na `main` desde 23/12 |
 | Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período, em horas e em reais fictícios, está na tela Fechamento, na `main` desde 23/12 |
 | Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | Fica de fora | | Não cabe na semana junto com a cadeia de apontamento, que é o centro do Riple |
-| Relatórios | Consulta e exporta os números do que foi feito | A decidir | | |
+| Relatórios | Consulta e exporta os números do que foi feito | Entra simplificado | 5 | Pronto em 23/12: a tela Fechamento exporta em CSV as OS fechadas do período. Sem outros relatórios, PDF nem painel |
 
 Decisão: Entra, Entra simplificado, Fica de fora.
 
@@ -24,6 +24,9 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 23/12/2026 | Relatórios entra só com a exportação do fechamento em CSV (DN-40). Fora: Excel com formatação, PDF, horas por pessoa no arquivo, exportação para o fornecedor e os relatórios de conferência | A exportação em CSV é decisão do Fabio, a um dia da entrega. É a versão mais barata que tira os números do sistema |
+| 23/12/2026 | Os valores em reais continuam na OS e no fechamento, com preços fictícios | Decisão do Fabio |
+| 23/12/2026 | O gestor continua podendo reabrir sozinho qualquer fechamento da unidade dele e das abaixo (DN-39) | Decisão do Fabio, que vai avisar no acompanhamento de 23/12 |
 | 22/12/2026 | Tela do gestor do fornecedor só de consulta: as OS dos contratos dele por período, com horas por item e pessoa, e valor só depois de fechada. Fora: histórico de cada lançamento com filtros, gerência de saldos, confirmação do termo de aceite e exportação | O fornecedor vê o que vai faturar, que é o fim do fluxo. O valor em aberto ainda pode mudar. O termo depende dos documentos, que o projeto não gera |
 | 22/12/2026 | Reabertura feita pelo próprio gestor, com justificativa e histórico (DN-39). Fora: pedir a reabertura ao administrador e reabrir depois do envio ao SEI | Os dois casos dependem do documento no SEI, que o projeto não tem |
 | 22/12/2026 | Consolidado por fornecedor na própria tela Fechamento, com o fechado separado do que está em aberto (DN-38). Fora: exportar para Excel ou PDF, filtro por fornecedor e comparação entre períodos | O gestor vê o efeito do fechamento na hora. O resto não é necessário para o fluxo de ponta a ponta |

@@ -68,6 +68,12 @@ A permissão `periodo:consultar_fornecedor` só vale para conta ligada a um forn
 
 Os números de decisão reservados para esta conversa terminaram na DN-39. Por isso as escolhas deste item estão aqui e em `PRIORIDADES.md`, sem número próprio.
 
+## Exportação em CSV (23/12/2026, DN-40)
+
+"Exportar CSV", no quadro "Por fornecedor", baixa as OS fechadas do período que está na tela, um item por linha. `GET /api/fechamento/:periodoId/csv` lê a fotografia do fechamento numa consulta só. Sem nenhuma OS fechada, o botão fica desligado e a tela diz por quê.
+
+O arquivo sai com ponto e vírgula, vírgula decimal e a marca de UTF-8, para abrir no Excel em português. As horas vêm em H:MM e em minutos, para somar sem perda. Texto que a planilha leria como fórmula ganha um apóstrofo na frente.
+
 ## Dois pedidos ao mesmo tempo
 
 Fechar, reabrir, lançar e editar travam a linha da OS antes de conferir. Quem chega depois espera e lê o resultado do primeiro: um lançamento nunca entra num período que acabou de fechar, e dois gestores não fecham a mesma OS duas vezes. Aprovar e recusar não travam a OS: enquanto a decisão não é gravada, o lançamento ainda conta como pendente e segura o fechamento.
@@ -76,4 +82,4 @@ Fechar, reabrir, lançar e editar travam a linha da OS antes de conferir. Quem c
 
 Para o fornecedor: histórico de cada lançamento com filtros, gerência de saldos e confirmação do termo de aceite.
 
-Exportação do consolidado, pedido de reabertura ao administrador, cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.
+Pedido de reabertura ao administrador, cadastro de períodos, fechamento em lote, divergências, documentos e envio ao SEI. No Riple, um fechamento também captura aprovados de meses anteriores ainda soltos; aqui não.

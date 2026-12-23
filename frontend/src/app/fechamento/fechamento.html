@@ -328,7 +328,25 @@
   <section class="secao" aria-labelledby="titulo-fornecedores">
     <div class="secao-cabecalho">
       <h2 id="titulo-fornecedores">Por fornecedor</h2>
-      <p class="secao-cabecalho__meta">Só as OS fechadas contam nas horas e no valor</p>
+      <div class="fechamento__exportar">
+        <p class="secao-cabecalho__meta" id="ajuda-exportar">
+          {{
+            temFechada()
+              ? 'Só as OS fechadas contam nas horas, no valor e no arquivo'
+              : 'Só as OS fechadas contam nas horas e no valor. Feche uma OS para exportar'
+          }}
+        </p>
+        <button
+          type="button"
+          class="botao botao--compacto"
+          aria-describedby="ajuda-exportar"
+          [disabled]="!temFechada() || exportando() || ocupado()"
+          [attr.aria-busy]="exportando() ? 'true' : null"
+          (click)="exportar()"
+        >
+          {{ exportando() ? 'Exportando...' : 'Exportar CSV' }}
+        </button>
+      </div>
     </div>
     <div class="folha">
       <table class="tabela tabela--empilhada fechamento__tabela" role="table">

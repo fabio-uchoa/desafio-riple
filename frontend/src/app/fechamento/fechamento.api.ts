@@ -89,6 +89,11 @@ export class FechamentoApi {
     return this.http.get<DetalheDaOs>(this.rota(periodoId, osId));
   }
 
+  /** As OS fechadas do período, um item por linha. */
+  exportar(periodoId: string): Observable<Blob> {
+    return this.http.get(`${this.base}/${periodoId}/csv`, { responseType: 'blob' });
+  }
+
   /** Vai com os totais que a tela mostrou: se mudaram, o servidor não fecha (422). */
   fechar(periodoId: string, o: OsNoPeriodo): Observable<{ id: string }> {
     const { minutos, valor } = o;
