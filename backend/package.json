@@ -46,6 +46,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pdfmake": "^0.3.6",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
     "oxlint": "^1.58.0",

@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { QueryFailedError } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { corpoDoErro, FiltroDeErros } from './filtro-de-erros.js';
@@ -75,10 +76,27 @@ describe('corpoDoErro', () => {
     });
     expect(corpoDoErro(new InternalServerErrorException('x')).corpo).toBeNull();
   });
+  it('banco fora do ar: 503 que diz para tentar de novo', () => {
+    const semResposta = Object.assign(new Error('10.0.0.1:5432'), {
+      code: 'ECONNREFUSED',
+    });
+    const caiu = new Error('Connection terminated unexpectedly');
+    for (const e of [semResposta, new QueryFailedError('SELECT 1', [], caiu)]) {
+      expect(corpoDoErro(e)).toEqual({
+        status: 503,
+        corpo: {
+          codigo: 'BANCO_INDISPONIVEL',
+          mensagem:
+            'O banco de dados não respondeu. Tente de novo em alguns segundos.',
+        },
+      });
+    }
+  });
 });
 
 describe('FiltroDeErros', () => {
-  it('erro interno responde ERRO_INTERNO sem a pilha e registra no log', () => {
+  /** Passa o erro pelo filtro; devolve o que foi respondido e o que foi para o log. */
+  function responder(erro: Error) {
     const reply = vi.fn();
     const filtro = new FiltroDeErros({
       httpAdapter: { reply },
@@ -89,18 +107,39 @@ describe('FiltroDeErros', () => {
     const host = {
       switchToHttp: () => ({ getResponse: () => 'res' }),
     } as unknown as ArgumentsHost;
+    filtro.catch(erro, host);
+    const registrado = [...log.mock.calls];
+    log.mockRestore();
+    return { reply, registrado };
+  }
 
-    filtro.catch(new Error('segredo'), host);
-
+  it('erro interno responde ERRO_INTERNO sem a pilha e registra no log', () => {
+    const { reply, registrado } = responder(new Error('segredo'));
     expect(reply).toHaveBeenCalledWith(
       'res',
       { codigo: 'ERRO_INTERNO', mensagem: 'Erro interno.' },
       500,
     );
-    expect(log).toHaveBeenCalledWith(
-      'segredo',
-      expect.stringContaining('Error: segredo'),
+    expect(registrado).toEqual([
+      ['segredo', expect.stringContaining('Error: segredo')],
+    ]);
+  });
+
+  it('banco fora do ar responde 503 e também registra no log', () => {
+    const { reply, registrado } = responder(
+      new Error('Connection terminated unexpectedly'),
     );
-    log.mockRestore();
+    expect(reply).toHaveBeenCalledWith(
+      'res',
+      expect.objectContaining({ codigo: 'BANCO_INDISPONIVEL' }),
+      503,
+    );
+    expect(registrado).toHaveLength(1);
+  });
+
+  it('regra de negócio não vai para o log', () => {
+    expect(responder(new ErroRegra('OS_X', 'Mensagem.')).registrado).toEqual(
+      [],
+    );
   });
 });

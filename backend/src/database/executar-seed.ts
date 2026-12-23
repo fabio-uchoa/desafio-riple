@@ -1,7 +1,7 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import { DataSource } from 'typeorm';
 import { carregarExemplos } from './carregar-exemplos.js';
-import { migrations } from './migrations/index.js';
+import { opcoesDeConexao } from './conexao.js';
 
 // O ConfigModule da API lê o .env; aqui fazemos o mesmo, sem sobrescrever o ambiente.
 try {
@@ -11,16 +11,7 @@ try {
 }
 
 const env = process.env;
-const ds = new DataSource({
-  type: 'postgres',
-  host: env.DATABASE_HOST ?? 'localhost',
-  port: Number(env.DATABASE_PORT ?? '5432'),
-  username: env.DATABASE_USER ?? 'riple',
-  password: env.DATABASE_PASSWORD ?? 'riple',
-  database: env.DATABASE_NAME ?? 'riple',
-  synchronize: false,
-  migrations,
-});
+const ds = new DataSource(opcoesDeConexao((nome) => env[nome]));
 
 try {
   await ds.initialize();
