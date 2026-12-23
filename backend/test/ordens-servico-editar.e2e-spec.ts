@@ -462,6 +462,23 @@ describe('Editar OS e mudar situação (e2e)', () => {
     await put(osId, base({ vigenciaInicio: '2026-03-02' })).expect(200);
   });
 
+  it('com horas aprovadas e ninguém mais alocado, mudar a ESP continua OS_NAO_EDITAVEL', async () => {
+    await lancamento('Desenvolvedor', 60, 'aprovado');
+    const res = await put(osId, base({ espId: ids.esp2 })).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_NAO_EDITAVEL',
+      mensagem:
+        'Contrato, projeto e ESP não podem mudar em OS que já tem horas lançadas.',
+    });
+    await estadoIntacto();
+  });
+
+  it('só com recusado e ninguém alocado, a ESP pode mudar', async () => {
+    await lancamento('Desenvolvedor', 60, 'recusado');
+    await put(osId, base({ espId: ids.esp2 })).expect(200);
+    expect(await esp(ids.esp2)).toBe('14000.00');
+  });
+
   it('concluir com pendente responde OS_COM_APONTAMENTOS_PENDENTES; depois de aprovar, conclui', async () => {
     const ap = await lancamento('Analista de Sistemas', 60);
     const res = await patch(osId, { situacao: 'concluida' }).expect(422);

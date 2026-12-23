@@ -34,6 +34,8 @@ export interface Lancamento {
   alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
+  /** A pessoa ainda está alocada em algum item da OS. Sem isso, ela não abre a OS. */
+  alocadoNaOs: boolean;
   perfil: string;
   /** O período já fechou para a OS: nada muda no lançamento. */
   periodoFechado: boolean;

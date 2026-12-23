@@ -271,35 +271,61 @@ describe('Alocação de pessoas na OS (e2e)', () => {
     expect(await total()).toBe(1);
   });
 
-  it('desalocar com lançamento responde OS_PESSOA_COM_APONTAMENTOS', async () => {
-    await alocar(itemA, ids['Carla Dias']).expect(201);
-    await inserirApontamento(ds, {
-      pessoaId: ids['Carla Dias'],
-      itemOsId: itemA,
-      data: '2026-03-02',
-      minutos: 60,
-      situacao: 'recusado',
-      decididoPor: ids['Ana Souza'],
-    });
-    const res = await remover(itemA, ids['Carla Dias']).expect(422);
-    expect(res.body).toEqual({
-      codigo: 'OS_PESSOA_COM_APONTAMENTOS',
-      mensagem: expect.any(String),
-    });
-    expect(await total()).toBe(1);
-  });
+  describe('desalocar quem já lançou horas (DN-41)', () => {
+    const lancamento = (
+      situacao: 'pendente' | 'aprovado' | 'recusado',
+      extra: Partial<Parameters<typeof inserirApontamento>[1]> = {},
+    ) =>
+      inserirApontamento(ds, {
+        pessoaId: ids['Carla Dias'],
+        itemOsId: itemA,
+        data: '2026-03-02',
+        minutos: 60,
+        situacao,
+        decididoPor: situacao === 'pendente' ? undefined : ids['Ana Souza'],
+        ...extra,
+      });
 
-  it('desalocar sem lançamento continua 204', async () => {
-    await alocar(itemA, ids['Carla Dias']).expect(201);
-    await alocar(itemA, ids['Bruno Lima']).expect(201);
-    // lançamento de outra pessoa no mesmo item não trava esta
-    await inserirApontamento(ds, {
-      pessoaId: ids['Carla Dias'],
-      itemOsId: itemA,
-      data: '2026-03-02',
-      minutos: 60,
+    beforeEach(async () => {
+      await alocar(itemA, ids['Carla Dias']).expect(201);
     });
-    await remover(itemA, ids['Bruno Lima']).expect(204);
-    expect(await total()).toBe(1);
+
+    it.each([
+      ['1 lançamento pendente', 1],
+      ['2 lançamentos pendentes', 2],
+    ])(
+      'com %s responde OS_PESSOA_COM_PENDENTES e diz quantos são',
+      async (texto, quantos) => {
+        for (let i = 0; i < quantos; i++) await lancamento('pendente');
+        await lancamento('aprovado');
+        const res = await remover(itemA, ids['Carla Dias']).expect(422);
+        expect(res.body).toEqual({
+          codigo: 'OS_PESSOA_COM_PENDENTES',
+          mensagem: `A pessoa tem ${texto} neste item: aprove ou recuse antes de desalocar.`,
+        });
+        expect(await total()).toBe(1);
+      },
+    );
+
+    it('com tudo aprovado ou recusado, a pessoa sai e as horas aprovadas ficam na OS', async () => {
+      await lancamento('aprovado');
+      await lancamento('recusado', { data: '2026-03-03' });
+      await remover(itemA, ids['Carla Dias']).expect(204);
+      const { body } = await http()
+        .get(`/api/ordens-servico/${osId}`)
+        .expect(200);
+      expect(
+        body.itens.find((i: { id: string }) => i.id === itemA),
+      ).toMatchObject({ alocados: [], horasConsumidas: '1.000000' });
+    });
+
+    it('o pendente dela em outro item, ou o de outra pessoa neste, não trava', async () => {
+      await alocar(itemD, ids['Carla Dias']).expect(201);
+      await alocar(itemA, ids['Bruno Lima']).expect(201);
+      await lancamento('pendente', { itemOsId: itemD });
+      await lancamento('pendente', { pessoaId: ids['Bruno Lima'] });
+      await remover(itemA, ids['Carla Dias']).expect(204);
+      expect(await total()).toBe(2);
+    });
   });
 });

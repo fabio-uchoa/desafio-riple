@@ -48,6 +48,8 @@ export interface Lancamento {
   alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
+  /** A pessoa ainda está alocada em algum item da OS. Sem isso, ela não abre a OS (DN-28). */
+  alocadoNaOs: boolean;
   perfil: string;
   /** O período do lançamento já fechou para a OS: nada muda nele (RN-44). */
   periodoFechado: boolean;
@@ -167,6 +169,9 @@ export class ApontamentosService {
               alt.alteracao,
               a.item_os_id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
+              EXISTS (
+                SELECT 1 FROM alocacoes al JOIN itens_os x ON x.id = al.item_os_id
+                 WHERE x.os_id = o.id AND al.pessoa_id = a.pessoa_id) AS "alocadoNaOs",
               ic.perfil,
               ${PERIODO_FECHADO} AS "periodoFechado"
          FROM apontamentos a
@@ -440,16 +445,18 @@ export class ApontamentosService {
     // 2. A trava da pessoa serializa os horários e a soma do dia.
     await this.travarPessoa(m, pessoaId);
 
-    // 3. RN-19
-    const alocada: unknown[] = await m.query(
-      'SELECT 1 FROM alocacoes WHERE item_os_id = $1 AND pessoa_id = $2',
-      [e.itemOsId, pessoaId],
-    );
-    if (alocada.length === 0) {
-      throw new ErroRegra(
-        'AP_SEM_ALOCACAO',
-        'Só quem está alocado no item pode lançar horas nele.',
+    // 3. RN-19. Sem trocar de item não confere: quem lançou pode já ter saído dele (DN-41).
+    if (proprio?.itemOsId !== e.itemOsId) {
+      const alocada: unknown[] = await m.query(
+        'SELECT 1 FROM alocacoes WHERE item_os_id = $1 AND pessoa_id = $2',
+        [e.itemOsId, pessoaId],
       );
+      if (alocada.length === 0) {
+        throw new ErroRegra(
+          'AP_SEM_ALOCACAO',
+          'Só quem está alocado no item pode lançar horas nele.',
+        );
+      }
     }
 
     // 4. RN-23, DN-18

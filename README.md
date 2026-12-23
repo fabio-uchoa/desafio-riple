@@ -116,7 +116,7 @@ Os períodos de fechamento também vêm do seed: 13, de 21/12/2025 a 20/01/2027.
 | `/ordens-servico` | Lê a conta das OS ativas e suspensas (horas alocadas − consumidas = saldo). Na tabela, 20 OS por página, filtra por situação e por projeto, busca pelo número e vê vigência com o prazo decorrido, horas, saldo e valor |
 | `/ordens-servico/nova` | Cria a OS: número, processo SEI, contrato, projeto, ESP, unidade, vigência e os itens do contrato com as horas. A tela mostra as horas disponíveis no contrato e o saldo da ESP |
 | `/ordens-servico/:id` | Lê a conta da OS e quantos dias faltam para o fim da vigência, compara o prazo decorrido com as horas consumidas, vê as horas de cada item, a parte que a OS ocupa no contrato e na ESP, os vínculos e os itens. Suspende, reativa, conclui ou cancela a OS, e aloca ou remove pessoas em cada item |
-| `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas, contrato, projeto e ESP ficam travados |
+| `/ordens-servico/:id/editar` | Muda os dados e os itens da OS. Com pessoas alocadas ou horas lançadas, contrato, projeto e ESP ficam travados |
 | `/apontamentos` | O ATE lança as horas do dia (data, item da OS, entrada, saída e atividade), e vê a conta com o desconto do almoço e quanto ainda cabe no item. Confere o mês com a situação de cada lançamento, vê quem alterou e por quê, e exclui o recusado |
 | `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
@@ -182,7 +182,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `PATCH /api/ordens-servico/:id/situacao` | Muda a situação (ativa, suspensa, concluída, cancelada) |
 | `GET /api/ordens-servico/:id/pessoas-elegiveis` | Pessoas que podem ser alocadas na OS |
 | `POST /api/ordens-servico/:id/itens/:itemOsId/alocacoes` | Aloca uma pessoa num item |
-| `DELETE /api/ordens-servico/:id/itens/:itemOsId/alocacoes/:pessoaId` | Remove a alocação |
+| `DELETE /api/ordens-servico/:id/itens/:itemOsId/alocacoes/:pessoaId` | Remove a alocação. Com lançamento pendente da pessoa no item, responde `OS_PESSOA_COM_PENDENTES` |
 | `GET /api/apontamentos/itens` | Itens de OS ativa onde a pessoa da conta está alocada, com o saldo de cada um (`apontamento:lancar`) |
 | `GET /api/apontamentos?mes=AAAA-MM` | Lançamentos do mês da pessoa da conta, com totais por situação (`apontamento:lancar`) |
 | `POST /api/apontamentos` | Lança horas num item, com `entrada` e `saida` em HH:MM; o servidor calcula os minutos e desconta 1 h de almoço acima de 6 h (`apontamento:lancar`) |

@@ -86,11 +86,15 @@
 
     <fieldset class="grupo">
       <legend>Vínculos</legend>
-      @if (travado()) {
+      @if (trava(); as motivo) {
         <!-- DN-07: o motivo da trava fica ao lado dos campos travados e entra na descrição deles. -->
-        <p class="grupo__descricao" id="ajuda-alocados">
-          Há pessoas alocadas nesta OS. Para trocar contrato, projeto ou ESP, remova as alocações
-          antes.
+        <p class="grupo__descricao" id="ajuda-trava">
+          @if (motivo === 'horas') {
+            Esta OS já tem horas lançadas, por isso contrato, projeto e ESP não podem mudar.
+          } @else {
+            Há pessoas alocadas nesta OS. Para trocar contrato, projeto ou ESP, remova as alocações
+            antes.
+          }
         </p>
       }
       <div class="grupo__corpo">

@@ -54,6 +54,7 @@ const MES: LancamentosDoMes = {
       alteracao: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
+      alocadoNaOs: true,
       perfil: 'Analista de Sistemas',
       periodoFechado: false,
     },
@@ -73,6 +74,7 @@ const MES: LancamentosDoMes = {
       },
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
+      alocadoNaOs: true,
       perfil: 'Analista de Sistemas',
       periodoFechado: false,
     },
@@ -88,6 +90,7 @@ const MES: LancamentosDoMes = {
       alteracao: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
+      alocadoNaOs: true,
       perfil: 'Analista de Sistemas',
       periodoFechado: false,
     },
@@ -198,6 +201,18 @@ describe('Lancamentos', () => {
     expect(links[0].textContent?.trim()).toBe('2/2026');
     expect(links[0].getAttribute('aria-label')).toBe('Abrir a OS 2/2026');
     expect(el.querySelector('.mes__item')?.textContent).toContain('2/2026 · Analista de Sistemas');
+  });
+
+  it('depois que a pessoa sai da OS, o número fica sem o link, que não abriria', async () => {
+    const [pendente, aprovado, recusado] = MES.lancamentos;
+    await montar(ITENS, {
+      ...MES,
+      lancamentos: [pendente, { ...aprovado, alocadoNaOs: false }, recusado],
+    });
+    const [comLink, semLink] = linhas().map((l) => l.querySelector('.mes__item'));
+    expect(comLink?.querySelector('a')).not.toBeNull();
+    expect(semLink?.querySelector('a')).toBeNull();
+    expect(semLink?.textContent?.replace(/\s+/g, ' ')).toContain('2/2026 · Analista de Sistemas');
   });
 
   it('mostra os três lançamentos com situação e o motivo do recusado', async () => {
