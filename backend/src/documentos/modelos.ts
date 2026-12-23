@@ -25,6 +25,17 @@ export interface Identificacao {
   processoSei: string;
 }
 
+/** Só a parte de `d` que o documento guarda: a OS ainda pode ser editada depois. */
+export const identificacaoDe = (d: Identificacao): Identificacao => ({
+  os: d.os,
+  projeto: d.projeto,
+  cliente: d.cliente,
+  contrato: d.contrato,
+  fornecedor: d.fornecedor,
+  unidade: d.unidade,
+  processoSei: d.processoSei,
+});
+
 /** A OS num período fechado: o que os dois documentos dizem dela. */
 export interface DadosDoPeriodo extends Identificacao {
   /** `inicio` e `fim` em AAAA-MM-DD, inclusivas. */

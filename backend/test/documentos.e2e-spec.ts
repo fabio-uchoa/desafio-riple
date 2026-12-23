@@ -190,6 +190,13 @@ describe('Documentos do período (e2e)', () => {
   }
   const semHora = (texto: string) =>
     texto.replace(/gerado em .*/, 'gerado em ...');
+  /** Com o período fechado, a OS ainda muda de número, de processo SEI e de unidade. */
+  const editarOs = () =>
+    ds.query(
+      `UPDATE ordens_servico SET numero = '99/2026', processo_sei = '359.99999999/2026-99'
+        WHERE id = $1`,
+      [os2],
+    );
 
   describe('relatório de horas', () => {
     it('nenhum documento existe com a OS aberta no período', async () => {
@@ -356,6 +363,28 @@ describe('Documentos do período (e2e)', () => {
         'DO_ALTERADO_AGORA',
       ]);
       expect((await paraGestor()).etapa).toBe('horas_a_validar');
+    });
+
+    it('o relatório disponibilizado não muda se a OS for editada; o seguinte sai com os dados novos', async () => {
+      const id = await ate('horas_a_validar');
+      const recebido = await baixar(doFornecedor('relatorio-de-horas'), alfa);
+      const { relatorio } = await paraFornecedor();
+      await editarOs();
+      for (const [rota, quem] of [
+        [doFornecedor('relatorio-de-horas'), alfa],
+        [doGestor('relatorio-de-horas'), ana],
+      ]) {
+        const { texto } = await baixar(rota, quem);
+        expect(semHora(texto)).toBe(semHora(recebido.texto));
+      }
+
+      await responderRelatorio(relatorio!.id, REJEITADO).expect(204);
+      const conferido = await baixar(doGestor('relatorio-de-horas'));
+      expect(conferido.texto).toContain('OS 99/2026');
+      expect(conferido.texto).toContain('359.99999999/2026-99');
+      await disponibilizar(id).expect(204);
+      const seguinte = await baixar(doFornecedor('relatorio-de-horas'), alfa);
+      expect(semHora(seguinte.texto)).toBe(semHora(conferido.texto));
     });
 
     it('só disponibiliza o fechamento que a tela mostrou', async () => {
@@ -638,11 +667,7 @@ describe('Documentos do período (e2e)', () => {
     it('sai com os dados da OS de quando foi emitido, mesmo que ela seja editada depois', async () => {
       const id = await ate('termo_a_assinar');
       const emitido = await baixar(doGestor('termo'));
-      await ds.query(
-        `UPDATE ordens_servico SET numero = '99/2026', processo_sei = '359.99999999/2026-99'
-          WHERE id = $1`,
-        [os2],
-      );
+      await editarOs();
       const depois = await baixar(doGestor('termo'));
       expect(semHora(depois.texto)).toBe(semHora(emitido.texto));
 

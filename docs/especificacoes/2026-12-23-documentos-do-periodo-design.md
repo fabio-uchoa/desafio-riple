@@ -52,6 +52,7 @@ O relatório e o termo não são guardados: são montados a cada download, com o
 - Quem responde, responde ao documento que viu. Se o relatório foi disponibilizado de novo ou o RST foi trocado, nada é gravado (`DO_ALTERADO_AGORA`).
 - Rejeitar exige motivo (`DO_MOTIVO_OBRIGATORIO`).
 - O RST precisa ser um PDF (`RST_NAO_E_PDF`) de até 10 MB.
+- O relatório de horas sai com o número, o processo SEI e a unidade que a OS tinha quando ele foi disponibilizado. Editar a OS depois não muda o que o fornecedor recebeu; se ele rejeitar, o próximo sai com os dados novos.
 - Um termo por fechamento. O gestor corrige quantas vezes precisar até assinar.
 - Emitir e disponibilizar valem para o fechamento que a tela mostrou (`FE_ALTERADO_AGORA`); corrigir e assinar, também para a versão do termo (`TA_ALTERADO_AGORA`).
 - A versão conta por OS e período e continua quando ela é fechada de novo: dois termos nunca têm o mesmo número.
@@ -66,7 +67,7 @@ Fechar, reabrir e cada passo dos documentos seguram a mesma trava da OS: dois pe
 
 Três tabelas, cada uma com uma linha por fechamento:
 
-- `relatorios_horas`: quem disponibilizou e quando, e a resposta do fornecedor (aprovado ou não, motivo, quem e quando).
+- `relatorios_horas`: os dados da OS de quando ele foi disponibilizado, quem disponibilizou e quando, e a resposta do fornecedor (aprovado ou não, motivo, quem e quando).
 - `relatorios_servicos`: o RST, com o nome e o conteúdo do arquivo, quem enviou e quando, e a resposta do gestor.
 - `termos_aceite`: o que o gestor preencheu, a versão, os dados da OS na emissão, quem emitiu e quem assinou. Horas e valor não se repetem aqui: vêm do fechamento.
 

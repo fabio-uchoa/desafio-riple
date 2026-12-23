@@ -21,11 +21,14 @@ export class DocumentosDoPeriodo1766480000000 implements MigrationInterface {
   name = 'DocumentosDoPeriodo1766480000000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
-    // O PDF do relatório não é guardado: sai do fechamento, que não muda.
+    // O PDF do relatório não é guardado: as horas e o valor saem do fechamento, que não muda.
+    // `identificacao` guarda o número, o processo SEI e a unidade da OS de quando o relatório foi
+    // disponibilizado: ela ainda pode ser editada.
     await queryRunner.query(`
       CREATE TABLE relatorios_horas (
         fechamento_id uuid PRIMARY KEY REFERENCES fechamentos (id),
         id uuid NOT NULL DEFAULT gen_random_uuid(),
+        identificacao jsonb NOT NULL,
         disponibilizado_por uuid NOT NULL REFERENCES pessoas (id),
         disponibilizado_em timestamptz NOT NULL DEFAULT clock_timestamp(),
         ${resposta('relatorios_horas', 'usuarios')}
@@ -44,8 +47,7 @@ export class DocumentosDoPeriodo1766480000000 implements MigrationInterface {
       )`);
 
     // `versao` conta por OS e período, para o termo do fechamento seguinte não repetir o número.
-    // Horas e valor não se repetem aqui; vêm do fechamento. `identificacao` guarda o número, o
-    // processo SEI e a unidade da OS de quando o termo foi emitido: ela ainda pode ser editada.
+    // Horas e valor não se repetem aqui; vêm do fechamento. A `identificacao` é a da emissão.
     await queryRunner.query(`
       CREATE TABLE termos_aceite (
         fechamento_id uuid PRIMARY KEY REFERENCES fechamentos (id),

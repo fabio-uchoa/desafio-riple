@@ -372,7 +372,11 @@ describe('Migration da cadeia (e2e)', () => {
           const { invalidas, valida } = respostas(conta);
           await conferir(
             'relatorios_horas',
-            { fechamento_id: f, disponibilizado_por: gestor },
+            {
+              fechamento_id: f,
+              identificacao: '{}',
+              disponibilizado_por: gestor,
+            },
             invalidas,
             valida,
           );

@@ -6,7 +6,7 @@ import { travarOs } from '../fechamento/fechamento.service.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { DocumentosService, naoFechada } from './documentos.service.js';
 import type { EntradaResposta, EntradaTermo } from './dto.js';
-import type { Identificacao } from './modelos.js';
+import { identificacaoDe } from './modelos.js';
 import { simboloSemDesenho } from './pdf.js';
 import { lerRst, type ArquivoRecebido } from './rst.js';
 import {
@@ -54,12 +54,15 @@ export class PassosService {
       ['horas_a_disponibilizar'],
       async (m, numero) => {
         exigirFechamentoVisto(fechamentoId, visto, numero);
+        const dados = await this.documentos.dados(fechamentoId, m);
         await m.query(
-          `INSERT INTO relatorios_horas (fechamento_id, disponibilizado_por) VALUES ($1, $2)
+          `INSERT INTO relatorios_horas (fechamento_id, disponibilizado_por, identificacao)
+           VALUES ($1, $2, $3)
            ON CONFLICT (fechamento_id) DO UPDATE
               SET id = gen_random_uuid(), disponibilizado_por = EXCLUDED.disponibilizado_por,
+                  identificacao = EXCLUDED.identificacao,
                   disponibilizado_em = clock_timestamp(), ${SEM_RESPOSTA}`,
-          [fechamentoId, g.id],
+          [fechamentoId, g.id, identificacaoDe(dados)],
         );
       },
     );
@@ -133,16 +136,7 @@ export class PassosService {
         const objeto = exigirTexto(entrada.objeto, 'O objeto dos serviços');
         const entregas = exigirTexto(entrada.entregas, 'O texto das entregas');
         exigirDesenho(entrada.local, 'O local');
-        const d = await this.documentos.dados(fechamentoId, m);
-        const identificacao: Identificacao = {
-          os: d.os,
-          projeto: d.projeto,
-          cliente: d.cliente,
-          contrato: d.contrato,
-          fornecedor: d.fornecedor,
-          unidade: d.unidade,
-          processoSei: d.processoSei,
-        };
+        const dados = await this.documentos.dados(fechamentoId, m);
         const [{ versao }]: { versao: number }[] = await m.query(
           `INSERT INTO termos_aceite
              (versao, fechamento_id, tipo, data_emissao, data_entrega, objeto, entregas,
@@ -171,7 +165,7 @@ export class PassosService {
             entrada.indiceAtraso,
             entrada.local,
             g.id,
-            identificacao,
+            identificacaoDe(dados),
           ],
         );
         return { versao };

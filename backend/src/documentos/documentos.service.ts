@@ -122,8 +122,23 @@ export class DocumentosService {
     };
   }
 
+  /**
+   * Com o fornecedor, o relatório traz a OS de quando foi disponibilizado: o que ele aprova não muda
+   * mais. Antes disso e depois de rejeitado, traz a de agora, para o gestor conferir o que vai mandar.
+   */
   async relatorio(fechamentoId: string): Promise<Arquivo> {
-    const dados = await this.dados(fechamentoId);
+    const [atuais, enviados]: [
+      DadosDoPeriodo,
+      Pick<TermoGravado, 'identificacao'>[],
+    ] = await Promise.all([
+      this.dados(fechamentoId),
+      this.ds.query(
+        `SELECT identificacao FROM relatorios_horas
+          WHERE fechamento_id = $1 AND aprovado IS NOT FALSE`,
+        [fechamentoId],
+      ),
+    ]);
+    const dados = { ...atuais, ...enviados[0]?.identificacao };
     const itens = await this.itens(dados);
     return {
       nome: nomeDoArquivo('relatorio-de-horas', dados),
