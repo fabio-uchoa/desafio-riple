@@ -21,7 +21,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { Subject, catchError, of, switchMap } from 'rxjs';
+import { Subject, catchError, merge, of, switchMap } from 'rxjs';
 import { codigoDeErro, mensagemDeErro } from '../../erro-api';
 import { formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
@@ -39,7 +39,7 @@ import {
   mensagemDoCampo,
   saidaValida,
 } from '../campos-lancamento';
-import { Bloco, calcularJornada, contaDaJornada } from '../jornada';
+import { Bloco, calcularJornada, contaDaJornada, terminaNoDiaSeguinte } from '../jornada';
 
 type NomeCampo = CampoLancamento | 'justificativa';
 
@@ -80,6 +80,7 @@ export class EdicaoLancamento implements OnInit {
     itemOsId: this.texto(Validators.required),
     entrada: this.texto(Validators.required),
     saida: this.texto(saidaValida),
+    saidaNoDiaSeguinte: new FormControl(false, { nonNullable: true }),
     atividade: this.texto(atividadeValida),
     justificativa: this.texto(justificativaValida),
   });
@@ -109,8 +110,13 @@ export class EdicaoLancamento implements OnInit {
   });
 
   protected readonly conta = computed(() => {
-    const { entrada, saida } = this.valores();
-    const jornada = calcularJornada(entrada ?? '', saida ?? '', this.outrosDoDia());
+    const { entrada, saida, saidaNoDiaSeguinte } = this.valores();
+    const jornada = calcularJornada(
+      entrada ?? '',
+      saida ?? '',
+      this.outrosDoDia(),
+      saidaNoDiaSeguinte,
+    );
     return jornada ? contaDaJornada(jornada) : '';
   });
 
@@ -129,8 +135,11 @@ export class EdicaoLancamento implements OnInit {
   protected readonly minimo = JUSTIFICATIVA_MIN;
 
   constructor() {
-    // O erro da saída depende da entrada: mudou uma, a outra é conferida de novo.
-    this.form.controls.entrada.valueChanges
+    // O erro da saída depende da entrada e do dia: mudou um deles, ela é conferida de novo.
+    merge(
+      this.form.controls.entrada.valueChanges,
+      this.form.controls.saidaNoDiaSeguinte.valueChanges,
+    )
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.saida.updateValueAndValidity());
     this.pedidosDia
@@ -156,6 +165,7 @@ export class EdicaoLancamento implements OnInit {
       itemOsId: l.itemOsId,
       entrada: l.entrada ?? '',
       saida: l.saida ?? '',
+      saidaNoDiaSeguinte: terminaNoDiaSeguinte(l),
       atividade: l.atividade,
     });
     this.carregarItens();

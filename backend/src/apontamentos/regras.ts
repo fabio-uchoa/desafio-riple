@@ -4,13 +4,17 @@ export const LIMITE_MINUTOS_DIA = 1200;
 /** RN-34: com mais de 6 h no dia, 1 h é de almoço. */
 const LIMITE_SEM_ALMOCO = 360;
 const MINUTOS_ALMOCO = 60;
+const MINUTOS_DO_DIA = 1440;
 
 function minutosDoDia(hora: string): number {
   const [h, m] = hora.split(':').map(Number);
   return h * 60 + m;
 }
 
-/** Um lançamento do dia: horários HH:MM, a saída depois da entrada, e o almoço já descontado dele. */
+/**
+ * Um lançamento do dia: horários HH:MM e o almoço já descontado dele. A saída menor que a entrada é
+ * no dia seguinte (DN-25), e o lançamento inteiro é do dia em que começou.
+ */
 export interface Bloco {
   entrada: string;
   saida: string;
@@ -19,7 +23,14 @@ export interface Bloco {
 
 /** Minutos entre a entrada e a saída, com o almoço dentro. */
 export const duracao = (b: Pick<Bloco, 'entrada' | 'saida'>): number =>
-  minutosDoDia(b.saida) - minutosDoDia(b.entrada);
+  minutosDoDia(b.saida) -
+  minutosDoDia(b.entrada) +
+  (terminaNoDiaSeguinte(b) ? MINUTOS_DO_DIA : 0);
+
+/** No formato HH:MM, a ordem do texto é a do relógio. */
+export const terminaNoDiaSeguinte = (
+  b: Pick<Bloco, 'entrada' | 'saida'>,
+): boolean => b.saida < b.entrada;
 
 /**
  * Minutos de almoço a descontar do dia inteiro, uma vez só (DN-24). Até 6 h somadas, nenhum. Acima
@@ -38,7 +49,12 @@ export function almocoDoDia(
   );
   const intervalos = emOrdem
     .slice(1)
-    .map((b, i) => minutosDoDia(b.entrada) - minutosDoDia(emOrdem[i].saida));
+    .map(
+      (b, i) =>
+        minutosDoDia(b.entrada) -
+        minutosDoDia(emOrdem[i].entrada) -
+        duracao(emOrdem[i]),
+    );
   return Math.max(0, MINUTOS_ALMOCO - Math.max(0, ...intervalos));
 }
 
@@ -62,6 +78,10 @@ export function formatarMinutos(minutos: number): string {
   const resto = minutos % 60;
   return `${horas}:${String(resto).padStart(2, '0')}`;
 }
+
+/** "08:00 às 17:00" ou "22:00 às 02:00 do dia seguinte", para mensagens. */
+export const formatarHorario = (b: Pick<Bloco, 'entrada' | 'saida'>): string =>
+  `${b.entrada} às ${b.saida}${terminaNoDiaSeguinte(b) ? ' do dia seguinte' : ''}`;
 
 /** Data AAAA-MM-DD como dd/mm/aaaa, para mensagens. */
 export function formatarDataBr(data: string): string {

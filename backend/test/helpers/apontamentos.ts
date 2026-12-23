@@ -28,7 +28,8 @@ export async function inserirApontamento(
        (pessoa_id, item_os_id, data, minutos, atividade, situacao, motivo_recusa, decidido_por, hora_entrada, hora_saida, decidido_em,
         almoco_minutos)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${decidido ? 'now()' : 'NULL'},
-             COALESCE(extract(epoch FROM $10::time - $9::time)::int / 60 - $4::int, 0))
+             COALESCE(extract(epoch FROM $10::time - $9::time)::int / 60
+                      + CASE WHEN $10::time < $9::time THEN 1440 ELSE 0 END - $4::int, 0))
      RETURNING id`,
     [
       a.pessoaId,

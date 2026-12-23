@@ -57,6 +57,7 @@ export interface EntradaLancamento {
   /** `HH:MM`; o servidor calcula os minutos. */
   entrada: string;
   saida: string;
+  saidaNoDiaSeguinte: boolean;
   atividade: string;
 }
 

@@ -22,6 +22,7 @@ describe('ApontamentosApi', () => {
     data: '2026-12-22',
     entrada: '08:00',
     saida: '16:30',
+    saidaNoDiaSeguinte: false,
     atividade: 'Ajuste no relatório',
   };
 
@@ -108,6 +109,7 @@ describe('AprovacaoApi', () => {
       data: '2026-12-22',
       entrada: '08:00',
       saida: '16:30',
+      saidaNoDiaSeguinte: false,
       atividade: 'Ajuste no relatório',
       justificativa: 'Saída corrigida conforme a portaria',
       versao: 1,

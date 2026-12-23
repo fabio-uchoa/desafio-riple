@@ -270,6 +270,7 @@ describe('Lancamentos', () => {
       data: '2026-12-22',
       entrada: '08:00',
       saida: '16:30',
+      saidaNoDiaSeguinte: false,
       atividade: 'Ajuste no relatório',
     });
     req.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
@@ -317,6 +318,42 @@ describe('Lancamentos', () => {
     expect(conta()).toBe('4:00, sem desconto de almoço');
   });
 
+  it('saída no dia seguinte: a conta passa da meia-noite, e a marca some depois de lançar', async () => {
+    await montar();
+    const marca = () => campo<HTMLInputElement>('input[formControlName="saidaNoDiaSeguinte"]');
+    escolher('#campo-item', 'i1');
+    digitar('#campo-entrada', '22:00');
+    digitar('#campo-saida', '02:00');
+    digitar('#campo-atividade', 'Implantação');
+    botao('Lançar').click();
+    await atualizar();
+    expect(campo('#erro-saida').textContent).toContain('Virou a noite? Marque abaixo.');
+    marca().click();
+    await atualizar();
+    expect(el.querySelector('#erro-saida')).toBeNull();
+    expect(campo('#conta-horas').textContent).toContain('4:00, sem desconto de almoço');
+
+    digitar('#campo-saida', '23:00');
+    await atualizar();
+    expect(campo('#erro-saida').textContent).toContain('são 24 horas ou mais');
+
+    digitar('#campo-saida', '02:00');
+    botao('Lançar').click();
+    await atualizar();
+    const pedido = http.expectOne((r) => r.url === '/api/apontamentos' && r.method === 'POST');
+    expect(pedido.request.body).toMatchObject({
+      entrada: '22:00',
+      saida: '02:00',
+      saidaNoDiaSeguinte: true,
+    });
+    pedido.flush({ id: 'novo' }, { status: 201, statusText: 'Created' });
+    await atualizar();
+    pedidoDoMes('2026-12').flush(MES);
+    pedidoDosItens().flush(ITENS);
+    await atualizar();
+    expect(marca().checked).toBe(false);
+  });
+
   it('horário vazio, invertido ou acima de 20 h mostra o erro e nada é enviado', async () => {
     await montar();
     escolher('#campo-item', 'i1');
@@ -333,7 +370,7 @@ describe('Lancamentos', () => {
     await atualizar();
     expect(el.querySelector('#erro-entrada')).toBeNull();
     expect(campo('#erro-saida').textContent).toContain(
-      'A saída precisa ser depois da entrada, no mesmo dia.',
+      'A saída precisa ser depois da entrada. Virou a noite? Marque abaixo.',
     );
     expect(campo('#campo-saida').getAttribute('aria-invalid')).toBe('true');
 

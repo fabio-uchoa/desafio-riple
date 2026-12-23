@@ -6,6 +6,7 @@ import { inserirApontamento } from './helpers/apontamentos.js';
 import { PapeisDeExemplo1766440000000 } from '../src/database/migrations/1766440000000-papeis-de-exemplo.js';
 import { PeriodosFechados1766490000000 } from '../src/database/migrations/1766490000000-periodos-fechados.js';
 import { RetiraRstEnviadoPorEngano1766500000000 } from '../src/database/migrations/1766500000000-retira-rst-enviado-por-engano.js';
+import { SaidaNoDiaSeguinte1766520000000 } from '../src/database/migrations/1766520000000-saida-no-dia-seguinte.js';
 import { AlmocoDoDia1766510000000 } from '../src/database/migrations/1766510000000-almoco-do-dia.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -249,9 +250,13 @@ describe('Migration da cadeia (e2e)', () => {
       const antes = await minutos();
       const qr = ds.createQueryRunner();
       const migration = new AlmocoDoDia1766510000000();
+      // A mais nova é desfeita antes, como na linha de comando.
+      const maisNova = new SaidaNoDiaSeguinte1766520000000();
       try {
+        await maisNova.down(qr);
         await migration.down(qr);
         await migration.up(qr);
+        await maisNova.up(qr);
       } finally {
         await qr.release();
       }
@@ -265,6 +270,39 @@ describe('Migration da cadeia (e2e)', () => {
         { minutos: 90, almoco: 0 },
         { minutos: 480, almoco: 60 },
       ]);
+    });
+
+    it('desfazer a saída no dia seguinte tira só o horário que vira o dia', async () => {
+      const c = await cenario();
+      const base = { pessoaId: c.pessoa, itemOsId: c.item, data: '2026-03-10' };
+      await inserirApontamento(ds, {
+        ...base,
+        entrada: '08:00',
+        saida: '10:00',
+        minutos: 120,
+      });
+      await inserirApontamento(ds, {
+        ...base,
+        entrada: '22:00',
+        saida: '02:00',
+        minutos: 240,
+      });
+      const lancados = () =>
+        ds.query(
+          'SELECT hora_entrada AS entrada, hora_saida AS saida, minutos FROM apontamentos ORDER BY minutos',
+        );
+      const qr = ds.createQueryRunner();
+      const migration = new SaidaNoDiaSeguinte1766520000000();
+      try {
+        await migration.down(qr);
+        expect(await lancados()).toEqual([
+          { entrada: '08:00:00', saida: '10:00:00', minutos: 120 },
+          { entrada: null, saida: null, minutos: 240 },
+        ]);
+      } finally {
+        await migration.up(qr);
+        await qr.release();
+      }
     });
 
     it('recusa recusado sem motivo', async () => {

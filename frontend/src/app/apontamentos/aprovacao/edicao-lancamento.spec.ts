@@ -166,6 +166,7 @@ describe('EdicaoLancamento', () => {
       data: '2026-12-22',
       entrada: '08:00',
       saida: '17:00',
+      saidaNoDiaSeguinte: false,
       atividade: 'Ajuste no relatório de horas',
       justificativa: MOTIVO,
       versao: 1,
@@ -214,13 +215,25 @@ describe('EdicaoLancamento', () => {
     http.expectNone((r) => r.method === 'PUT');
   });
 
+  it('o lançamento que vira a noite abre com a marca, e salva com ela', async () => {
+    await montar({ ...LANCAMENTO, entrada: '22:00', saida: '02:00', minutos: 240, almoco: 0 });
+    expect(campo('input[type="checkbox"]').checked).toBe(true);
+    expect(texto(el)).toContain('4:00, sem desconto de almoço');
+    preencher('#edicao-saida', '03:00');
+    preencher('#edicao-justificativa', MOTIVO);
+    await salvar();
+    const pedido = pedidoDeSalvar();
+    expect(pedido.request.body).toMatchObject({ saida: '03:00', saidaNoDiaSeguinte: true });
+    pedido.flush({ id: 'a1' });
+  });
+
   it('a saída até a entrada mostra o erro, que some ao corrigir a entrada', async () => {
     await montar();
     preencher('#edicao-entrada', '17:00');
     preencher('#edicao-justificativa', MOTIVO);
     await salvar();
     expect(texto(campo('#erro-edicao-saida'))).toBe(
-      'A saída precisa ser depois da entrada, no mesmo dia.',
+      'A saída precisa ser depois da entrada. Virou a noite? Marque abaixo.',
     );
     preencher('#edicao-entrada', '08:00');
     await atualizar();
