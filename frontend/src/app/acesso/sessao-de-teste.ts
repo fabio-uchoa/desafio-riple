@@ -16,7 +16,7 @@ export const GESTOR: Conta = {
   nome: 'Ana Souza',
   email: 'gestor@exemplo.test',
   perfis: ['gestor'],
-  permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar'],
+  permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar', 'periodo:fechar'],
   unidade: { id: 'un-ti', nome: 'Diretoria de Tecnologia' },
 };
 
@@ -34,6 +34,16 @@ export const FORNECEDOR: Conta = {
   nome: 'Conta do Fornecedor',
   email: 'fornecedor@exemplo.test',
   perfis: ['gestor_fornecedor'],
+  permissoes: ['periodo:consultar_fornecedor'],
+  unidade: null,
+};
+
+/** Uma conta que entra, mas ainda não recebeu perfil. */
+export const SEM_PERFIL: Conta = {
+  id: 'u-sem-perfil',
+  nome: 'Conta sem Perfil',
+  email: 'sem-perfil@exemplo.test',
+  perfis: [],
   permissoes: [],
   unidade: null,
 };

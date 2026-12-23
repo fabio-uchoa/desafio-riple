@@ -15,6 +15,7 @@ const conta = (
   email: 'conta@exemplo.test',
   ativo: true,
   pessoaId,
+  fornecedorId: null,
   perfis,
 });
 

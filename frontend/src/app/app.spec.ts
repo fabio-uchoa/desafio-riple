@@ -82,16 +82,22 @@ describe('App', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  it('gestor vê Ordens de serviço, Aprovação e Situação dos serviços', async () => {
+  it('gestor vê Ordens de serviço, Aprovação, Fechamento e Situação dos serviços', async () => {
     await configurar([comSessao(GESTOR)]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
-    expect(textos(el)).toEqual(['Ordens de serviço', 'Aprovação', 'Situação dos serviços']);
+    expect(textos(el)).toEqual([
+      'Ordens de serviço',
+      'Aprovação',
+      'Fechamento',
+      'Situação dos serviços',
+    ]);
     expect([...el.querySelectorAll('.casco__nav a')].map((a) => a.getAttribute('href'))).toEqual([
       '/ordens-servico',
       '/aprovacao',
+      '/fechamento',
       '/',
     ]);
   });
@@ -297,7 +303,8 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.casco__link')];
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Situação dos serviços']);
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Períodos', 'Situação dos serviços']);
+    expect(links[0].getAttribute('href')).toBe('/fornecedor');
     TestBed.inject(HttpTestingController).verify();
   });
 });

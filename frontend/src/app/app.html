@@ -32,6 +32,24 @@
           >Aprovação</a
         >
       }
+      @if (fechaPeriodo()) {
+        <a
+          class="casco__link"
+          routerLink="/fechamento"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          >Fechamento</a
+        >
+      }
+      @if (acompanhaPeriodos()) {
+        <a
+          class="casco__link"
+          routerLink="/fornecedor"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          >Períodos</a
+        >
+      }
       <a
         class="casco__link"
         routerLink="/"

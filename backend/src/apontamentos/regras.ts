@@ -1,9 +1,6 @@
 /** DN-11: soma máxima, em minutos, que uma pessoa lança num dia. */
 export const LIMITE_MINUTOS_DIA = 1200;
 
-/** RN-40: caracteres que a justificativa do gestor precisa ter, sem contar as pontas. */
-export const JUSTIFICATIVA_MINIMA = 20;
-
 /** RN-34: acima de 6 h entre entrada e saída, desconta 1 h de almoço. */
 const LIMITE_SEM_ALMOCO = 360;
 const MINUTOS_ALMOCO = 60;

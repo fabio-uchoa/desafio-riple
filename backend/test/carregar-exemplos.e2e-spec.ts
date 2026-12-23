@@ -69,6 +69,17 @@ describe('Carga dos exemplos (e2e)', () => {
     expect(pessoa).toBe('Carla Dias');
   });
 
+  it('banco carregado antes do fechamento ganha os períodos, sem exigir a senha', async () => {
+    await carregar(true);
+    await ds.query('DELETE FROM periodos');
+    await ds.query(`UPDATE unidades SET nome = 'Nome mudado na tela'`);
+    const apontamentos = await contar('apontamentos');
+    expect(await carregar(true, PRODUCAO)).toMatch(/períodos/);
+    expect(await contar('periodos')).toBe(13);
+    expect(await contar('apontamentos')).toBe(apontamentos);
+    expect(await contar('unidades', "nome <> 'Nome mudado na tela'")).toBe(0);
+  });
+
   it('em produção, sem SENHA_EXEMPLOS, para antes de mexer no banco', async () => {
     await bancoSemContas();
     await expect(carregar(true, PRODUCAO)).rejects.toThrow(/SENHA_EXEMPLOS/);

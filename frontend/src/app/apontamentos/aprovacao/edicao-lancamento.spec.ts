@@ -21,6 +21,7 @@ const LANCAMENTO: LancamentoDaFila = {
   itemOsId: 'i1',
   os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
   perfil: 'Analista de Sistemas',
+  periodoFechado: false,
 };
 
 const item = (id: string, numero: string, perfil: string, saldo: number): ItemDisponivel => ({

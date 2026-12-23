@@ -1,0 +1,273 @@
+// Fechamento: o seletor do período, a tabela de 6 colunas e o detalhe por item. O que é do app
+// (.folha, .tabela, .confirmacao, .situacao, .alerta) vem de src/styles.
+:host {
+  display: block;
+}
+
+#titulo-fechamento:focus-visible,
+.fechamento__erro:focus-visible {
+  outline: 2px solid var(--cor-acao);
+  outline-offset: 2px;
+}
+
+.fechamento__sub {
+  margin-top: var(--esp-1);
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+.fechamento__periodo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-width: 0;
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+// O resultado da última ação, curto, acima da lista; vazio não ocupa espaço.
+.fechamento__status {
+  font-size: var(--fonte-md);
+  font-weight: 600;
+  color: var(--cor-ativa-texto);
+
+  &:not(:empty) {
+    margin-bottom: var(--esp-4);
+  }
+}
+
+.fechamento__erro {
+  margin-bottom: var(--esp-4);
+}
+
+// ---- A tabela: larguras em %, sem rolagem lateral em nenhuma janela ----
+
+.fechamento__tabela {
+  // Contém o título visualmente oculto e os rótulos dos botões.
+  position: relative;
+  table-layout: fixed;
+
+  th,
+  td {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  th {
+    line-height: 1.2;
+  }
+
+  td {
+    padding-block: 0.625rem;
+    line-height: 1.3;
+  }
+}
+
+.fechamento__col-os {
+  width: 22%;
+}
+
+.fechamento__col-pendentes {
+  width: 13%;
+}
+
+.fechamento__col-horas {
+  width: 13%;
+}
+
+.fechamento__col-valor {
+  width: 15%;
+}
+
+.fechamento__col-situacao {
+  width: 16%;
+}
+
+.fechamento__col-acoes {
+  width: 21%;
+}
+
+.fechamento__col-fornecedor {
+  width: 30%;
+}
+
+.fechamento__col-fechadas {
+  width: 13%;
+}
+
+.fechamento__col-horas-fechadas {
+  width: 15%;
+}
+
+.fechamento__col-valor-fechado {
+  width: 18%;
+}
+
+.fechamento__col-aberto {
+  width: 24%;
+}
+
+.fechamento__fornecedor,
+.fechamento__valor {
+  font-weight: 600;
+}
+
+.fechamento__aberto {
+  color: var(--cor-texto-2);
+}
+
+// 2px para vencer o fio da linha de cima. No celular o fio é do cartão, não de cada célula.
+.linha-fornecedor--total td {
+  border-top: 2px solid var(--cor-texto-3);
+
+  @media (max-width: 48rem) {
+    border-top: 0;
+  }
+}
+
+.fechamento__numero,
+.fechamento__horas {
+  font-size: var(--fonte-xl);
+}
+
+.fechamento__horas {
+  white-space: nowrap;
+}
+
+.tabela small.fechamento__impede {
+  color: var(--cor-atencao-texto);
+}
+
+.fechamento__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+}
+
+.fechamento__acoes .botao[aria-expanded='true'] {
+  border-color: var(--cor-acao);
+  color: var(--cor-acao);
+}
+
+// A linha aberta e a de baixo dela dividem o mesmo fundo.
+.linha-os--aberta td,
+.tabela :is(.linha-confirmacao, .linha-detalhe) td,
+.tabela tbody :is(.linha-confirmacao, .linha-detalhe):hover td {
+  background: var(--cor-linha-hover);
+}
+
+.linha-confirmacao td,
+.linha-detalhe td {
+  height: auto;
+  padding-block: var(--esp-3);
+}
+
+.fechamento__pergunta {
+  flex: 1 1 24rem;
+}
+
+.confirmacao .fechamento__aviso {
+  margin-top: var(--esp-1);
+  font-weight: 400;
+}
+
+// Reabrir: a pergunta, a justificativa e os botões, um embaixo do outro.
+.reabertura > * {
+  flex: 1 1 100%;
+}
+
+.reabertura__campo {
+  max-width: 40rem;
+
+  textarea.campo__controle {
+    min-height: 4.25rem;
+  }
+
+  // .confirmacao dá peso ao texto da pergunta, não ao da ajuda.
+  .campo__ajuda {
+    font-weight: 400;
+  }
+}
+
+// ---- Histórico dos fechamentos reabertos, abaixo dos itens ----
+
+.historico {
+  margin-top: var(--esp-4);
+}
+
+.historico__titulo {
+  font-weight: 600;
+}
+
+.historico__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historico__item {
+  max-width: 40rem;
+  padding: var(--esp-1) 0;
+  border-top: 1px solid var(--cor-fio);
+  color: var(--cor-texto-2);
+}
+
+// ---- Celular: cada OS vira um cartão (tabela empilhada) ----
+
+@media (max-width: 48rem) {
+  .fechamento__periodo {
+    display: grid;
+    gap: var(--esp-1);
+    width: 100%;
+
+    .seletor {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  .fechamento__tabela colgroup {
+    display: none;
+  }
+
+  .linha-fornecedor--total {
+    border-top: 2px solid var(--cor-texto-3);
+  }
+
+  .tabela tr > td {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .tabela td.fechamento__acoes {
+    display: block;
+  }
+
+  .fechamento__botoes {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    padding: var(--esp-2) 0 0;
+
+    .botao {
+      flex: 1 1 0;
+      max-width: 12rem;
+    }
+  }
+
+  // A confirmação e o detalhe não são o título do cartão.
+  .tabela.tabela--empilhada :is(.linha-confirmacao, .linha-detalhe) td:first-child {
+    font-size: var(--fonte-md);
+    font-weight: 400;
+  }
+
+  .linha-os--aberta,
+  .linha-confirmacao,
+  .linha-detalhe {
+    background: var(--cor-linha-hover);
+  }
+
+  .fechamento__pergunta {
+    flex-basis: 100%;
+  }
+}

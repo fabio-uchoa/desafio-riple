@@ -50,7 +50,12 @@ describe('Autenticação (e2e)', () => {
       nome: 'Ana Souza',
       email: 'gestor@exemplo.test',
       perfis: ['gestor'],
-      permissoes: ['apontamento:aprovar', 'os:consultar_todas', 'os:gerenciar'],
+      permissoes: [
+        'apontamento:aprovar',
+        'os:consultar_todas',
+        'os:gerenciar',
+        'periodo:fechar',
+      ],
       unidade: { id: expect.any(String), nome: 'Diretoria de Tecnologia' },
     };
     expect(res.body).toEqual(conta);

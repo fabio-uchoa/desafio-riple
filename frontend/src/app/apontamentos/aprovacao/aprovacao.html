@@ -243,8 +243,8 @@
                         Recusar<span class="visualmente-oculto"> {{ linha.descricao }}</span>
                       </button>
                     }
-                    @if (linha.avisoOs; as aviso) {
-                      <small class="aprovacao__aviso-os">{{ aviso }}</small>
+                    @if (linha.aviso; as aviso) {
+                      <small class="aprovacao__aviso">{{ aviso }}</small>
                     } @else {
                       <button
                         type="button"

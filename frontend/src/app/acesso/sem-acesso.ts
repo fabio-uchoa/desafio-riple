@@ -2,7 +2,13 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Sessao, telaInicial } from './sessao';
 
-/** Aviso para o perfil que ainda não tem telas ou para a página que o perfil não abre. */
+const ROTULOS: Record<string, string> = {
+  '/ordens-servico': 'Ver ordens de serviço',
+  '/apontamentos': 'Ir para Apontamentos',
+  '/fornecedor': 'Ver os períodos',
+};
+
+/** Aviso para a conta que ainda não tem perfil ou para a página que o perfil não abre. */
 @Component({
   selector: 'app-sem-acesso',
   imports: [RouterLink],
@@ -14,13 +20,10 @@ import { Sessao, telaInicial } from './sessao';
         <a class="botao botao--principal" [routerLink]="tela.rota">{{ tela.rotulo }}</a>
       </div>
     } @else {
-      <div class="cabecalho-pagina"><h1>Ainda não há telas para o seu perfil</h1></div>
+      <div class="cabecalho-pagina"><h1>Sua conta ainda não tem telas</h1></div>
       <div class="vazio">
-        <p class="vazio__frase">Você entrou como {{ perfis() }}.</p>
-        <p class="vazio__ensina">
-          Por enquanto o sistema só tem as telas de ordens de serviço, apontamentos e aprovação, que
-          este perfil não acessa.
-        </p>
+        <p class="vazio__frase">Você entrou, mas nenhum perfil foi dado a esta conta.</p>
+        <p class="vazio__ensina">Peça ao administrador um perfil para a conta.</p>
       </div>
     }
   `,
@@ -28,14 +31,11 @@ import { Sessao, telaInicial } from './sessao';
 export class SemAcesso {
   private readonly sessao = inject(Sessao);
   protected readonly perfis = this.sessao.rotuloPerfis;
-  /** A tela inicial do perfil; `null` para o perfil que ainda não tem telas. */
+  /** A tela inicial do perfil; `null` para a conta que ainda não tem perfil. */
   protected readonly inicio = computed(() => {
     const conta = this.sessao.usuario();
     const rota = conta ? telaInicial(conta) : '/sem-acesso';
     if (rota === '/sem-acesso') return null;
-    return {
-      rota,
-      rotulo: rota === '/apontamentos' ? 'Ir para Apontamentos' : 'Ver ordens de serviço',
-    };
+    return { rota, rotulo: ROTULOS[rota] };
   });
 }

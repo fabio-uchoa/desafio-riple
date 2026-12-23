@@ -1,0 +1,146 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1 id="titulo-periodos">Períodos</h1>
+    @if (painel(); as p) {
+      <p class="fechamento__sub">OS dos contratos de {{ p.fornecedor }}</p>
+    }
+  </div>
+  @if (opcoes().length > 0) {
+    <label class="fechamento__periodo">
+      <span>Período</span>
+      <select id="periodo" class="seletor" (change)="endereco.escolher($event)">
+        @for (p of opcoes(); track p.id) {
+          <option [value]="p.id" [selected]="p.id === (endereco.pedido() ?? painel()?.periodo?.id)">
+            {{ p.rotulo }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+</div>
+
+@if (erro(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="carregar()">Tentar de novo</button>
+  </div>
+} @else if (carregando()) {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+} @else if (linhas().length === 0) {
+  <div class="vazio">
+    <p class="vazio__frase">{{ fraseVazia() }}</p>
+  </div>
+} @else {
+  @if (resumo(); as r) {
+    <div class="resumo">
+      <p><strong>Fechado:</strong> {{ r.fechado }}</p>
+      @if (r.aberto) {
+        &ngsp;
+        <p><strong>Em aberto:</strong> {{ r.aberto }}</p>
+      }
+    </div>
+  }
+  <section class="folha" aria-labelledby="titulo-periodos">
+    <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+      <caption class="visualmente-oculto">
+        Ordens de serviço do período com lançamentos aguardando decisão, horas aprovadas, valor e
+        situação
+      </caption>
+      <colgroup>
+        <col class="fornecedor__col-os" />
+        <col class="fornecedor__col-aguardando" />
+        <col class="fornecedor__col-horas" />
+        <col class="fornecedor__col-valor" />
+        <col class="fornecedor__col-situacao" />
+        <col class="fornecedor__col-acoes" />
+      </colgroup>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">OS e projeto</th>
+          <th role="columnheader" scope="col" class="numero">Aguardando decisão</th>
+          <th role="columnheader" scope="col" class="numero">Horas aprovadas</th>
+          <th role="columnheader" scope="col" class="numero">Valor</th>
+          <th role="columnheader" scope="col">Situação</th>
+          <th role="columnheader" scope="col"><span class="visualmente-oculto">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        @for (l of linhas(); track l.id) {
+          <tr class="linha-os" [class.linha-os--aberta]="detalhando() === l.id" role="row">
+            <td role="cell" data-rotulo="OS">
+              <span>
+                <span class="numero-estreito fechamento__numero">{{
+                  l.numero
+                }}</span>&ngsp;<small>{{ l.projeto }}</small>
+              </span>
+            </td>
+            <td role="cell" data-rotulo="Aguardando decisão" class="numero">
+              <span>{{ l.pendentes }}</span>
+            </td>
+            <td role="cell" data-rotulo="Horas aprovadas" class="numero">
+              <span class="numero-estreito fechamento__horas">{{ l.horas }} h</span>
+            </td>
+            <td role="cell" data-rotulo="Valor" class="numero">
+              @if (l.valor) {
+                <span>{{ l.valor }}</span>
+              } @else {
+                <span class="fechamento__aberto">Depois de fechar</span>
+              }
+            </td>
+            <td role="cell" data-rotulo="Situação">
+              <span>
+                <span
+                  class="situacao"
+                  [class.situacao--concluida]="l.fechada"
+                  [class.situacao--ativa]="!l.fechada"
+                  >{{ l.fechada ? 'Fechada' : 'Aberta' }}</span
+                >
+                @if (l.quando) {
+                  &ngsp;<small>{{ l.quando }}</small>
+                }
+              </span>
+            </td>
+            <!-- Sem data-rotulo: no celular o botão diz o que faz. -->
+            <td role="cell" class="fechamento__acoes">
+              <div class="fechamento__botoes">
+                <button
+                  type="button"
+                  class="botao botao--compacto"
+                  [attr.aria-expanded]="detalhando() === l.id"
+                  (click)="alternarDetalhe(l.id)"
+                >
+                  Detalhar<span class="visualmente-oculto"> a OS {{ l.numero }}</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+          @if (detalhando() === l.id) {
+            <tr class="linha-detalhe" role="row">
+              <td colspan="6" role="cell">
+                @if (detalhe(); as d) {
+                  @if (d.erro; as mensagem) {
+                    <div class="alerta alerta--erro" role="alert">
+                      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+                      <button type="button" class="botao" (click)="pedirDetalhe(l.id)">
+                        Tentar de novo
+                      </button>
+                    </div>
+                  } @else {
+                    <app-itens-do-periodo [numero]="l.numero" [itens]="d.dados?.itens ?? []" />
+                  }
+                } @else {
+                  <p aria-busy="true">Carregando...</p>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </section>
+}

@@ -55,6 +55,7 @@ const MES: LancamentosDoMes = {
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
+      periodoFechado: false,
     },
     {
       id: 'l2',
@@ -73,6 +74,7 @@ const MES: LancamentosDoMes = {
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
+      periodoFechado: false,
     },
     {
       id: 'l3',
@@ -87,6 +89,7 @@ const MES: LancamentosDoMes = {
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
+      periodoFechado: false,
     },
   ],
 };
@@ -434,6 +437,16 @@ describe('Lancamentos', () => {
     );
     expect(opcoes).toContain('3/2026 · Desenvolvedor');
     expect(opcoes).not.toContain('2/2026 · Analista de Sistemas');
+  });
+
+  it('recusado de um período fechado não tem Excluir, e a linha diz por quê', async () => {
+    const [pendente, aprovado, recusado] = MES.lancamentos;
+    await montar(ITENS, {
+      ...MES,
+      lancamentos: [pendente, aprovado, { ...recusado, periodoFechado: true }],
+    });
+    expect(() => botao('Excluir', linhas()[2])).toThrow();
+    expect(linhas()[2].textContent).toContain('Período fechado: não dá para excluir.');
   });
 
   it('durante o salvamento, o Excluir das linhas fica desabilitado', async () => {

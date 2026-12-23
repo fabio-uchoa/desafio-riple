@@ -261,7 +261,9 @@
                 </td>
                 <!-- Sem data-rotulo: no celular o botão diz o que faz. -->
                 <td role="cell" class="mes__acoes">
-                  @if (linha.l.situacao === 'recusado') {
+                  @if (linha.l.situacao === 'recusado' && linha.l.periodoFechado) {
+                    <small>Período fechado: não dá para excluir.</small>
+                  } @else if (linha.l.situacao === 'recusado') {
                     <button
                       type="button"
                       class="botao botao--compacto botao--perigo"

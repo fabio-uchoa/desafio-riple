@@ -21,6 +21,10 @@ export class App {
   protected readonly consultaOs = computed(() => this.sessao.pode('os:consultar_todas'));
   protected readonly lancaHoras = computed(() => this.sessao.pode('apontamento:lancar'));
   protected readonly aprovaHoras = computed(() => this.sessao.pode('apontamento:aprovar'));
+  protected readonly fechaPeriodo = computed(() => this.sessao.pode('periodo:fechar'));
+  protected readonly acompanhaPeriodos = computed(() =>
+    this.sessao.pode('periodo:consultar_fornecedor'),
+  );
   /** Data de hoje (`YYYY-MM-DD`), mostrada no pé do casco como referência do prazo. Vira à meia-noite. */
   protected readonly hoje = computed(() => this.relogio.hoje());
   protected readonly hojeExibido = computed(() => formatarData(this.hoje()));

@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { exigePermissao, exigeSessao, soVisitante } from './guardas';
 import { sessaoTerminou } from './sessao.interceptor';
 import { destinoAoEntrar, Sessao } from './sessao';
-import { ADMIN, ATE, FORNECEDOR, GESTOR } from './sessao-de-teste';
+import { ADMIN, ATE, FORNECEDOR, GESTOR, SEM_PERFIL } from './sessao-de-teste';
 
 @Component({ template: '' })
 class Vazia {}
@@ -91,7 +91,7 @@ describe('Sessao', () => {
     sessao.definir(ADMIN);
     await router.navigateByUrl('/entrar');
     expect(router.url).toBe('/ordens-servico');
-    sessao.definir(FORNECEDOR);
+    sessao.definir(SEM_PERFIL);
     await router.navigateByUrl('/entrar');
     expect(router.url).toBe('/sem-acesso');
   });
@@ -151,7 +151,8 @@ describe('destinoAoEntrar', () => {
     expect(destinoAoEntrar(somada, null)).toBe('/ordens-servico');
   });
 
-  it('perfil sem telas vai para o aviso', () => {
-    expect(destinoAoEntrar(FORNECEDOR, null)).toBe('/sem-acesso');
+  it('gestor do fornecedor começa nos períodos; conta sem perfil vai para o aviso', () => {
+    expect(destinoAoEntrar(FORNECEDOR, null)).toBe('/fornecedor');
+    expect(destinoAoEntrar(SEM_PERFIL, null)).toBe('/sem-acesso');
   });
 });

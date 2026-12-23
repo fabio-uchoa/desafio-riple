@@ -1,0 +1,383 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { EMPTY, Observable, Subject, switchMap } from 'rxjs';
+import { Sessao } from '../acesso/sessao';
+import { mensagemDeErro } from '../erro-api';
+import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
+import { Icone } from '../icone';
+import {
+  JUSTIFICATIVA_MIN,
+  caracteresDaJustificativa,
+  justificativaValida,
+  mensagemDaJustificativa,
+} from '../justificativa';
+import { Resposta, comErro, opcaoDePeriodo, periodoNoEndereco } from './consulta';
+import {
+  Consolidado,
+  DetalheDaOs,
+  FechamentoApi,
+  OsNoPeriodo,
+  Painel,
+  Periodo,
+  SomaDoPeriodo,
+} from './fechamento.api';
+import { ItensDoPeriodo } from './itens-do-periodo';
+
+function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
+  const { minutos, valor, pendentes } = s.emAberto;
+  return {
+    id,
+    nome,
+    fechadas: `${s.fechadas} de ${s.ordens}`,
+    horas: formatarMinutos(s.minutos),
+    valor: formatarReais(s.valor),
+    emAberto:
+      s.fechadas === s.ordens ? null : `${formatarMinutos(minutos)} h, ${formatarReais(valor)}`,
+    pendentes: pendentes === 0 ? null : pendentes === 1 ? '1 pendente' : `${pendentes} pendentes`,
+  };
+}
+
+/**
+ * Tela "Fechamento" do gestor: escolhe o período e vê, em cada OS das unidades dele, o que falta
+ * decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor. Fecha uma OS por
+ * vez, depois de confirmar, e reabre com justificativa. O período mora no endereço; quem decide se
+ * dá para fechar ou reabrir é o servidor, e depois de cada tentativa a lista é pedida de novo.
+ */
+@Component({
+  selector: 'app-fechamento',
+  imports: [ReactiveFormsModule, RouterLink, Icone, ItensDoPeriodo],
+  templateUrl: './fechamento.html',
+  styleUrl: './fechamento.scss',
+})
+export class Fechamento {
+  private readonly api = inject(FechamentoApi);
+  private readonly sessao = inject(Sessao);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly endereco = periodoNoEndereco();
+  private readonly pedido = this.endereco.pedido;
+
+  /** A conta para quem a lista foi pedida. */
+  private contaId: string | null = null;
+  /** Muda a cada troca de conta ou de período: a resposta de um fechamento anterior é ignorada. */
+  private geracao = 0;
+
+  /** Os períodos ficam na tela enquanto a lista de outro carrega. */
+  private readonly periodos = signal<readonly Periodo[]>([]);
+  protected readonly periodo = signal<Periodo | null>(null);
+  protected readonly ordens = signal<readonly OsNoPeriodo[] | null>(null);
+  private readonly consolidado = signal<Consolidado | null>(null);
+  protected readonly erroCarga = signal<string | null>(null);
+  private readonly recarregando = signal(false);
+
+  /** A OS com a confirmação aberta e a OS com o detalhe aberto; uma de cada por vez. */
+  protected readonly confirmando = signal<string | null>(null);
+  protected readonly detalhando = signal<string | null>(null);
+  protected readonly detalhe = signal<Resposta<DetalheDaOs> | null>(null);
+
+  /** A OS com o formulário de reabrir. Fica aberto depois de um erro, com o que foi escrito. */
+  protected readonly reabrindo = signal<string | null>(null);
+  protected readonly justificativa = new FormControl('', {
+    nonNullable: true,
+    validators: [justificativaValida],
+  });
+  private readonly textoDigitado = toSignal(this.justificativa.valueChanges, { initialValue: '' });
+  protected readonly digitados = computed(() => caracteresDaJustificativa(this.textoDigitado()));
+  protected readonly minimo = JUSTIFICATIVA_MIN;
+
+  /** Um fechamento ou uma reabertura no ar. */
+  protected readonly enviando = signal(false);
+  /** Depois de um erro ao fechar ou reabrir, o foco vai para o alerta assim que a lista recarregar. */
+  private focarErroNaRecarga = false;
+  protected readonly erroAcao = signal<string | null>(null);
+  /** Resultado curto da última ação, lido pela região de status. */
+  protected readonly status = signal('');
+
+  private readonly cargas = new Subject<{ periodo: string | null } | null>();
+  /** Pede o detalhe de uma OS; null só cancela o pedido no ar. */
+  private readonly detalhes = new Subject<{ periodo: string; os: string } | null>();
+
+  protected readonly unidade = computed(() => this.sessao.usuario()?.unidade?.nome ?? null);
+  protected readonly semPessoa = computed(() => {
+    const conta = this.sessao.usuario();
+    return conta !== null && conta.unidade === null;
+  });
+  protected readonly ocupado = computed(() => this.enviando() || this.recarregando());
+
+  /** Um período futuro só aparece se o endereço pediu por ele. */
+  protected readonly opcoes = computed(() => {
+    const atual = this.periodo()?.id;
+    return this.periodos()
+      .filter((p) => !p.futuro || p.id === atual)
+      .map(opcaoDePeriodo);
+  });
+
+  protected readonly linhas = computed(() =>
+    (this.ordens() ?? []).map((o) => ({
+      o,
+      horas: formatarMinutos(o.minutos),
+      valor: formatarReais(o.valor),
+      fechada: o.fechamento ? `por ${o.fechamento.por} em ${formatarData(o.fechamento.em)}` : null,
+      reaberta: o.reabertura
+        ? `reaberta por ${o.reabertura.por} em ${formatarData(o.reabertura.em)}`
+        : null,
+    })),
+  );
+
+  /** Uma linha por fornecedor e, com mais de um, a do total. */
+  protected readonly fornecedores = computed(() => {
+    const c = this.consolidado();
+    if (!c) return [];
+    const linhas = c.fornecedores.map((f) =>
+      linhaDoConsolidado(f.fornecedor.id, f.fornecedor.razaoSocial, f),
+    );
+    return linhas.length > 1 ? [...linhas, linhaDoConsolidado('total', 'Total', c.total)] : linhas;
+  });
+
+  protected readonly fraseVazia = computed(() => {
+    const periodo = this.periodo();
+    return periodo
+      ? `Nenhuma OS das suas unidades em ${periodo.nome}.`
+      : 'Nenhum período cadastrado.';
+  });
+
+  protected readonly historico = computed(() =>
+    (this.detalhe()?.dados?.historico ?? []).map((h) => ({
+      id: h.id,
+      fechada:
+        `Fechada por ${h.fechadoPor} em ${formatarData(h.fechadoEm)}, ` +
+        `com ${formatarMinutos(h.minutos)} h e ${formatarReais(h.valor)}.`,
+      reaberta: `Reaberta por ${h.reabertoPor} em ${formatarData(h.reabertoEm)}: “${h.justificativa}”`,
+    })),
+  );
+
+  constructor() {
+    // Uma carga por vez: a nova cancela a anterior (troca de conta, de período, recarga).
+    this.cargas
+      .pipe(
+        switchMap((c) => (c ? comErro(this.api.painel(c.periodo)) : EMPTY)),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ dados, erro }) => {
+        this.recarregando.set(false);
+        this.erroCarga.set(erro);
+        if (dados) this.receber(dados);
+        if (this.focarErroNaRecarga) {
+          this.focarErroNaRecarga = false;
+          this.focarDepois(['.fechamento__erro', '#titulo-fechamento']);
+        }
+      });
+
+    this.detalhes
+      .pipe(
+        switchMap((d) => (d ? comErro(this.api.detalhe(d.periodo, d.os)) : EMPTY)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((resposta) => this.detalhe.set(resposta));
+
+    // A tela segue a conta e o período do endereço: mudou um deles, tudo é pedido de novo.
+    effect(() => {
+      const conta = this.sessao.usuario();
+      const id = conta?.unidade ? conta.id : null;
+      const periodo = this.pedido();
+      untracked(() => this.recomecar(id, periodo));
+    });
+  }
+
+  // ---- carga ----
+
+  private recomecar(contaId: string | null, periodo: string | null): void {
+    if (contaId !== this.contaId) {
+      this.contaId = contaId;
+      this.periodos.set([]);
+      this.periodo.set(null);
+    }
+    this.geracao++;
+    this.ordens.set(null);
+    this.erroCarga.set(null);
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.enviando.set(false);
+    this.focarErroNaRecarga = false;
+    this.confirmando.set(null);
+    this.fecharReabertura();
+    this.fecharDetalhe();
+    this.recarregando.set(contaId !== null);
+    this.cargas.next(contaId === null ? null : { periodo });
+  }
+
+  private receber({ periodos, periodo, ordens, consolidado }: Painel): void {
+    this.periodos.set(periodos);
+    this.periodo.set(periodo);
+    this.ordens.set(ordens);
+    this.consolidado.set(consolidado);
+    // Outro gestor pode ter reaberto enquanto o formulário estava na tela.
+    if (!ordens.some((o) => o.os.id === this.reabrindo() && o.fechamento)) this.fecharReabertura();
+  }
+
+  /** Pede de novo o período que está na tela, mesmo que o endereço não o diga. */
+  private recarregar(): void {
+    this.recarregando.set(true);
+    this.cargas.next({ periodo: this.pedido() ?? this.periodo()?.id ?? null });
+  }
+
+  protected tentarDeNovo(): void {
+    this.erroCarga.set(null);
+    this.recarregar();
+  }
+
+  // ---- detalhe ----
+
+  protected alternarDetalhe(o: OsNoPeriodo): void {
+    if (this.detalhando() === o.os.id) {
+      this.fecharDetalhe();
+      return;
+    }
+    this.detalhando.set(o.os.id);
+    this.pedirDetalhe(o);
+  }
+
+  protected pedirDetalhe(o: OsNoPeriodo): void {
+    const periodo = this.periodo();
+    if (!periodo) return;
+    this.detalhe.set(null);
+    this.detalhes.next({ periodo: periodo.id, os: o.os.id });
+  }
+
+  private fecharDetalhe(): void {
+    this.detalhando.set(null);
+    this.detalhe.set(null);
+    this.detalhes.next(null);
+  }
+
+  // ---- fechar ----
+
+  protected pedirConfirmacao(o: OsNoPeriodo): void {
+    if (this.ocupado()) return;
+    this.fecharReabertura();
+    this.confirmando.set(o.os.id);
+    this.focarDepois(['.confirmacao']);
+  }
+
+  protected voltar(): void {
+    const id = this.confirmando();
+    this.confirmando.set(null);
+    if (id) this.focarDepois([`#fechar-${id}`]);
+  }
+
+  protected confirmar(o: OsNoPeriodo): void {
+    const periodo = this.periodo();
+    if (this.ocupado() || !periodo) return;
+    this.enviar(this.api.fechar(periodo.id, o), `OS ${o.os.numero} fechada em ${periodo.nome}.`);
+  }
+
+  // ---- reabrir ----
+
+  protected pedirReabertura(o: OsNoPeriodo): void {
+    if (this.ocupado()) return;
+    this.confirmando.set(null);
+    this.fecharReabertura();
+    this.reabrindo.set(o.os.id);
+    this.focarDepois(['#justificativa']);
+  }
+
+  protected desistirDeReabrir(): void {
+    const id = this.reabrindo();
+    this.fecharReabertura();
+    if (id) this.focarDepois([`#reabrir-${id}`]);
+  }
+
+  protected reabrir(o: OsNoPeriodo): void {
+    const periodo = this.periodo();
+    if (this.ocupado() || !periodo || !o.fechamento) return;
+    this.justificativa.markAsTouched();
+    if (this.justificativa.invalid) {
+      this.focarDepois(['#justificativa']);
+      return;
+    }
+    const corpo = {
+      fechamentoId: o.fechamento.id,
+      justificativa: this.justificativa.value.trim(),
+    };
+    this.enviar(
+      this.api.reabrir(periodo.id, o.os.id, corpo),
+      `OS ${o.os.numero} reaberta em ${periodo.nome}.`,
+    );
+  }
+
+  protected erroDaJustificativa(): string | null {
+    const c = this.justificativa;
+    return c.invalid && c.touched ? mensagemDaJustificativa(c) : null;
+  }
+
+  private fecharReabertura(): void {
+    this.reabrindo.set(null);
+    this.justificativa.reset();
+  }
+
+  // ---- o que fechar e reabrir têm em comum ----
+
+  private enviar(pedido: Observable<unknown>, sucesso: string): void {
+    const geracao = this.geracao;
+    this.erroAcao.set(null);
+    this.status.set('');
+    this.enviando.set(true);
+    pedido.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (geracao !== this.geracao) return;
+        this.fecharReabertura();
+        this.terminar();
+        this.status.set(sucesso);
+        // O botão some com a recarga: o foco vai para o título da tela.
+        this.focarDepois(['#titulo-fechamento']);
+      },
+      error: (e: unknown) => {
+        if (geracao !== this.geracao) return;
+        this.focarErroNaRecarga = true;
+        this.terminar();
+        this.erroAcao.set(mensagemDeErro(e));
+      },
+    });
+  }
+
+  /** Aceita ou recusada, a lista na tela está velha: pede de novo. */
+  private terminar(): void {
+    this.enviando.set(false);
+    this.confirmando.set(null);
+    this.fecharDetalhe();
+    this.recarregar();
+  }
+
+  /** Foca o primeiro seletor que existir depois da próxima renderização. */
+  private focarDepois(seletores: string[]): void {
+    afterNextRender(
+      () => {
+        for (const seletor of seletores) {
+          const alvo = this.host.nativeElement.querySelector<HTMLElement>(seletor);
+          if (alvo) {
+            alvo.focus();
+            return;
+          }
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected readonly formatarData = formatarData;
+}
