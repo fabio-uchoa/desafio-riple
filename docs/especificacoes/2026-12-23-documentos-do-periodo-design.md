@@ -13,7 +13,7 @@ O gestor do fornecedor, na tela "Períodos", baixa os mesmos dois arquivos e con
 | No Riple | Aqui |
 | --- | --- |
 | O relatório de horas é a fonte das horas do período, só com aprovados | Igual, lido da fotografia do fechamento |
-| O termo leva as horas e o valor do fechamento, só para leitura | Igual |
+| No termo, as horas são as do fechamento e não se alteram; o valor vem preenchido, mas o campo ainda aceita mudança | As horas e o valor são os do fechamento e não se digitam |
 | O fornecedor valida o relatório de horas antes do termo, e pode recusar com motivo | Fora |
 | O fornecedor envia um relatório de atividades (RST), que o gestor valida | Fora |
 | O termo vai ao SEI para assinatura, e o fornecedor só o vê depois de assinado | O fornecedor vê o termo assim que é emitido |
@@ -37,10 +37,11 @@ O arquivo não é guardado: é montado a cada download, com os dados gravados. S
 - Objeto e entregas têm pelo menos 20 caracteres (`TA_TEXTO_CURTO`).
 - O índice de atraso só aparece no documento. Não desconta do valor.
 - Quem emite é quem assina. A matrícula não entra: o projeto não tem esse dado.
+- O termo sai com o número, o processo SEI e a unidade que a OS tinha na emissão. Editar a OS depois não muda o termo emitido; corrigi-lo traz os dados atuais.
 
 ## Banco (migração `1766480000000`)
 
-`termos_aceite`: um por fechamento, com o tipo (total ou parcial), as datas de emissão e de entrega, o objeto, as entregas, o índice de atraso, o local, a versão, quem emitiu e quem recebeu. Horas e valor não se repetem aqui: vêm do fechamento.
+`termos_aceite`: um por fechamento, com o tipo (total ou parcial), as datas de emissão e de entrega, o objeto, as entregas, o índice de atraso, o local, a versão, os dados da OS na emissão, quem emitiu e quem recebeu. Horas e valor não se repetem aqui: vêm do fechamento.
 
 ## API
 
