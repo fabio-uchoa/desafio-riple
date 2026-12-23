@@ -21,6 +21,8 @@ Mais recente primeiro.
 
 | Data | O que pedi | O que o agente fez | Funcionou? | Observação |
 | --- | --- | --- | --- | --- |
+| 23/12/2026 | Preparar a entrega: atualizar os documentos, trazer o plano e o registro das skills para a `main` e montar a mensagem com as dúvidas para o Victor e o João Pedro | Comparou os documentos com o código, corrigiu o que estava velho, juntou as duas branches de documentos e escreveu o rascunho das lições abaixo a partir deste diário | A conferir | As duas branches tinham ficado fora da `main` desde 21 e 22/12 |
+| 23/12/2026 | Ver o que já foi feito, os próximos passos e um roteiro de testes das mudanças feitas depois da reunião de 22/12 | Leu o plano e as PRs, rodou os 875 testes, conferiu que o site publicado tinha a versão do dia e passou o roteiro pela API antes de entregar | A conferir | A reunião não tem transcrição, então a referência foi o plano aprovado. O roteiro não foi conferido clicando nas telas |
 | 22/12/2026 | Seguir para o item 4 do fechamento, a tela do gestor do fornecedor | Leu no Riple o que esse perfil vê, escreveu os testes, a API só de consulta e a tela Períodos. Conferiu no app a mesma OS aberta, fechada e reaberta, com as duas contas | Sim | O Fabio conferiu e pediu a PR. Uma nota de outro agente, trazida pelo Fabio, apontou a divergência sobre quem reabre um fechamento. O agente conferiu as datas no Riple, registrou qual regra está em vigor e deixou a confirmação como dúvida para antes da entrega |
 | 22/12/2026 | Seguir para o item 3 do fechamento, a reabertura com justificativa | Conferiu a regra no Riple e achou duas versões: 20 caracteres pelo gestor e 30 só pelo administrador. Seguiu a primeira e registrou a dúvida. Escreveu os testes, a API e o formulário na tela Fechamento, e conferiu no app: fechar, reabrir, lançar a hora que faltava e fechar de novo | Sim | O Fabio conferiu e liberou o item 4. Dois testes novos falharam por erro do próprio teste, que aprovava os pendentes duas vezes. A regra da justificativa, que já existia ao editar um lançamento, virou uma peça só para os dois usos |
 | 22/12/2026 | Seguir para o item 2 do fechamento, o consolidado por fornecedor | Procurou a regra no Riple, não achou uma tela igual e registrou a escolha como decisão nossa. Escreveu os testes, a API e o quadro na tela Fechamento, e conferiu no app fechando a OS 2/2026 | Sim | O Fabio conferiu e liberou o item 3. A checagem de tipos recusou um recurso novo demais para a configuração do projeto, que os testes tinham aceitado |
@@ -47,4 +49,9 @@ Mais recente primeiro.
 
 O que aprendi sobre conduzir o agente.
 
--
+- **Pedir o plano antes do código.** No login, as decisões (cookie no lugar de JWT, gestor sem recorte por unidade) ficaram claras antes de escrever qualquer linha.
+- **Dividir em conversas pelo que mexe nos mesmos arquivos**, cada uma com branch própria e números de regra e de migração reservados. O login e o apontamento usaram os mesmos números e tiveram de ser renumerados; depois da reserva, isso não se repetiu.
+- **Testes passando não bastam.** Abrir o app, medir as telas e pedir revisão a um agente sem o contexto acharam erros que os testes não pegavam, como tabela rolando para o lado e resposta antiga sobrescrevendo outra OS.
+- **Escolher o visual em esboço, antes do código.** As telas de OS foram refeitas duas vezes; a lista nova só virou código depois do protótipo aprovado.
+- **Exigir a fonte de cada regra.** Isso mostrou documentos do Riple que se contradizem, como na reabertura do fechamento, e separou regra do Riple de decisão nossa.
+- **Conferir as branches de documentos.** Duas ficaram esquecidas fora da `main` até a véspera da entrega.

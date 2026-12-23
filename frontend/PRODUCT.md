@@ -10,7 +10,7 @@ web
 
 Gestores da contratante que acompanham o trabalho de fornecedores terceirizados: cadastram ordens de serviço (OS), escolhem os perfis e as horas de cada uma, alocam as pessoas que vão apontar horas e acompanham o saldo. Usam o sistema no escritório, em monitor de mesa, várias vezes por semana, entre outras tarefas administrativas. (Inferido da documentação do Riple e confirmado pelo Fabio em 21/12/2026: o que precisa saltar aos olhos é o saldo de horas e a situação da OS.)
 
-Depois virão fornecedores e colaboradores apontando horas, e gestores aprovando e fechando períodos. Ainda não há tela para eles.
+As mesmas pessoas gestoras aprovam, recusam e corrigem as horas e fecham o período de cada OS. Os colaboradores alocados (ATE) lançam as próprias horas, todo dia. O gestor do fornecedor consulta, por período, as OS dos contratos do fornecedor dele.
 
 ## Product Purpose
 
@@ -26,7 +26,7 @@ Reconstrução, do zero, do Riple: plataforma de apontamento de horas de terceir
 
 - Stack: Angular 22 (componentes standalone, signals, Vitest) no front; NestJS na API, sob `/api`.
 - Erros de regra vêm da API como `{ codigo, mensagem }` com mensagem em português, prontos para exibir.
-- Login por e-mail e senha, sem cadastro de conta. A tela mostra só as ações que o perfil permite; quem decide é a API. Administrador e gestor criam e alteram OS, o ATE consulta as OS em que está alocado e o gestor do fornecedor ainda não tem telas.
+- Login por e-mail e senha, sem cadastro de conta. A tela mostra só as ações que o perfil permite; quem decide é a API. Administrador e gestor criam e alteram OS. O gestor também aprova horas e fecha períodos. O ATE lança horas e abre, sem valores, só as OS em que está alocado. O gestor do fornecedor só consulta os períodos, com valor depois de fechados.
 - Só OS por horas. OS por pontos de função, mista e provisória estão fora.
 - Todos os dados são fictícios.
 
