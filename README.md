@@ -213,7 +213,7 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `POST /api/fechamento/:periodoId/ordens/:osId/reabrir` | Reabre a OS no período, com `{ fechamentoId, justificativa }`. Com menos de 20 caracteres, responde `FE_JUSTIFICATIVA_CURTA`; se não está fechada, `FE_NAO_FECHADO`; se já é outro fechamento, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
 | `GET /api/fechamento/:periodoId/ordens/:osId/documentos` | Os dados da OS fechada, a etapa, os três documentos (`null` enquanto não existem) e a sugestão que preenche o formulário do termo. OS aberta responde `FE_NAO_FECHADO` (`periodo:fechar`) |
 | `GET /api/fechamento/:periodoId/ordens/:osId/relatorio-de-horas` | O relatório de horas em PDF (`periodo:fechar`) |
-| `POST /api/fechamento/:periodoId/ordens/:osId/relatorio-de-horas/disponibilizar` | Passa o relatório ao fornecedor, com o `{ fechamentoId }` que a tela mostrou. Se já é outro fechamento, responde `FE_ALTERADO_AGORA` (`periodo:fechar`) |
+| `POST /api/fechamento/:periodoId/ordens/:osId/relatorio-de-horas/disponibilizar` | Passa o relatório ao fornecedor, com o `{ fechamentoId, relatorioId }` que a tela mostrou (`relatorioId` nulo quando ainda não havia). Responde `FE_ALTERADO_AGORA` se já é outro fechamento e `DO_ALTERADO_AGORA` se o fornecedor já respondeu (`periodo:fechar`) |
 | `GET /api/fechamento/:periodoId/ordens/:osId/rst` | O RST que o fornecedor enviou. Sem ele, responde `RST_NAO_ENVIADO` (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId/rst/responder` | Aprova ou rejeita o RST, com `{ id, aprovado, motivo }`. Rejeitar sem motivo responde `DO_MOTIVO_OBRIGATORIO`; se o fornecedor trocou o arquivo, `DO_ALTERADO_AGORA` (`periodo:fechar`) |
 | `GET /api/fechamento/:periodoId/ordens/:osId/termo` | O termo de aceite em PDF. Sem termo, responde `TA_NAO_EMITIDO` (`periodo:fechar`) |
@@ -221,10 +221,10 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `POST /api/fechamento/:periodoId/ordens/:osId/termo/assinar` | Assina a `{ versao }` que a tela mostrou, no lugar da assinatura no SEI. Depois disso o termo não muda mais (`periodo:fechar`) |
 | `GET /api/fornecedor/periodos?periodo=<id>` | Os períodos que já começaram e as OS dos contratos do fornecedor da conta, com pendentes e minutos aprovados. `valor` é nulo até a OS fechar (`periodo:consultar_fornecedor`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId` | Horas por item e por pessoa e, depois de fechada, o valor. OS de outro fornecedor responde 404 (`periodo:consultar_fornecedor`) |
-| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas` | O mesmo PDF do gestor, depois de disponibilizado. Antes, responde `RH_NAO_DISPONIVEL` (`periodo:consultar_fornecedor`) |
+| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas` | O mesmo PDF do gestor, depois de disponibilizado. Antes disso e depois de rejeitado, responde `RH_NAO_DISPONIVEL` (`periodo:consultar_fornecedor`) |
 | `POST /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas/responder` | Aprova ou rejeita o relatório de horas, com `{ id, aprovado, motivo }` (`documento:responder`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/rst` | O RST enviado (`periodo:consultar_fornecedor`) |
-| `PUT /api/fornecedor/periodos/:periodoId/ordens/:osId/rst` | Envia ou substitui o RST, no campo `arquivo` de um formulário. O que não é PDF responde `RST_NAO_E_PDF`, e mais de 10 MB responde 413 (`documento:responder`) |
+| `PUT /api/fornecedor/periodos/:periodoId/ordens/:osId/rst` | Envia ou substitui o RST, no campo `arquivo` de um formulário que traz também o `rstId` que a tela mostrou (vazio quando ainda não havia). Se o RST foi trocado ou respondido nesse meio-tempo, responde `DO_ALTERADO_AGORA`. O que não é PDF responde `RST_NAO_E_PDF`, e mais de 10 MB responde 413 (`documento:responder`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/termo` | O termo de aceite em PDF, depois de assinado. Antes, responde `TA_NAO_ASSINADO` (`periodo:consultar_fornecedor`) |
 
 Cada passo dos documentos só vale na etapa dele. Fora dela, a API responde `DO_FORA_DA_ETAPA`, diz em que pé a OS está e não grava nada.

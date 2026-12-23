@@ -49,7 +49,7 @@ O relatório e o termo não são guardados: são montados a cada download, com o
 
 - Só a OS fechada no período tem documentos (`FE_NAO_FECHADO`).
 - Cada passo só vale na etapa dele. Fora dela, a resposta diz em que pé a OS está, e nada é gravado (`DO_FORA_DA_ETAPA`).
-- Quem responde, responde ao documento que viu. Se o relatório foi disponibilizado de novo ou o RST foi trocado, nada é gravado (`DO_ALTERADO_AGORA`).
+- Quem responde, disponibiliza de novo ou troca o arquivo age sobre o documento que viu. Se ele foi trocado ou respondido nesse meio-tempo, nada é gravado (`DO_ALTERADO_AGORA`): uma rejeição não se apaga sem ser lida.
 - Rejeitar exige motivo (`DO_MOTIVO_OBRIGATORIO`).
 - O RST precisa ser um PDF (`RST_NAO_E_PDF`) de até 10 MB.
 - O relatório de horas sai com o número, o processo SEI e a unidade que a OS tinha quando ele foi disponibilizado. Editar a OS depois não muda o que o fornecedor recebeu; se ele rejeitar, o próximo sai com os dados novos.
@@ -71,7 +71,7 @@ Três tabelas, cada uma com uma linha por fechamento:
 - `relatorios_servicos`: o RST, com o nome e o conteúdo do arquivo, quem enviou e quando, e a resposta do gestor.
 - `termos_aceite`: o que o gestor preencheu, a versão, os dados da OS na emissão, quem emitiu e quem assinou. Horas e valor não se repetem aqui: vêm do fechamento.
 
-O relatório e o RST têm um `id` que muda a cada envio. É ele que a resposta leva.
+O relatório e o RST têm um `id` que muda a cada envio e a cada resposta. É ele que diz qual documento estava na tela de quem age.
 
 ## API
 
@@ -81,7 +81,7 @@ Do gestor, em `/api/fechamento/:periodoId/ordens/:osId`:
 | --- | --- |
 | `GET documentos` | O que a tela mostra: dados da OS, a etapa, os três documentos e as sugestões do formulário |
 | `GET relatorio-de-horas`, `GET rst` e `GET termo` | Os arquivos |
-| `POST relatorio-de-horas/disponibilizar` | Passa a vez ao fornecedor, com `{ fechamentoId }` |
+| `POST relatorio-de-horas/disponibilizar` | Passa a vez ao fornecedor, com `{ fechamentoId, relatorioId }` |
 | `POST rst/responder` | Aprova ou rejeita, com `{ id, aprovado, motivo }` |
 | `PUT termo` | Emite ou corrige o termo |
 | `POST termo/assinar` | Assina a `{ versao }` que está na tela |
@@ -92,7 +92,7 @@ Do fornecedor, em `/api/fornecedor/periodos/:periodoId/ordens/:osId`:
 | --- | --- |
 | `GET relatorio-de-horas` | O arquivo, a partir de quando foi disponibilizado (`RH_NAO_DISPONIVEL`) |
 | `POST relatorio-de-horas/responder` | Aprova ou rejeita, com `{ id, aprovado, motivo }` |
-| `PUT rst` e `GET rst` | Envia ou substitui o arquivo, e baixa o que enviou |
+| `PUT rst` e `GET rst` | Envia ou substitui o arquivo, com o `rstId` que estava na tela, e baixa o que enviou |
 | `GET termo` | O arquivo, depois de assinado (`TA_NAO_ASSINADO`) |
 
 A etapa e a situação dos documentos vêm junto da lista de OS, nas duas telas.
@@ -104,6 +104,8 @@ Permissão nova, `documento:responder`, só do gestor do fornecedor: valida o re
 - **Gestor:** página "Documentos da OS", aberta pela linha da OS fechada, com os três documentos na ordem do caminho. Cada um diz em que pé está e só mostra o botão quando é a vez dele. Na tela Fechamento, a linha da OS diz qual é o próximo passo, com destaque quando é do gestor.
 - **Fornecedor:** botão "Documentos" na linha da OS fechada, que abre os três ali mesmo. O destaque na linha aparece quando a vez é dele.
 - Aprovar ou rejeitar usa o mesmo formulário nas duas telas.
+- Sair da lista antes de o RST terminar de subir cancela o envio: chegando depois, ele trocaria o arquivo certo pelo antigo. Enquanto ele sobe, os documentos de outra OS esperam.
+- Se a tela ficou velha, a recusa de um passo ou de um download explica o motivo e traz a situação atual.
 
 ## Fora
 
