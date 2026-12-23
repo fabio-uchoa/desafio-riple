@@ -17,6 +17,7 @@ const TABELAS = [
   'termos_aceite',
   'fechamentos_itens',
   'fechamentos',
+  'periodos_fechamentos',
   'periodos',
   'sessoes',
   'usuarios_perfis',
@@ -102,6 +103,7 @@ async function semearCadeia(ds: DataSource): Promise<IdsCadeia> {
       ['Bruno Lima', 'bruno.lima@exemplo.test', gerencia, 'alocada'],
       ['Carla Dias', 'carla.dias@exemplo.test', coordenadoria, 'alocada'],
       ['Diego Alves', 'diego.alves@exemplo.test', diretoriaAdm, 'gestor'],
+      ['Administrador de Teste', 'admin@exemplo.test', diretoriaTi, 'gestor'],
     ];
     const idsPessoas: Record<string, string> = {};
     for (const [nome, email, unidade, papel] of pessoas) {

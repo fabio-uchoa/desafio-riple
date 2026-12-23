@@ -10,6 +10,15 @@ import {
   foraDaUnidade,
   proprioLancamento,
 } from './alcance.js';
+import {
+  FOTO,
+  acertarAlmoco,
+  blocosDoDia,
+  osDosDias,
+  travarDias,
+  travarOs,
+  travarPessoa,
+} from './almoco.js';
 import { PERIODO_FECHADO, exigirPeriodoAberto } from './periodo-fechado.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
 import type { EdicaoGestor, EntradaApontamento } from './dto.js';
@@ -18,6 +27,7 @@ import {
   formatarDataBr,
   formatarMinutos,
   LIMITE_MINUTOS_DIA,
+  type Bloco,
 } from './regras.js';
 
 export type SituacaoApontamento = 'pendente' | 'aprovado' | 'recusado';
@@ -41,6 +51,8 @@ export interface Lancamento {
   entrada: string | null;
   saida: string | null;
   minutos: number;
+  /** Minutos de almoço já descontados de `minutos` (RN-34). */
+  almoco: number;
   atividade: string;
   situacao: SituacaoApontamento;
   motivoRecusa: string | null;
@@ -48,8 +60,6 @@ export interface Lancamento {
   alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
-  /** A pessoa ainda está alocada em algum item da OS. Sem isso, ela não abre a OS (DN-28). */
-  alocadoNaOs: boolean;
   perfil: string;
   /** O período do lançamento já fechou para a OS: nada muda nele (RN-44). */
   periodoFechado: boolean;
@@ -111,7 +121,22 @@ export class ApontamentosService {
     return this.itensDaPessoa(pessoaId, g.unidadeId);
   }
 
-  /** Com `unidadeId`, só as OS dessa unidade e das abaixo dela. */
+  /** Os horários da pessoa no dia: a tela mostra a conta do almoço antes de lançar (RN-34). */
+  dia(p: PessoaAgindo, data: string): Promise<Bloco[]> {
+    return blocosDoDia(this.ds.manager, p.id, data, null);
+  }
+
+  /** O mesmo para o gestor, sem o lançamento que ele está editando. */
+  async diaParaEditar(
+    g: PessoaAgindo,
+    id: string,
+    data: string,
+  ): Promise<Bloco[]> {
+    const { pessoaId } = await this.doGestor(this.ds.manager, g, id);
+    return blocosDoDia(this.ds.manager, pessoaId, data, id);
+  }
+
+  /** Com `unidadeId`, só as OS dessa unidade e das abaixo dela; sem, as de todas. */
   private itensDaPessoa(
     pessoaId: string,
     unidadeId: string | null,
@@ -133,7 +158,7 @@ export class ApontamentosService {
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
          JOIN consumo_itens_os c ON c.item_os_id = io.id
         WHERE a.pessoa_id = $2 AND o.situacao = 'ativa'
-          AND ($1::uuid IS NULL OR o.unidade_id IN (SELECT id FROM arvore))
+          AND o.unidade_id IN (SELECT id FROM arvore)
         -- Número da OS em ordem natural (ano, depois número): "2/2026" antes de "10/2026".
         ORDER BY split_part(o.numero, '/', 2), length(split_part(o.numero, '/', 1)),
                  o.numero, ic.perfil, io.id`,
@@ -163,15 +188,13 @@ export class ApontamentosService {
               to_char(a.hora_entrada, 'HH24:MI') AS entrada,
               to_char(a.hora_saida, 'HH24:MI') AS saida,
               a.minutos,
+              a.almoco_minutos AS almoco,
               a.atividade,
               a.situacao,
               a.motivo_recusa AS "motivoRecusa",
               alt.alteracao,
               a.item_os_id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
-              EXISTS (
-                SELECT 1 FROM alocacoes al JOIN itens_os x ON x.id = al.item_os_id
-                 WHERE x.os_id = o.id AND al.pessoa_id = a.pessoa_id) AS "alocadoNaOs",
               ic.perfil,
               ${PERIODO_FECHADO} AS "periodoFechado"
          FROM apontamentos a
@@ -203,11 +226,21 @@ export class ApontamentosService {
    */
   lancar(p: PessoaAgindo, e: EntradaApontamento): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      const minutos = await this.conferir(m, p.id, e, null);
+      const { minutos, almoco } = await this.conferir(m, p.id, e, null);
       const [{ id }]: { id: string }[] = await m.query(
-        `INSERT INTO apontamentos (pessoa_id, item_os_id, data, hora_entrada, hora_saida, minutos, atividade)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [p.id, e.itemOsId, e.data, e.entrada, e.saida, minutos, e.atividade],
+        `INSERT INTO apontamentos (pessoa_id, item_os_id, data, hora_entrada, hora_saida, minutos,
+                                   almoco_minutos, atividade)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [
+          p.id,
+          e.itemOsId,
+          e.data,
+          e.entrada,
+          e.saida,
+          minutos,
+          almoco,
+          e.atividade,
+        ],
       );
       return { id };
     });
@@ -216,7 +249,8 @@ export class ApontamentosService {
   /**
    * O gestor edita um lançamento pendente ou aprovado, sem mudar a situação (RN-40), e a alteração
    * fica registrada (RN-41). As conferências são as de lançar, com a pessoa dona do lançamento.
-   * Trava a OS atual e a do item novo em ordem de id, depois a pessoa e o lançamento.
+   * Trava a OS atual, a do item novo e as dos dias mexidos em ordem de id, depois a pessoa e os
+   * lançamentos: o almoço dos outros lançamentos do dia pode precisar de acerto (DN-24).
    */
   editar(
     g: PessoaAgindo,
@@ -224,7 +258,7 @@ export class ApontamentosService {
     { justificativa, versao, ...e }: EdicaoGestor,
   ): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      const { osId, pessoaId } = await this.doGestor(m, g, id);
+      const { osId, pessoaId, foto } = await this.doGestor(m, g, id);
       const motivo = exigirJustificativa(
         justificativa,
         'AP_JUSTIFICATIVA_CURTA',
@@ -233,11 +267,15 @@ export class ApontamentosService {
         'SELECT os_id AS "osId" FROM itens_os WHERE id = $1',
         [e.itemOsId],
       );
-      await this.travarOs(m, [osId, ...novas.map((n) => n.osId)]);
-      await this.travarPessoa(m, pessoaId);
-      await m.query('SELECT 1 FROM apontamentos WHERE id = $1 FOR UPDATE', [
-        id,
-      ]);
+      const dias = [...new Set([foto.data, e.data])];
+      const travadas = [
+        osId,
+        ...novas.map((n) => n.osId),
+        ...(await osDosDias(m, pessoaId, dias)),
+      ];
+      await travarOs(m, travadas);
+      await travarPessoa(m, pessoaId);
+      await travarDias(m, pessoaId, dias, id);
       // Pode ter sido decidido, editado ou excluído enquanto esperava as travas.
       const atual = await this.doGestor(m, g, id);
       // RN-29: o recusado não muda, e isso vem antes da situação da OS.
@@ -266,7 +304,7 @@ export class ApontamentosService {
         );
       }
 
-      const minutos = await this.conferir(m, pessoaId, e, {
+      const { minutos, almoco } = await this.conferir(m, pessoaId, e, {
         id,
         minutos: antes.minutos,
         itemOsId: antes.itemOsId,
@@ -274,9 +312,18 @@ export class ApontamentosService {
       await m.query(
         `UPDATE apontamentos
             SET item_os_id = $2, data = $3, hora_entrada = $4, hora_saida = $5,
-                minutos = $6, atividade = $7
+                minutos = $6, almoco_minutos = $7, atividade = $8
           WHERE id = $1`,
-        [id, e.itemOsId, e.data, e.entrada, e.saida, minutos, e.atividade],
+        [
+          id,
+          e.itemOsId,
+          e.data,
+          e.entrada,
+          e.saida,
+          minutos,
+          almoco,
+          e.atividade,
+        ],
       );
       // Já com o item novo: a OS de destino também precisa estar nas unidades do gestor.
       const { foto: depois } = await this.doGestor(m, g, id);
@@ -286,6 +333,15 @@ export class ApontamentosService {
          VALUES ($1, $2, $3, $4, $5)`,
         [id, g.id, motivo, JSON.stringify(antes), JSON.stringify(depois)],
       );
+      for (const data of dias) {
+        await acertarAlmoco(
+          m,
+          g,
+          { pessoaId, data },
+          travadas,
+          'Acerto do almoço: outro lançamento do dia foi editado.',
+        );
+      }
       return { id };
     });
   }
@@ -344,15 +400,7 @@ export class ApontamentosService {
               ${VERSAO} AS versao,
               o.id AS "osId",
               (o.unidade_id IN (SELECT id FROM arvore)) AS dentro,
-              json_build_object(
-                'itemOsId', a.item_os_id,
-                'os', o.numero,
-                'perfil', ic.perfil,
-                'data', to_char(a.data, 'YYYY-MM-DD'),
-                'entrada', to_char(a.hora_entrada, 'HH24:MI'),
-                'saida', to_char(a.hora_saida, 'HH24:MI'),
-                'minutos', a.minutos,
-                'atividade', a.atividade) AS foto
+              ${FOTO} AS foto
          FROM apontamentos a
          JOIN itens_os io ON io.id = a.item_os_id
          JOIN ordens_servico o ON o.id = io.os_id
@@ -366,25 +414,6 @@ export class ApontamentosService {
     }
     if (!linhas[0].dentro) throw foraDaUnidade();
     return linhas[0];
-  }
-
-  /** Trava as OS em ordem de id, sem repetir. */
-  private async travarOs(m: EntityManager, osIds: string[]): Promise<void> {
-    await m.query(
-      'SELECT 1 FROM ordens_servico WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
-      [[...new Set(osIds)]],
-    );
-  }
-
-  /**
-   * Depois das OS: serializa os horários e a soma do dia da pessoa. Sem bloquear as chaves
-   * estrangeiras que apontam para ela (`NO KEY`): dois gestores que também lançam podem editar um
-   * o lançamento do outro ao mesmo tempo.
-   */
-  private async travarPessoa(m: EntityManager, id: string): Promise<void> {
-    await m.query('SELECT 1 FROM pessoas WHERE id = $1 FOR NO KEY UPDATE', [
-      id,
-    ]);
   }
 
   private async exigirOsAtiva(m: EntityManager, osId: string): Promise<void> {
@@ -403,14 +432,14 @@ export class ApontamentosService {
   /**
    * As conferências de lançar e editar, na ordem. `proprio` é o lançamento que está
    * sendo editado: ele não conta na sobreposição, na soma do dia nem no saldo do item.
-   * Devolve os minutos do horário, já sem o almoço.
+   * Devolve os minutos do horário, já sem o almoço, e o almoço descontado.
    */
   private async conferir(
     m: EntityManager,
     pessoaId: string,
     e: EntradaApontamento,
     proprio: { id: string; minutos: number; itemOsId: string } | null,
-  ): Promise<number> {
+  ): Promise<{ minutos: number; almoco: number }> {
     // 1. A trava da OS serializa o saldo do item com outros lançamentos e com a edição da OS.
     const oss: {
       id: string;
@@ -443,7 +472,7 @@ export class ApontamentosService {
     const os = oss[0];
 
     // 2. A trava da pessoa serializa os horários e a soma do dia.
-    await this.travarPessoa(m, pessoaId);
+    await travarPessoa(m, pessoaId);
 
     // 3. RN-19. Sem trocar de item não confere: quem lançou pode já ter saído dele (DN-41).
     if (proprio?.itemOsId !== e.itemOsId) {
@@ -491,8 +520,6 @@ export class ApontamentosService {
         'A saída precisa ser depois da entrada, no mesmo dia.',
       );
     }
-    const { minutos } = calcularJornada(e.entrada, e.saida);
-
     // 9. RN-39
     if (os.saidaFutura) {
       throw new ErroRegra(
@@ -521,7 +548,19 @@ export class ApontamentosService {
       );
     }
 
-    // 11. RN-26, DN-11: recusados não contam.
+    // 11. RN-34, DN-24: o almoço é do dia, e os outros lançamentos já podem ter descontado.
+    const { minutos, almoco } = calcularJornada(
+      e,
+      await blocosDoDia(m, pessoaId, e.data, proprio?.id ?? null),
+    );
+    if (minutos <= 0) {
+      throw new ErroRegra(
+        'AP_SO_ALMOCO',
+        `Com este lançamento, o dia ${formatarDataBr(e.data)} passa de 6:00 h sem 1 hora de almoço, e o desconto (${formatarMinutos(almoco)} h) não deixa horas nele.`,
+      );
+    }
+
+    // 12. RN-26, DN-11: recusados não contam.
     const [{ noDia }]: { noDia: number }[] = await m.query(
       `SELECT COALESCE(sum(minutos), 0)::int AS "noDia"
          FROM apontamentos
@@ -536,7 +575,7 @@ export class ApontamentosService {
       );
     }
 
-    // 12. RN-27, DN-14
+    // 13. RN-27, DN-14
     const [{ saldo }]: { saldo: number }[] = await m.query(
       `SELECT (floor(io.horas * 60) - c.minutos)::int AS saldo
          FROM itens_os io
@@ -553,6 +592,6 @@ export class ApontamentosService {
         `O lançamento passa do saldo do item. Cabem ${formatarMinutos(Math.max(livre, 0))} h neste item.`,
       );
     }
-    return minutos;
+    return { minutos, almoco };
   }
 }

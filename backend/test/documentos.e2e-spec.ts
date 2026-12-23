@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semearComOrdens } from '../src/database/seed.js';
+import type { Perfil } from '../src/acesso/permissoes.js';
 import type { Usuario } from '../src/acesso/usuarios.repositorio.js';
 import { PassosService } from '../src/documentos/passos.service.js';
 import { GeradorDePdf } from '../src/documentos/pdf.js';
@@ -46,6 +47,7 @@ describe('Documentos do período (e2e)', () => {
   let app: INestApplication;
   let ds: DataSource;
   let ana: string;
+  let chefe: string;
   let diego: string;
   let carla: string;
   let alfa: string;
@@ -66,6 +68,7 @@ describe('Documentos do período (e2e)', () => {
     await limparBanco(ds);
     await semearComOrdens(ds);
     ana = await contaDa('Ana Souza', 'gestor');
+    chefe = await contaDa('Administrador de Teste', 'administrador');
     diego = await contaDa('Diego Alves', 'gestor');
     carla = await contaDa('Carla Dias', 'ate');
     alfa = await contaDo('Alfa Sistemas Ltda');
@@ -84,7 +87,7 @@ describe('Documentos do período (e2e)', () => {
   }
   const osDe = (numero: string) =>
     um('SELECT id FROM ordens_servico WHERE numero = $1', [numero]);
-  async function contaDa(nome: string, perfil: 'gestor' | 'ate') {
+  async function contaDa(nome: string, perfil: Perfil) {
     const pessoaId = await um('SELECT id FROM pessoas WHERE nome = $1', [nome]);
     return (await abrirSessao(ds, [perfil], { pessoaId })).cookie;
   }
@@ -148,7 +151,7 @@ describe('Documentos do período (e2e)', () => {
   const assinar = (versao: number, quem = ana) =>
     postar(doGestor('termo/assinar'), { versao }, quem);
   const reabrir = (fechamentoId: string) =>
-    postar(doGestor('reabrir'), { fechamentoId, justificativa: MOTIVO }, ana);
+    postar(doGestor('reabrir'), { fechamentoId, justificativa: MOTIVO }, chefe);
   const recusa = (res: request.Response) => [res.status, res.body.codigo];
   const linhaDo = async (rota: string, quem: string) =>
     (await get(rota, quem).query({ periodo: dezembro }).expect(200)).body

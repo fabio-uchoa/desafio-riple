@@ -276,10 +276,10 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
 
   it('editar que passa de 1200 minutos no dia responde AP_LIMITE_DO_DIA', async () => {
     await lancado({ entrada: '00:00', saida: '11:00' });
-    const id = await lancado({ entrada: '11:00', saida: '22:00' });
+    const id = await lancado({ entrada: '11:00', saida: '21:00' });
     const res = await editar(
       id,
-      entrada({ entrada: '11:00', saida: '22:01' }),
+      entrada({ entrada: '11:00', saida: '21:01' }),
     ).expect(422);
     expect(res.body.codigo).toBe('AP_LIMITE_DO_DIA');
     expect((await linha(id)).minutos).toBe(600);
@@ -288,7 +288,7 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
       id,
       entrada({
         entrada: '11:00',
-        saida: '22:00',
+        saida: '21:00',
         atividade: 'Outra descrição',
       }),
     ).expect(200);

@@ -8,6 +8,13 @@ import {
   foraDaUnidade,
   proprioLancamento,
 } from './alcance.js';
+import {
+  acertarAlmoco,
+  osDosDias,
+  travarDias,
+  travarOs,
+  travarPessoa,
+} from './almoco.js';
 import type { EntradaAprovar, EntradaRecusar, FiltrosFila } from './dto.js';
 import { PERIODO_FECHADO } from './periodo-fechado.js';
 import type { PessoaAgindo } from './pessoa-agindo.js';
@@ -19,6 +26,8 @@ export interface LancamentoDaFila {
   entrada: string | null;
   saida: string | null;
   minutos: number;
+  /** Minutos de almoço já descontados de `minutos` (RN-34). */
+  almoco: number;
   atividade: string;
   /** Quantas vezes já foi alterado; volta no pedido de aprovar, recusar e editar. */
   versao: number;
@@ -79,6 +88,7 @@ export class AprovacaoService {
               to_char(a.hora_entrada, 'HH24:MI') AS entrada,
               to_char(a.hora_saida, 'HH24:MI') AS saida,
               a.minutos,
+              a.almoco_minutos AS almoco,
               a.atividade,
               ${VERSAO} AS versao,
               json_build_object('id', p.id, 'nome', p.nome) AS pessoa,
@@ -157,6 +167,10 @@ export class AprovacaoService {
     });
   }
 
+  /**
+   * O recusado deixa de ocupar o dia, e o almoço dos outros lançamentos pode mudar (DN-24): as OS do
+   * dia e a pessoa são travadas antes, como na edição.
+   */
   async recusar(
     g: PessoaAgindo,
     id: string,
@@ -164,8 +178,9 @@ export class AprovacaoService {
   ): Promise<{ id: string }> {
     const limpo = motivo.trim();
     return this.ds.transaction(async (m) => {
-      const existe: unknown[] = await m.query(
-        'SELECT 1 FROM apontamentos WHERE id = $1 AND excluido_em IS NULL',
+      const existe: { pessoaId: string; data: string }[] = await m.query(
+        `SELECT pessoa_id AS "pessoaId", to_char(data, 'YYYY-MM-DD') AS data
+           FROM apontamentos WHERE id = $1 AND excluido_em IS NULL`,
         [id],
       );
       if (existe.length === 0) {
@@ -177,6 +192,11 @@ export class AprovacaoService {
           'Informe o motivo da recusa.',
         );
       }
+      const [{ pessoaId, data }] = existe;
+      const travadas = await osDosDias(m, pessoaId, [data]);
+      await travarOs(m, travadas);
+      await travarPessoa(m, pessoaId);
+      await travarDias(m, pessoaId, [data], id);
       const linhas = await this.travar(m, g, [id]);
       // Excluído entre a checagem e a trava: some como não encontrado.
       if (linhas.length === 0) {
@@ -192,6 +212,14 @@ export class AprovacaoService {
                 decidido_por = $1, decidido_em = now()
           WHERE id = $2`,
         [g.id, id, limpo],
+      );
+      // A versão conferida garante que a data ainda é a lida antes das travas.
+      await acertarAlmoco(
+        m,
+        g,
+        { pessoaId, data },
+        travadas,
+        'Acerto do almoço: outro lançamento do dia foi recusado.',
       );
       return { id };
     });

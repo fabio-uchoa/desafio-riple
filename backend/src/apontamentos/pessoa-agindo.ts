@@ -2,11 +2,14 @@ import { ForbiddenException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import type { Usuario } from '../acesso/usuarios.repositorio.js';
 
-/** Quem lança ou decide sobre as horas: a pessoa dos dados ligada à conta, com a unidade dela. */
+/**
+ * Quem lança ou decide sobre as horas: a pessoa dos dados ligada à conta, com a unidade até onde ela
+ * alcança. Nula é todas: o administrador (RN-37).
+ */
 export interface PessoaAgindo {
   id: string;
   nome: string;
-  unidadeId: string;
+  unidadeId: string | null;
 }
 
 /** Lê a pessoa pelo id; `null` se não existe. */
@@ -34,5 +37,7 @@ export async function pessoaDaConta(
       ? null
       : await lerPessoaAgindo(ds, usuario.pessoaId);
   if (!pessoa) throw new ForbiddenException();
-  return pessoa;
+  return usuario.perfis.includes('administrador')
+    ? { ...pessoa, unidadeId: null }
+    : pessoa;
 }

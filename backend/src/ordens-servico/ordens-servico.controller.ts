@@ -9,9 +9,7 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import type { Usuario } from '../acesso/usuarios.repositorio.js';
 import {
   alocarPessoaSchema,
   entradaOsSchema,
@@ -62,15 +60,6 @@ export class OrdensServicoController {
   @Get(':id/pessoas-elegiveis')
   pessoasElegiveis(@Param('id', uuidNaRota('id')) id: string) {
     return this.ordens.pessoasElegiveis(id);
-  }
-
-  @Can(OrdensServicoPolitica, 'consultarAlocada')
-  @Get(':id/alocada')
-  detalharAlocada(
-    @Param('id', uuidNaRota('id')) id: string,
-    @CurrentUser() usuario: Usuario,
-  ) {
-    return this.ordens.detalharAlocada(id, usuario.pessoaId);
   }
 
   // Depois das rotas GET com subcaminho, para ':id' não escondê-las.

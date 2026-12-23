@@ -35,22 +35,34 @@ describe('vigenciaDentroDoContrato', () => {
   const contrato = { inicio: '2026-01-01', fim: '2027-12-31' };
   it('aceita OS dentro do contrato', () => {
     expect(
-      vigenciaDentroDoContrato({ inicio: '2026-02-01', fim: '2026-12-31' }, contrato),
+      vigenciaDentroDoContrato(
+        { inicio: '2026-02-01', fim: '2026-12-31' },
+        contrato,
+      ),
     ).toBe(true);
   });
   it('rejeita início antes do contrato', () => {
     expect(
-      vigenciaDentroDoContrato({ inicio: '2025-12-31', fim: '2026-12-31' }, contrato),
+      vigenciaDentroDoContrato(
+        { inicio: '2025-12-31', fim: '2026-12-31' },
+        contrato,
+      ),
     ).toBe(false);
   });
   it('rejeita fim depois do contrato', () => {
     expect(
-      vigenciaDentroDoContrato({ inicio: '2026-02-01', fim: '2028-01-01' }, contrato),
+      vigenciaDentroDoContrato(
+        { inicio: '2026-02-01', fim: '2028-01-01' },
+        contrato,
+      ),
     ).toBe(false);
   });
   it('rejeita início depois do fim', () => {
     expect(
-      vigenciaDentroDoContrato({ inicio: '2026-05-01', fim: '2026-04-01' }, contrato),
+      vigenciaDentroDoContrato(
+        { inicio: '2026-05-01', fim: '2026-04-01' },
+        contrato,
+      ),
     ).toBe(false);
   });
 });
@@ -66,7 +78,8 @@ describe('transicaoPermitida', () => {
   });
   it('não sai de concluida nem cancelada', () => {
     for (const de of ['concluida', 'cancelada'] as const) {
-      for (const para of todas) expect(transicaoPermitida(de, para)).toBe(false);
+      for (const para of todas)
+        expect(transicaoPermitida(de, para)).toBe(false);
     }
   });
   it('não permite para a mesma situação', () => {

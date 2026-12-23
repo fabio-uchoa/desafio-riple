@@ -9,6 +9,7 @@ const TABELAS = [
   'termos_aceite',
   'fechamentos_itens',
   'fechamentos',
+  'periodos_fechamentos',
   'periodos',
   'sessoes',
   'usuarios_perfis',

@@ -102,9 +102,9 @@ describe('Consultas de apoio (e2e)', () => {
     );
   });
 
-  it('GET /api/pessoas traz 4', async () => {
+  it('GET /api/pessoas traz 5', async () => {
     const res = await comoAdmin(app).get('/api/pessoas').expect(200);
-    expect(res.body).toHaveLength(4);
+    expect(res.body).toHaveLength(5);
     expect(Object.keys(res.body[0]).sort()).toEqual(
       ['email', 'id', 'nome', 'unidadeId'].sort(),
     );

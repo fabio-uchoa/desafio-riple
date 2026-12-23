@@ -17,6 +17,7 @@ import { uuidNaRota } from '../erros/validacao.js';
 import { ApontamentosPolitica } from './apontamentos.politica.js';
 import { ApontamentosService } from './apontamentos.service.js';
 import {
+  dataSchema,
   entradaApontamentoSchema,
   mesSchema,
   type EntradaApontamento,
@@ -38,6 +39,15 @@ export class ApontamentosController {
     return this.apontamentos.itensDisponiveis(
       await pessoaDaConta(this.ds, usuario),
     );
+  }
+
+  /** Os horários da pessoa no dia, para a conta do almoço na tela (RN-34). */
+  @Get('dia')
+  async dia(
+    @CurrentUser() usuario: Usuario,
+    @Query('data', { schema: dataSchema }) data: string,
+  ) {
+    return this.apontamentos.dia(await pessoaDaConta(this.ds, usuario), data);
   }
 
   @Get()

@@ -13,11 +13,6 @@ export class OrdensServicoPolitica {
     return pode(usuario, 'os:consultar_todas');
   }
 
-  /** A OS só com os itens da própria pessoa (DN-28). */
-  consultarAlocada(usuario: Usuario | null): boolean {
-    return pode(usuario, 'os:consultar_alocadas');
-  }
-
   gerenciar(usuario: Usuario | null): boolean {
     return pode(usuario, 'os:gerenciar');
   }

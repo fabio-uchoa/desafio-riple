@@ -16,6 +16,7 @@ describe('Períodos do fornecedor (e2e)', () => {
   let app: INestApplication;
   let ds: DataSource;
   let ana: string;
+  let chefe: string;
   let alfa: string;
   let gama: string;
   let dezembro: string;
@@ -37,6 +38,11 @@ describe('Períodos do fornecedor (e2e)', () => {
       `SELECT id FROM pessoas WHERE nome = 'Ana Souza'`,
     );
     ana = (await abrirSessao(ds, ['gestor'], { pessoaId })).cookie;
+    const adminId = await um(
+      `SELECT id FROM pessoas WHERE nome = 'Administrador de Teste'`,
+    );
+    chefe = (await abrirSessao(ds, ['administrador'], { pessoaId: adminId }))
+      .cookie;
     alfa = await contaDo('Alfa Sistemas Ltda');
     gama = await contaDo('Gama Tecnologia Ltda');
     dezembro = await um(`SELECT id FROM periodos WHERE fim = '2026-12-20'`);
@@ -156,7 +162,7 @@ describe('Períodos do fornecedor (e2e)', () => {
 
   it('reaberta, o valor some e aparece o dia, sem quem reabriu nem a justificativa', async () => {
     const fechamentoId = await fechar();
-    await comCookie(app, ana)
+    await comCookie(app, chefe)
       .post(`/api/fechamento/${dezembro}/ordens/${os2}/reabrir`)
       .send({ fechamentoId, justificativa: MOTIVO })
       .expect(200);
