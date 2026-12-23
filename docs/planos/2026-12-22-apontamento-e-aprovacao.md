@@ -1,5 +1,7 @@
 # Apontamento e aprovação: plano de implementação
 
+> **Histórico:** plano já executado. Os perfis simulados, as horas digitadas e a edição pelo ATE foram substituídos no mesmo dia. O comportamento atual está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md).
+
 > **Para agentes que executam:** use a skill `subagent-driven-development` ou `executing-plans` para seguir este plano tarefa por tarefa. Os passos usam caixas (`- [ ]`) para acompanhar o progresso.
 
 **Objetivo:** a pessoa alocada lança as horas do dia num item de OS, o gestor da unidade aprova ou recusa, e a OS passa a mostrar o consumo real. Quem age é escolhido num seletor "Agindo como", sem login.

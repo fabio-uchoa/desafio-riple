@@ -1,6 +1,6 @@
 # Fechamento: design
 
-Conversa 4 do [plano de acompanhamento 1](https://github.com/fabio-uchoa/desafio-riple/blob/docs/plano-acompanhamento-1/docs/planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os quatro itens: fechar com as travas, consolidado por fornecedor, reabertura com justificativa e tela do gestor do fornecedor.
+Conversa 4 do [plano de acompanhamento 1](../planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os quatro itens: fechar com as travas, consolidado por fornecedor, reabertura com justificativa e tela do gestor do fornecedor.
 
 ## O que o gestor faz
 

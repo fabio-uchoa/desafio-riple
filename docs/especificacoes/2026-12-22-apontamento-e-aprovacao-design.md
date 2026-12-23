@@ -1,5 +1,7 @@
 # Apontamento e aprovação: design
 
+> **Mudou depois deste design:** o login substituiu os perfis simulados, a pessoa informa entrada e saída no lugar das horas, e só o gestor edita o que foi enviado. Vale o que está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md) (RN-34, RN-38 a RN-41, DN-09, DN-24 a DN-33).
+
 Data: 22/12/2026. Situação: aprovado por Fabio em 22/12/2026. Regras registradas em `docs/REGRAS_DE_NEGOCIO.md` como RN-23 a RN-34, e decisões como DN-09 a DN-18.
 
 ## Intenção
