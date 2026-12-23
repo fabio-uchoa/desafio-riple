@@ -14,17 +14,21 @@ import {
 } from '../fechamento/formatos.js';
 import { nomeDoPeriodo } from '../fechamento/regras.js';
 
-/** A OS num período fechado: o que os dois documentos dizem dela. */
-export interface DadosDoPeriodo {
+/** De qual OS o documento fala. */
+export interface Identificacao {
   os: { id: string; numero: string };
-  /** `inicio` e `fim` em AAAA-MM-DD, inclusivas. */
-  periodo: { id: string; nome: string; inicio: string; fim: string };
   projeto: string;
   cliente: string;
   contrato: string;
   fornecedor: string;
   unidade: string;
   processoSei: string;
+}
+
+/** A OS num período fechado: o que os dois documentos dizem dela. */
+export interface DadosDoPeriodo extends Identificacao {
+  /** `inicio` e `fim` em AAAA-MM-DD, inclusivas. */
+  periodo: { id: string; nome: string; inicio: string; fim: string };
   /** `em` (AAAA-MM-DD) e `hora` (HH:MM) em São Paulo. */
   fechamento: {
     id: string;

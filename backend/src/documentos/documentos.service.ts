@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import type { Usuario } from '../acesso/usuarios.repositorio.js';
 import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
 import {
@@ -18,6 +18,7 @@ import {
   termoDeAceite,
   type CamposDoTermo,
   type DadosDoPeriodo,
+  type Identificacao,
   type Termo,
 } from './modelos.js';
 import { GeradorDePdf } from './pdf.js';
@@ -31,6 +32,12 @@ export interface DocumentosDaOs extends DadosDoPeriodo {
 export interface Arquivo {
   nome: string;
   pdf: Buffer;
+}
+
+interface TermoGravado {
+  termo: Termo;
+  /** A OS como estava na emissão: ela ainda pode ser editada depois. */
+  identificacao: Identificacao;
 }
 
 /** Caracteres que o objeto e as entregas precisam ter, sem contar as pontas (RN-47). */
@@ -87,14 +94,14 @@ export class DocumentosService {
 
   async daOs(fechamentoId: string): Promise<DocumentosDaOs> {
     const dados = await this.dados(fechamentoId);
-    const [itens, termo] = await Promise.all([
+    const [itens, gravado] = await Promise.all([
       this.itens(dados),
       this.termo(fechamentoId),
     ]);
     const perfis = [...new Set(itens.map((i) => i.perfil))].join(', ');
     return {
       ...dados,
-      termo,
+      termo: gravado?.termo ?? null,
       sugestao: {
         tipo: 'total',
         dataEmissao: hoje(),
@@ -120,22 +127,25 @@ export class DocumentosService {
   }
 
   async termoEmPdf(fechamentoId: string): Promise<Arquivo> {
-    const [dados, termo] = await Promise.all([
+    const [atuais, gravado] = await Promise.all([
       this.dados(fechamentoId),
       this.termo(fechamentoId),
     ]);
-    if (!termo) throw naoEmitido(dados.os.numero);
+    if (!gravado) throw naoEmitido(atuais.os.numero);
+    const dados = { ...atuais, ...gravado.identificacao };
     return {
       nome: nomeDoArquivo('termo-de-aceite', dados),
-      pdf: await this.gerador.gerar(termoDeAceite(dados, termo, agora())),
+      pdf: await this.gerador.gerar(
+        termoDeAceite(dados, gravado.termo, agora()),
+      ),
     };
   }
 
   // ---- emitir e corrigir ----
 
   /**
-   * Emite o termo do fechamento em vigor ou corrige o que já existe (RN-47). Depois que o
-   * fornecedor confirma o recebimento, o termo não muda mais (DN-43).
+   * Emite o termo do fechamento em vigor ou corrige o que já existe (RN-47), com os dados que a
+   * OS tem agora. Depois que o fornecedor confirma o recebimento, o termo não muda mais (DN-43).
    */
   emitir(
     g: PessoaAgindo,
@@ -172,16 +182,27 @@ export class DocumentosService {
       }
       const objeto = exigirTexto(entrada.objeto, 'O objeto dos serviços');
       const entregas = exigirTexto(entrada.entregas, 'O texto das entregas');
+      const d = await this.dados(fechamentoId, m);
+      const identificacao: Identificacao = {
+        os: d.os,
+        projeto: d.projeto,
+        cliente: d.cliente,
+        contrato: d.contrato,
+        fornecedor: d.fornecedor,
+        unidade: d.unidade,
+        processoSei: d.processoSei,
+      };
       const [{ versao }]: { versao: number }[] = await m.query(
         `INSERT INTO termos_aceite AS t
            (fechamento_id, tipo, data_emissao, data_entrega, objeto, entregas,
-            indice_atraso, local, emitido_por)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            indice_atraso, local, emitido_por, identificacao)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (fechamento_id) DO UPDATE
             SET tipo = EXCLUDED.tipo, data_emissao = EXCLUDED.data_emissao,
                 data_entrega = EXCLUDED.data_entrega, objeto = EXCLUDED.objeto,
                 entregas = EXCLUDED.entregas, indice_atraso = EXCLUDED.indice_atraso,
                 local = EXCLUDED.local, emitido_por = EXCLUDED.emitido_por,
+                identificacao = EXCLUDED.identificacao,
                 emitido_em = clock_timestamp(), versao = t.versao + 1
          RETURNING versao`,
         [
@@ -194,6 +215,7 @@ export class DocumentosService {
           entrada.indiceAtraso,
           entrada.local,
           g.id,
+          identificacao,
         ],
       );
       return { versao };
@@ -234,8 +256,11 @@ export class DocumentosService {
 
   // ---- leitura ----
 
-  private async dados(fechamentoId: string): Promise<DadosDoPeriodo> {
-    const [linha]: DadosDoPeriodo[] = await this.ds.query(
+  private async dados(
+    fechamentoId: string,
+    m: EntityManager = this.ds.manager,
+  ): Promise<DadosDoPeriodo> {
+    const [linha]: DadosDoPeriodo[] = await m.query(
       `SELECT json_build_object('id', o.id, 'numero', o.numero) AS os,
               json_build_object('id', p.id,
                 'inicio', to_char(p.inicio, 'YYYY-MM-DD'),
@@ -270,21 +295,25 @@ export class DocumentosService {
     return this.fechamento.itens(periodo.id, os.id, fechamento.id);
   }
 
-  private async termo(fechamentoId: string): Promise<Termo | null> {
-    const linhas: Termo[] = await this.ds.query(
-      `SELECT t.versao, t.tipo, to_char(t.data_emissao, 'YYYY-MM-DD') AS "dataEmissao",
-              to_char(t.data_entrega, 'YYYY-MM-DD') AS "dataEntrega", t.objeto, t.entregas,
-              t.indice_atraso::text AS "indiceAtraso", t.local,
-              quem.nome AS "emitidoPor", ${dia('t.emitido_em')} AS "emitidoEm",
-              r.nome AS "recebidoPor", ${dia('t.recebido_em')} AS "recebidoEm",
-              ${hora('t.recebido_em')} AS "recebidoHora"
-         FROM termos_aceite t
-         JOIN pessoas quem ON quem.id = t.emitido_por
-         LEFT JOIN usuarios r ON r.id = t.recebido_por
-        WHERE t.fechamento_id = $1`,
-      [fechamentoId],
-    );
-    return linhas[0] ?? null;
+  private async termo(fechamentoId: string): Promise<TermoGravado | null> {
+    const linhas: (Termo & Pick<TermoGravado, 'identificacao'>)[] =
+      await this.ds.query(
+        `SELECT t.identificacao, t.versao, t.tipo,
+                to_char(t.data_emissao, 'YYYY-MM-DD') AS "dataEmissao",
+                to_char(t.data_entrega, 'YYYY-MM-DD') AS "dataEntrega",
+                t.objeto, t.entregas, t.indice_atraso::text AS "indiceAtraso", t.local,
+                quem.nome AS "emitidoPor", ${dia('t.emitido_em')} AS "emitidoEm",
+                r.nome AS "recebidoPor", ${dia('t.recebido_em')} AS "recebidoEm",
+                ${hora('t.recebido_em')} AS "recebidoHora"
+           FROM termos_aceite t
+           JOIN pessoas quem ON quem.id = t.emitido_por
+           LEFT JOIN usuarios r ON r.id = t.recebido_por
+          WHERE t.fechamento_id = $1`,
+        [fechamentoId],
+      );
+    if (linhas.length === 0) return null;
+    const { identificacao, ...termo } = linhas[0];
+    return { termo, identificacao };
   }
 }
 

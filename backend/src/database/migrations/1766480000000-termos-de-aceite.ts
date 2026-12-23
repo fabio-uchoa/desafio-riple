@@ -5,12 +5,14 @@ export class TermosDeAceite1766480000000 implements MigrationInterface {
 
   async up(queryRunner: QueryRunner): Promise<void> {
     // Um termo por fechamento (RN-47): reaberta a OS, ele continua com o fechamento antigo, como
-    // histórico. Horas e valor não se repetem aqui; vêm do fechamento. `recebido_por` é a conta do
-    // fornecedor, que não tem pessoa ligada.
+    // histórico. Horas e valor não se repetem aqui; vêm do fechamento. `identificacao` guarda o
+    // número, o processo SEI e a unidade da OS de quando o termo foi emitido, porque ela ainda pode
+    // ser editada. `recebido_por` é a conta do fornecedor, que não tem pessoa ligada.
     await queryRunner.query(`
       CREATE TABLE termos_aceite (
         fechamento_id uuid PRIMARY KEY REFERENCES fechamentos (id),
         versao integer NOT NULL DEFAULT 1 CHECK (versao >= 1),
+        identificacao jsonb NOT NULL,
         tipo text NOT NULL CHECK (tipo IN ('total', 'parcial')),
         data_emissao date NOT NULL,
         data_entrega date NOT NULL,

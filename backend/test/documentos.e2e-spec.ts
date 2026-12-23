@@ -122,6 +122,8 @@ describe('Documentos do período (e2e)', () => {
     const texto = textoDoPdf(gerar.mock.calls.at(-1)![0]);
     return { res, texto };
   }
+  const semHora = (texto: string) =>
+    texto.replace(/gerado em .*/, 'gerado em ...');
 
   describe('relatório de horas', () => {
     it('só existe com a OS fechada no período', async () => {
@@ -164,8 +166,6 @@ describe('Documentos do período (e2e)', () => {
 
     it('é o mesmo para o fornecedor da OS', async () => {
       await fechar();
-      const semHora = (texto: string) =>
-        texto.replace(/gerado em .*/, 'gerado em ...');
       const daAna = await baixar(doGestor('relatorio-de-horas'));
       const daAlfa = await baixar(doFornecedor('relatorio-de-horas'), alfa);
       expect(semHora(daAlfa.texto)).toBe(semHora(daAna.texto));
@@ -283,6 +283,26 @@ describe('Documentos do período (e2e)', () => {
         recebidoEm: null,
         recebidoHora: null,
       });
+    });
+
+    it('sai com os dados da OS de quando foi emitido, mesmo que ela seja editada depois', async () => {
+      const id = await fechar();
+      await emitir(id).expect(200);
+      await receber(1).expect(204);
+      const recebido = await baixar(doFornecedor('termo'), alfa);
+      await ds.query(
+        `UPDATE ordens_servico SET numero = '99/2026', processo_sei = '359.99999999/2026-99'
+          WHERE id = $1`,
+        [os2],
+      );
+      const depois = await baixar(doFornecedor('termo'), alfa);
+      expect(semHora(depois.texto)).toBe(semHora(recebido.texto));
+
+      await desfazer().expect(204);
+      await emitir(id, { versao: 1 }).expect(200);
+      const corrigido = await baixar(doGestor('termo'));
+      expect(corrigido.texto).toContain('OS 99/2026');
+      expect(corrigido.texto).toContain('359.99999999/2026-99');
     });
 
     it('objeto e entregas têm pelo menos 20 caracteres, sem contar as pontas', async () => {
