@@ -4,7 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FiltroDeErros } from './erros/filtro-de-erros.js';
 import { pipeDeValidacao } from './erros/validacao.js';
-import { migrations } from './database/migrations/index.js';
+import { opcoesDeConexao } from './database/conexao.js';
 import { AcessoModule } from './acesso/acesso.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ConsultasModule } from './consultas/consultas.module.js';
@@ -19,17 +19,12 @@ import { DocumentosModule } from './documentos/documentos.module.js';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.get<string>('DATABASE_HOST', 'localhost'),
-        port: Number(config.get<string>('DATABASE_PORT', '5432')),
-        username: config.get<string>('DATABASE_USER', 'riple'),
-        password: config.get<string>('DATABASE_PASSWORD', 'riple'),
-        database: config.get<string>('DATABASE_NAME', 'riple'),
+        ...opcoesDeConexao((nome) => config.get<string>(nome)),
         autoLoadEntities: true,
-        // O schema vai ser controlado por migrations, nunca gerado sozinho.
-        synchronize: false,
-        migrations,
         migrationsRun: true,
+        // A conexão já espera o banco. Com as 10 tentativas do Nest por cima, a API levaria mais de 5
+        // minutos para dizer que não sobe.
+        retryAttempts: 1,
       }),
     }),
     AcessoModule,

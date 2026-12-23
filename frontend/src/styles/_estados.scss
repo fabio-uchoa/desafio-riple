@@ -34,6 +34,22 @@
   }
 }
 
+// Antes de o app abrir (index.html). Fica escondido no primeiro segundo, para não piscar em toda visita.
+.abrindo {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--cor-texto-2);
+  animation: abrindo 1s step-end;
+}
+
+@keyframes abrindo {
+  from {
+    visibility: hidden;
+  }
+}
+
 // Vazio: diz o que falta e ensina o próximo passo, com a ação.
 // <div class="vazio"><p class="vazio__frase">...</p><p class="vazio__ensina">...</p><a class="botao botao--principal">...</a></div>
 .vazio {

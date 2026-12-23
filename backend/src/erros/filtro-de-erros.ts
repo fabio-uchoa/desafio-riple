@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { bancoForaDoAr } from '../database/espera-do-banco.js';
 import { ENTRADA_INVALIDA } from './validacao.js';
 
 export interface CorpoDeErro {
@@ -40,16 +41,20 @@ function mensagemDoServico(e: HttpException): string | null {
   return typeof m === 'string' ? m : null;
 }
 
+const BANCO_INDISPONIVEL: CorpoDeErro = {
+  codigo: 'BANCO_INDISPONIVEL',
+  mensagem: 'O banco de dados não respondeu. Tente de novo em alguns segundos.',
+};
+
 /** Traduz qualquer exceção para status e corpo `{ codigo, mensagem }`. */
 export function corpoDoErro(erro: unknown): {
   status: number;
   corpo: CorpoDeErro | null;
 } {
   if (!(erro instanceof HttpException)) {
-    return {
-      status: HttpStatus.INTERNAL_SERVER_ERROR,
-      corpo: null,
-    };
+    return bancoForaDoAr(erro)
+      ? { status: HttpStatus.SERVICE_UNAVAILABLE, corpo: BANCO_INDISPONIVEL }
+      : { status: HttpStatus.INTERNAL_SERVER_ERROR, corpo: null };
   }
   const status = erro.getStatus();
   const resposta = erro.getResponse();
@@ -106,7 +111,7 @@ export class FiltroDeErros implements ExceptionFilter {
     const { httpAdapter } = this.adapterHost;
     const ctx = host.switchToHttp();
     const { status, corpo } = corpoDoErro(erro);
-    if (corpo === null) {
+    if (status >= 500) {
       this.logger.error(
         erro instanceof Error ? erro.message : String(erro),
         erro instanceof Error ? erro.stack : undefined,
