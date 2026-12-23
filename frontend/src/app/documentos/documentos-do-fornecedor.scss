@@ -27,11 +27,12 @@
 .documento__texto {
   flex: 1 1 18rem;
   min-width: 0;
-  // O nome do arquivo e o motivo são da pessoa: uma palavra comprida quebra.
+  // O nome do arquivo e o motivo são da pessoa: uma palavra comprida quebra, e as linhas ficam.
   overflow-wrap: anywhere;
 
   p + p {
     color: var(--cor-texto-2);
+    white-space: pre-line;
   }
 
   &:focus-visible {

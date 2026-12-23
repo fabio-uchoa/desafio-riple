@@ -49,11 +49,12 @@
         class="envio"
         aria-label="Enviar o RST"
         novalidate
-        (submit)="$event.preventDefault(); enviar()"
+        (submit)="$event.preventDefault(); enviar(campo)"
       >
         <div class="campo">
           <label class="campo__rotulo" for="rst-arquivo">Arquivo do RST</label>
           <input
+            #campo
             type="file"
             id="rst-arquivo"
             class="campo__arquivo"
@@ -62,7 +63,7 @@
             [disabled]="enviando()"
             [attr.aria-invalid]="erroDoArquivo() ? 'true' : null"
             [attr.aria-describedby]="'ajuda-rst' + (erroDoArquivo() ? ' erro-rst' : '')"
-            (change)="escolher($event)"
+            (change)="escolher(campo)"
           />
           <p class="campo__ajuda" id="ajuda-rst">Em PDF, até 10 MB.</p>
           @if (erroDoArquivo(); as msg) {
@@ -76,7 +77,7 @@
             [disabled]="enviando()"
             [attr.aria-busy]="enviando() ? 'true' : null"
           >
-            Enviar RST
+            {{ enviando() ? 'Enviando...' : 'Enviar RST' }}
           </button>
           @if (trocando()) {
             <button type="button" class="botao" [disabled]="enviando()" (click)="desistirDaTroca()">

@@ -1,14 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SituacaoDosDocumentos } from './documentos.api';
+import { EnvioDoRst, SituacaoDosDocumentos } from './documentos.api';
 import { HORAS_REJEITADAS, NA_ETAPA, RST_REJEITADO } from './documentos-de-teste';
 import { DocumentosDoFornecedor } from './documentos-do-fornecedor';
 
 describe('DocumentosDoFornecedor', () => {
   let fixture: ComponentFixture<DocumentosDoFornecedor>;
   let el: HTMLElement;
-  let enviados: File[];
+  let enviados: EnvioDoRst[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -29,7 +29,7 @@ describe('DocumentosDoFornecedor', () => {
     const todas = { documentos, rota: '/api/os-2', podeResponder: true, ...entradas };
     for (const [nome, valor] of Object.entries(todas)) fixture.componentRef.setInput(nome, valor);
     enviados = [];
-    fixture.componentInstance.arquivoEscolhido.subscribe((a) => enviados.push(a));
+    fixture.componentInstance.arquivoEscolhido.subscribe((e) => enviados.push(e));
     el = fixture.nativeElement as HTMLElement;
     await atualizar();
   }
@@ -54,6 +54,13 @@ describe('DocumentosDoFornecedor', () => {
     Object.defineProperty(campo(), 'files', { value: [arquivo], configurable: true });
     campo().dispatchEvent(new Event('change'));
     await atualizar();
+  }
+  /** O arquivo é lido antes de sair da tela. */
+  async function enviar(): Promise<EnvioDoRst> {
+    const antes = enviados.length;
+    await clicar('Enviar RST');
+    await vi.waitFor(() => expect(enviados).toHaveLength(antes + 1));
+    return enviados[antes];
   }
   const erro = () => texto(el.querySelector('.campo__erro'));
 
@@ -101,12 +108,34 @@ describe('DocumentosDoFornecedor', () => {
     expect(botoes()).toEqual(['Baixar PDF do relatório de horas', 'Enviar RST']);
     const avisos: unknown[] = [];
     fixture.componentInstance.erro.subscribe((m) => avisos.push(m));
-    const arquivo = pdf();
-    await escolher(arquivo);
+    await escolher(pdf());
     // O aviso do arquivo anterior sai da página.
     expect(avisos).toEqual([null]);
+    const { arquivo, rstId } = await enviar();
+    expect([arquivo.name, arquivo.type, await arquivo.text()]).toEqual([
+      'rst.pdf',
+      'application/pdf',
+      '%PDF-',
+    ]);
+    expect(rstId).toBeNull();
+
+    fixture.componentRef.setInput('enviando', true);
+    await atualizar();
+    const noCaminho = Array.from(el.querySelectorAll('button')).at(-1)!;
+    expect([texto(noCaminho), noCaminho.disabled]).toEqual(['Enviando...', true]);
+  });
+
+  it('se o arquivo mudou no disco depois de escolhido, pede para escolher de novo', async () => {
+    await mostrar(NA_ETAPA.rst_a_enviar);
+    const mudou = pdf();
+    mudou.arrayBuffer = () => Promise.reject(new DOMException('', 'NotReadableError'));
+    await escolher(mudou);
     await clicar('Enviar RST');
-    expect(enviados).toEqual([arquivo]);
+    await vi.waitFor(() =>
+      expect(erro()).toBe('O arquivo mudou no computador depois de escolhido. Escolha de novo.'),
+    );
+    expect(document.activeElement).toBe(campo());
+    expect(enviados).toEqual([]);
   });
 
   it('só sai da tela um PDF de até 10 MB', async () => {
@@ -123,8 +152,7 @@ describe('DocumentosDoFornecedor', () => {
     // Há navegador que não reconhece o tipo: vale o nome.
     await escolher(pdf('NO-LIMITE.PDF', 10 * 1024 * 1024, ''));
     expect(erro()).toBe('');
-    await clicar('Enviar RST');
-    expect(enviados).toHaveLength(1);
+    expect((await enviar()).arquivo.name).toBe('NO-LIMITE.PDF');
   });
 
   it('enquanto o gestor não valida, dá para trocar o arquivo ou desistir da troca', async () => {
@@ -143,14 +171,32 @@ describe('DocumentosDoFornecedor', () => {
     await clicar('Enviar RST');
     expect(erro()).toBe('Escolha o arquivo do RST.');
     await escolher(pdf('novo.pdf'));
-    await clicar('Enviar RST');
-    expect(enviados.map((a) => a.name)).toEqual(['novo.pdf']);
+    const { arquivo, rstId } = await enviar();
+    expect([arquivo.name, rstId]).toEqual(['novo.pdf', 'rst-1']);
 
     const trocado = { ...NA_ETAPA.rst_a_validar.rst!, id: 'rst-2', arquivo: 'novo.pdf' };
     fixture.componentRef.setInput('documentos', { ...NA_ETAPA.rst_a_validar, rst: trocado });
     await atualizar();
     expect(campo()).toBeNull();
     expect(frases()[1]).toContain('novo.pdf');
+  });
+
+  it('se o gestor rejeita durante a troca, o arquivo escolhido segue no campo e vale para o que a tela mostra', async () => {
+    await mostrar(NA_ETAPA.rst_a_validar);
+    await clicar('Trocar arquivo');
+    await escolher(pdf('novo.pdf'));
+    const rst = { ...RST_REJEITADO.rst!, id: 'rst-2' };
+    fixture.componentRef.setInput('documentos', { ...RST_REJEITADO, rst });
+    await atualizar();
+    expect(frases()[1]).toContain('“Sem a assinatura do responsável.”');
+    const { arquivo, rstId } = await enviar();
+    expect([arquivo.name, rstId]).toEqual(['novo.pdf', 'rst-2']);
+  });
+
+  it('o motivo aparece com as linhas que a pessoa escreveu', async () => {
+    await mostrar(RST_REJEITADO);
+    const frase = el.querySelector('#doc-rst p + p')!;
+    expect(getComputedStyle(frase).whiteSpace).toBe('pre-line');
   });
 
   it('rejeitado, mostra o motivo e já pede outro', async () => {

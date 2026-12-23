@@ -262,12 +262,9 @@ export class DocumentosDaOs {
         this.focarDepois(foco);
       },
       error: (e: unknown) => {
-        if (telaVelha(e)) {
-          this.aoDesatualizar(e);
-          return;
-        }
-        this.enviando.set(false);
-        this.mostrarErro(mensagemDeErro(e));
+        // Com a tela velha, os botões só voltam com a página nova.
+        if (!telaVelha(e)) this.enviando.set(false);
+        this.mostrarErro(e);
       },
     });
   }
@@ -302,10 +299,15 @@ export class DocumentosDaOs {
     this.focarDepois('.documentos__erro');
   }
 
-  protected mostrarErro(mensagem: string | null): void {
+  /** De um passo ou de um download; nulo quando o anterior deixa de valer. */
+  protected mostrarErro(erro: unknown): void {
+    if (telaVelha(erro)) {
+      this.aoDesatualizar(erro);
+      return;
+    }
     this.status.set('');
-    this.erroAcao.set(mensagem);
-    if (mensagem) this.focarDepois('.documentos__erro');
+    this.erroAcao.set(erro ? mensagemDeErro(erro) : null);
+    if (erro) this.focarDepois('.documentos__erro');
   }
 
   private focarDepois(seletor: string): void {

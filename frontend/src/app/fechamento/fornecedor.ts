@@ -11,9 +11,15 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, Subject, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subject, Subscription, finalize, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
-import { DocumentosApi, Validacao, arquivosDaOs, telaVelha } from '../documentos/documentos.api';
+import {
+  DocumentosApi,
+  EnvioDoRst,
+  Validacao,
+  arquivosDaOs,
+  telaVelha,
+} from '../documentos/documentos.api';
 import { DocumentosDoFornecedor } from '../documentos/documentos-do-fornecedor';
 import { paraOFornecedor } from '../documentos/etapas';
 import { mensagemDeErro } from '../erro-api';
@@ -53,8 +59,13 @@ export class PeriodosDoFornecedor {
   /** A OS com os documentos abertos. */
   protected readonly documentando = signal<string | null>(null);
   protected readonly podeResponder = computed(() => this.sessao.pode('documento:responder'));
-  /** Uma resposta ou um arquivo no ar, até a lista chegar de novo. */
-  protected readonly enviando = signal(false);
+  /** A resposta ou o arquivo a caminho do servidor. */
+  private acao: Subscription | null = null;
+  private readonly noCaminho = signal(false);
+  /** A lista pedida de novo, com a OS ainda aberta. */
+  private readonly recarregando = signal(false);
+  /** Enquanto isso, nada mais sai desta tela e os documentos abertos são os da mesma OS. */
+  protected readonly enviando = computed(() => this.noCaminho() || this.recarregando());
   protected readonly erroAcao = signal<string | null>(null);
   /** O que recebe o foco quando a lista chegar de novo. */
   private focoNaRecarga: string | null = null;
@@ -116,7 +127,7 @@ export class PeriodosDoFornecedor {
       )
       .subscribe(({ dados, erro }) => {
         this.carregando.set(false);
-        this.enviando.set(false);
+        this.recarregando.set(false);
         this.erro.set(erro);
         if (dados) this.painel.set(dados);
         // Os números da lista podem ter mudado: o detalhe aberto acompanha.
@@ -147,6 +158,8 @@ export class PeriodosDoFornecedor {
   }
 
   protected carregar(): void {
+    // Chegando depois, o que saiu da tela anterior passaria por cima do que for feito nesta.
+    this.acao?.unsubscribe();
     this.fecharDetalhe();
     this.documentando.set(null);
     this.erroAcao.set(null);
@@ -188,36 +201,39 @@ export class PeriodosDoFornecedor {
     this.enviar(this.documentosApi.responder(relatorio, validacao), '#doc-relatorio');
   }
 
-  protected enviarRst(rota: string, arquivo: File): void {
-    this.enviar(this.documentosApi.enviarRst(arquivosDaOs(rota).rst, arquivo), '#doc-rst');
+  protected enviarRst(rota: string, envio: EnvioDoRst): void {
+    this.enviar(this.documentosApi.enviarRst(arquivosDaOs(rota).rst, envio), '#doc-rst');
   }
 
-  protected mostrarErro(mensagem: string | null): void {
-    this.erroAcao.set(mensagem);
-    if (mensagem) this.focarDepois('.fechamento__erro');
+  /**
+   * De um envio ou de um download; nulo quando o anterior deixa de valer. Se o que está na tela
+   * mudou no servidor, a lista é pedida de novo.
+   */
+  protected mostrarErro(erro: unknown): void {
+    this.erroAcao.set(erro ? mensagemDeErro(erro) : null);
+    if (telaVelha(erro)) this.recarregar('.fechamento__erro');
+    else if (erro) this.focarDepois('.fechamento__erro');
   }
 
   /** Se só a rede falhou, o motivo ou o arquivo escolhido fica na tela, para tentar de novo. */
   private enviar(pedido: Observable<void>, foco: string): void {
     if (this.enviando()) return;
-    this.enviando.set(true);
+    this.noCaminho.set(true);
     this.erroAcao.set(null);
-    pedido.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.recarregar(foco),
-      error: (e: unknown) => {
-        if (telaVelha(e)) {
-          this.erroAcao.set(mensagemDeErro(e));
-          this.recarregar('.fechamento__erro');
-          return;
-        }
-        this.enviando.set(false);
-        this.mostrarErro(mensagemDeErro(e));
-      },
-    });
+    this.acao = pedido
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.noCaminho.set(false)),
+      )
+      .subscribe({
+        next: () => this.recarregar(foco),
+        error: (e: unknown) => this.mostrarErro(e),
+      });
   }
 
   /** Pede a lista de novo, com a OS ainda aberta. */
   private recarregar(foco: string): void {
+    this.recarregando.set(true);
     this.focoNaRecarga = foco;
     this.cargas.next(this.endereco.pedido() ?? this.painel()?.periodo?.id ?? null);
   }

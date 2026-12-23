@@ -39,8 +39,11 @@ export const termoSchema = z.object({
 
 export type EntradaTermo = z.infer<typeof termoSchema>;
 
-/** O fechamento que a tela mostrou. */
-export const disponibilizarSchema = z.object({ fechamentoId: z.uuid() });
+/** O fechamento e o relatório de horas que a tela mostrou; nulo quando ainda não havia. */
+export const disponibilizarSchema = z.object({
+  fechamentoId: z.uuid(),
+  relatorioId: z.uuid().nullable(),
+});
 
 export type EntradaDisponibilizar = z.infer<typeof disponibilizarSchema>;
 
@@ -48,10 +51,17 @@ export type EntradaDisponibilizar = z.infer<typeof disponibilizarSchema>;
 export const respostaSchema = z.object({
   id: z.uuid(),
   aprovado: z.boolean(),
-  motivo: z.string().max(500).default(''),
+  motivo: texto.pipe(z.string().max(500)).default(''),
 });
 
 export type EntradaResposta = z.infer<typeof respostaSchema>;
+
+/** O que vai com o arquivo no formulário: o RST que a tela mostrou, vazio quando ainda não havia. */
+export const envioDoRstSchema = z.object({
+  rstId: z.union([z.uuid(), z.literal('')]).transform((id) => id || null),
+});
+
+export type EntradaEnvioDoRst = z.infer<typeof envioDoRstSchema>;
 
 /** A versão do termo que a tela mostrou. */
 export const assinaturaSchema = z.object({ versao: z.int().min(1) });

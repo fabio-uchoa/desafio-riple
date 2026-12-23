@@ -14,8 +14,8 @@ const resposta = (tabela: string, quem: string) => `
 /**
  * Os documentos de um fechamento, na ordem do caminho (RN-48 a RN-50): uma linha por fechamento em
  * cada tabela. Reaberta a OS, eles continuam com o fechamento antigo, como histórico. O `id` do
- * relatório e do RST muda a cada envio, e a resposta leva o do documento que a pessoa viu. Quem age
- * pelo fornecedor é a conta, que não tem pessoa ligada.
+ * relatório e do RST muda a cada envio e a cada resposta, e quem age sobre um deles diz qual viu.
+ * Quem age pelo fornecedor é a conta, que não tem pessoa ligada.
  */
 export class DocumentosDoPeriodo1766480000000 implements MigrationInterface {
   name = 'DocumentosDoPeriodo1766480000000';

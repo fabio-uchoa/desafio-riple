@@ -67,8 +67,9 @@
   > p {
     max-width: 65ch;
     color: var(--cor-texto-2);
-    // O nome do arquivo e o motivo são da pessoa: uma palavra comprida quebra.
+    // O nome do arquivo e o motivo são da pessoa: uma palavra comprida quebra, e as linhas ficam.
     overflow-wrap: anywhere;
+    white-space: pre-line;
   }
 
   > p + p {

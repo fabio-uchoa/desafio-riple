@@ -16,11 +16,7 @@ import {
   type Termo,
 } from './modelos.js';
 import { GeradorDePdf } from './pdf.js';
-import {
-  DOCUMENTOS,
-  type Etapa,
-  type SituacaoDosDocumentos,
-} from './situacao.js';
+import { DOCUMENTOS, type SituacaoDosDocumentos } from './situacao.js';
 
 export interface DocumentosDaOs
   extends DadosDoPeriodo, Omit<SituacaoDosDocumentos, 'termo'> {
@@ -44,7 +40,7 @@ interface TermoGravado {
 export interface FechamentoDoFornecedor {
   id: string;
   numero: string;
-  etapa: Etapa;
+  documentos: SituacaoDosDocumentos;
 }
 
 /**
@@ -90,7 +86,7 @@ export class DocumentosService {
     );
     if (!fechamento) throw naoFechada(os.numero);
     const { id, documentos } = fechamento;
-    return { id, numero: os.numero, etapa: documentos.etapa };
+    return { id, numero: os.numero, documentos };
   }
 
   // ---- o que a tela mostra e os arquivos ----
@@ -147,14 +143,20 @@ export class DocumentosService {
   }
 
   /** O fornecedor só vê o relatório disponibilizado; o que ele rejeitou some até vir outro (RN-48). */
-  relatorioDoFornecedor(f: FechamentoDoFornecedor): Promise<Arquivo> {
-    if (f.etapa === 'horas_a_disponibilizar') {
+  relatorioDoFornecedor({
+    id,
+    numero,
+    documentos: { etapa, relatorio },
+  }: FechamentoDoFornecedor): Promise<Arquivo> {
+    if (etapa === 'horas_a_disponibilizar') {
       throw new ErroRegra(
         'RH_NAO_DISPONIVEL',
-        `O gestor ainda não disponibilizou o relatório de horas da OS ${f.numero}.`,
+        relatorio
+          ? `O relatório de horas da OS ${numero} foi rejeitado. Aguarde o gestor disponibilizar outro.`
+          : `O gestor ainda não disponibilizou o relatório de horas da OS ${numero}.`,
       );
     }
-    return this.relatorio(f.id);
+    return this.relatorio(id);
   }
 
   /** O arquivo que o fornecedor enviou, com o nome no padrão dos outros dois. */
@@ -195,7 +197,7 @@ export class DocumentosService {
 
   /** O fornecedor só vê o termo depois de assinado (RN-50). */
   termoDoFornecedor(f: FechamentoDoFornecedor): Promise<Arquivo> {
-    if (f.etapa !== 'concluido') {
+    if (f.documentos.etapa !== 'concluido') {
       throw new ErroRegra(
         'TA_NAO_ASSINADO',
         `O termo de aceite da OS ${f.numero} ainda não foi assinado.`,

@@ -5,7 +5,11 @@ import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
 import { travarOs } from '../fechamento/fechamento.service.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import { DocumentosService, naoFechada } from './documentos.service.js';
-import type { EntradaResposta, EntradaTermo } from './dto.js';
+import type {
+  EntradaDisponibilizar,
+  EntradaResposta,
+  EntradaTermo,
+} from './dto.js';
 import { identificacaoDe } from './modelos.js';
 import { simboloSemDesenho } from './pdf.js';
 import { lerRst, type ArquivoRecebido } from './rst.js';
@@ -28,13 +32,17 @@ const EM_QUE_PE: Record<Etapa, string> = {
   concluido: 'o termo de aceite já foi assinado',
 };
 
-/** O que apaga a resposta anterior quando o documento é enviado de novo. */
-const SEM_RESPOSTA =
-  'aprovado = NULL, motivo = NULL, respondido_por = NULL, respondido_em = NULL';
+/** Enviado de novo, o documento troca de `id` e perde a resposta anterior. */
+const ENVIADO_DE_NOVO = `id = gen_random_uuid(),
+  aprovado = NULL, motivo = NULL, respondido_por = NULL, respondido_em = NULL`;
+
+/** Onde fica cada documento que o outro lado aprova ou rejeita. */
+const TABELAS = { relatorio: 'relatorios_horas', rst: 'relatorios_servicos' };
 
 /**
  * Os passos dos documentos de um fechamento: relatório de horas, RST, termo de aceite e assinatura.
- * Cada um só vale na etapa dele e passa a vez ao outro lado (RN-48 a RN-50).
+ * Cada um só vale na etapa dele, para o documento que a pessoa viu, e passa a vez ao outro lado
+ * (RN-48 a RN-50, DN-45).
  */
 @Injectable()
 export class PassosService {
@@ -47,21 +55,22 @@ export class PassosService {
   async disponibilizarRelatorio(
     g: PessoaAgindo,
     fechamentoId: string,
-    visto: string,
+    visto: EntradaDisponibilizar,
   ): Promise<void> {
     await this.passo(
       fechamentoId,
       ['horas_a_disponibilizar'],
-      async (m, numero) => {
-        exigirFechamentoVisto(fechamentoId, visto, numero);
+      async (m, numero, { relatorio }) => {
+        exigirFechamentoVisto(fechamentoId, visto.fechamentoId, numero);
+        exigirDocumentoVisto(relatorio, visto.relatorioId, numero);
         const dados = await this.documentos.dados(fechamentoId, m);
         await m.query(
           `INSERT INTO relatorios_horas (fechamento_id, disponibilizado_por, identificacao)
            VALUES ($1, $2, $3)
            ON CONFLICT (fechamento_id) DO UPDATE
-              SET id = gen_random_uuid(), disponibilizado_por = EXCLUDED.disponibilizado_por,
+              SET disponibilizado_por = EXCLUDED.disponibilizado_por,
                   identificacao = EXCLUDED.identificacao,
-                  disponibilizado_em = clock_timestamp(), ${SEM_RESPOSTA}`,
+                  disponibilizado_em = clock_timestamp(), ${ENVIADO_DE_NOVO}`,
           [fechamentoId, g.id, identificacaoDe(dados)],
         );
       },
@@ -75,7 +84,7 @@ export class PassosService {
     resposta: EntradaResposta,
   ): Promise<void> {
     return this.responder(
-      'relatorios_horas',
+      'relatorio',
       'horas_a_validar',
       usuario.id,
       fechamentoId,
@@ -87,18 +96,25 @@ export class PassosService {
   async enviarRst(
     usuario: Usuario,
     fechamentoId: string,
+    visto: string | null,
     recebido: ArquivoRecebido | undefined,
   ): Promise<void> {
     const { arquivo, conteudo } = lerRst(recebido);
-    await this.passo(fechamentoId, ['rst_a_enviar', 'rst_a_validar'], (m) =>
-      m.query(
-        `INSERT INTO relatorios_servicos (fechamento_id, arquivo, conteudo, enviado_por)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (fechamento_id) DO UPDATE
-            SET id = gen_random_uuid(), arquivo = EXCLUDED.arquivo, conteudo = EXCLUDED.conteudo,
-                enviado_por = EXCLUDED.enviado_por, enviado_em = clock_timestamp(), ${SEM_RESPOSTA}`,
-        [fechamentoId, arquivo, conteudo, usuario.id],
-      ),
+    await this.passo(
+      fechamentoId,
+      ['rst_a_enviar', 'rst_a_validar'],
+      (m, numero, { rst }) => {
+        exigirDocumentoVisto(rst, visto, numero);
+        return m.query(
+          `INSERT INTO relatorios_servicos (fechamento_id, arquivo, conteudo, enviado_por)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (fechamento_id) DO UPDATE
+              SET arquivo = EXCLUDED.arquivo, conteudo = EXCLUDED.conteudo,
+                  enviado_por = EXCLUDED.enviado_por,
+                  enviado_em = clock_timestamp(), ${ENVIADO_DE_NOVO}`,
+          [fechamentoId, arquivo, conteudo, usuario.id],
+        );
+      },
     );
   }
 
@@ -108,13 +124,7 @@ export class PassosService {
     fechamentoId: string,
     resposta: EntradaResposta,
   ): Promise<void> {
-    return this.responder(
-      'relatorios_servicos',
-      'rst_a_validar',
-      g.id,
-      fechamentoId,
-      resposta,
-    );
+    return this.responder('rst', 'rst_a_validar', g.id, fechamentoId, resposta);
   }
 
   /**
@@ -193,9 +203,12 @@ export class PassosService {
     );
   }
 
-  /** A resposta vale para o documento que a pessoa viu: enviado de novo, o `id` é outro. */
+  /**
+   * Respondido, o documento também troca de `id`: quem estava com ele aberto, para trocar o arquivo
+   * ou disponibilizar de novo, precisa antes ler a resposta.
+   */
   private async responder(
-    tabela: 'relatorios_horas' | 'relatorios_servicos',
+    documento: keyof typeof TABELAS,
     etapa: Etapa,
     quem: string,
     fechamentoId: string,
@@ -208,19 +221,15 @@ export class PassosService {
         'Informe o motivo da rejeição.',
       );
     }
-    await this.passo(fechamentoId, [etapa], async (m, numero) => {
-      const [, respondidos]: [unknown, number] = await m.query(
-        `UPDATE ${tabela}
-            SET aprovado = $3, motivo = $4, respondido_por = $5, respondido_em = clock_timestamp()
-          WHERE fechamento_id = $1 AND id = $2`,
-        [fechamentoId, id, aprovado, aprovado ? null : limpo, quem],
+    await this.passo(fechamentoId, [etapa], (m, numero, documentos) => {
+      exigirDocumentoVisto(documentos[documento], id, numero);
+      return m.query(
+        `UPDATE ${TABELAS[documento]}
+            SET id = gen_random_uuid(), aprovado = $2, motivo = $3,
+                respondido_por = $4, respondido_em = clock_timestamp()
+          WHERE fechamento_id = $1`,
+        [fechamentoId, aprovado, aprovado ? null : limpo, quem],
       );
-      if (respondidos === 0) {
-        throw new ErroRegra(
-          'DO_ALTERADO_AGORA',
-          `Nada foi salvo. O documento da OS ${numero} foi enviado de novo depois que você abriu a tela: confira o atual.`,
-        );
-      }
     });
   }
 
@@ -274,6 +283,20 @@ function exigirFechamentoVisto(
     throw new ErroRegra(
       'FE_ALTERADO_AGORA',
       `Nada foi salvo. A OS ${numero} foi fechada de novo depois que você abriu a tela: confira os valores novos.`,
+    );
+  }
+}
+
+/** Nulo dos dois lados quando o documento ainda não existia. */
+function exigirDocumentoVisto(
+  atual: { id: string } | null,
+  visto: string | null,
+  numero: string,
+): void {
+  if ((atual?.id ?? null) !== visto) {
+    throw new ErroRegra(
+      'DO_ALTERADO_AGORA',
+      `Nada foi salvo. O documento da OS ${numero} mudou depois que você abriu a tela: confira o atual.`,
     );
   }
 }

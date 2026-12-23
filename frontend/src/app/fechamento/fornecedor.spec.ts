@@ -249,6 +249,28 @@ describe('PeriodosDoFornecedor', () => {
       pedido().flush(dados);
       await atualizar();
     }
+    const botao = (rotulo: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => texto(b).startsWith(rotulo))!;
+    /** Escolhe o arquivo e manda; o pedido fica no ar. */
+    async function mandarRst(): Promise<TestRequest> {
+      const campo = el.querySelector<HTMLInputElement>('#rst-arquivo')!;
+      const arquivo = new File(['%PDF-'], 'rst.pdf', { type: 'application/pdf' });
+      Object.defineProperty(campo, 'files', { value: [arquivo], configurable: true });
+      campo.dispatchEvent(new Event('change'));
+      await clicar('Enviar RST');
+      const envio = await vi.waitFor(() =>
+        http.expectOne({ method: 'PUT', url: `${rotaDaOs('os2')}/rst` }),
+      );
+      await atualizar();
+      return envio;
+    }
+    const recusarArquivo = async (codigo: string, mensagem: string) => {
+      http
+        .expectOne(`${rotaDaOs('os2')}/relatorio-de-horas`)
+        .flush(new Blob([JSON.stringify({ codigo, mensagem })]), ERRO_422);
+      await vi.waitFor(() => expect(el.querySelector('.fechamento__erro')).toBeTruthy());
+      await atualizar();
+    };
 
     it('a situação da OS diz o próximo passo, com destaque quando é do fornecedor', async () => {
       const passo = () => linhas()[0].querySelector('td[data-rotulo="Situação"] small + small')!;
@@ -275,6 +297,8 @@ describe('PeriodosDoFornecedor', () => {
       resposta.flush(null);
       await atualizar();
       expect(documentos()).toBeTruthy();
+      // Até a lista nova chegar, o que está na tela ainda é o de antes.
+      expect(el.querySelector<HTMLSelectElement>('#periodo')!.disabled).toBe(true);
       await responderLista(na(NA_ETAPA.rst_a_enviar));
       expect(texto(documentos())).toContain('Conta do Fornecedor aprovou em 23/12/2026');
       expect(document.activeElement?.id).toBe('doc-relatorio');
@@ -300,20 +324,48 @@ describe('PeriodosDoFornecedor', () => {
       expect(texto(documentos())).toContain('“Faltam 8 horas.”');
     });
 
-    it('envia o RST como arquivo', async () => {
+    it('envia o RST como arquivo, com o que estava na tela', async () => {
       await abrir(NA_ETAPA.rst_a_enviar);
-      const arquivo = new File(['%PDF-'], 'rst.pdf', { type: 'application/pdf' });
-      const campo = el.querySelector<HTMLInputElement>('#rst-arquivo')!;
-      Object.defineProperty(campo, 'files', { value: [arquivo] });
-      campo.dispatchEvent(new Event('change'));
-      await clicar('Enviar RST');
-      const envio = http.expectOne({ method: 'PUT', url: `${rotaDaOs('os2')}/rst` });
-      expect((envio.request.body as FormData).get('arquivo')).toBe(arquivo);
+      const envio = await mandarRst();
+      const corpo = envio.request.body as FormData;
+      expect((corpo.get('arquivo') as File).name).toBe('rst.pdf');
+      expect(corpo.get('rstId')).toBe('');
       envio.flush(null);
       await atualizar();
       await responderLista(na(NA_ETAPA.rst_a_validar));
       expect(document.activeElement?.id).toBe('doc-rst');
       expect(texto(document.activeElement)).toContain('O gestor está validando.');
+
+      await clicar('Trocar arquivo');
+      const troca = await mandarRst();
+      expect((troca.request.body as FormData).get('rstId')).toBe('rst-1');
+    });
+
+    it('sair da lista com o arquivo no caminho cancela o envio', async () => {
+      await abrir(NA_ETAPA.rst_a_enviar);
+      const envio = await mandarRst();
+      await TestBed.inject(Router).navigateByUrl(`/?periodo=${JANEIRO.id}`);
+      await atualizar();
+      expect(envio.cancelled).toBe(true);
+      expect(el.querySelector<HTMLSelectElement>('#periodo')!.disabled).toBe(false);
+      await responderLista({ ...PAINEL, periodo: JANEIRO, ordens: [] });
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('com um arquivo no caminho, os documentos abertos são os da OS dele', async () => {
+      const outra = { ...FECHADA, os: { ...FECHADA.os, id: 'os7', numero: '7/2026' } };
+      const lista = (d: SituacaoDosDocumentos) => ({
+        ...PAINEL,
+        ordens: [{ ...FECHADA, documentos: d }, outra],
+      });
+      await montar(lista(NA_ETAPA.rst_a_enviar));
+      await clicar('Documentos', linhas()[0]);
+      const envio = await mandarRst();
+      expect(botao('Documentos da OS 7/2026').disabled).toBe(true);
+      envio.flush(null);
+      await atualizar();
+      await responderLista(lista(NA_ETAPA.rst_a_validar));
+      expect(botao('Documentos da OS 7/2026').disabled).toBe(false);
     });
 
     it('se a rede cair, o que foi escrito fica na tela para tentar de novo', async () => {
@@ -338,7 +390,7 @@ describe('PeriodosDoFornecedor', () => {
       await abrir(NA_ETAPA.horas_a_validar);
       await clicar('Aprovar');
       await clicar('Sim, aprovar');
-      const mensagem = 'O documento da OS 2/2026 foi enviado de novo.';
+      const mensagem = 'O documento da OS 2/2026 mudou depois que você abriu a tela.';
       http.expectOne(respostaDasHoras).flush({ codigo: 'DO_ALTERADO_AGORA', mensagem }, ERRO_422);
       await atualizar();
       const relatorio = { ...NA_ETAPA.horas_a_validar.relatorio!, id: 'relatorio-2' };
@@ -364,19 +416,40 @@ describe('PeriodosDoFornecedor', () => {
       expect(documentos()).toBeNull();
     });
 
-    it('se um arquivo não vier, diz por quê, e o mesmo botão fecha os documentos', async () => {
+    it('se o arquivo não está mais lá, diz por quê e a tela mostra o que há agora', async () => {
       await abrir(NA_ETAPA.horas_a_validar);
       await clicar('Baixar PDF', documentos());
-      const mensagem = 'O gestor ainda não disponibilizou o relatório de horas da OS 2/2026.';
-      http
-        .expectOne(`${rotaDaOs('os2')}/relatorio-de-horas`)
-        .flush(new Blob([JSON.stringify({ codigo: 'RH_NAO_DISPONIVEL', mensagem })]), ERRO_422);
-      await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).toBeTruthy());
-      await atualizar();
+      const mensagem = 'O relatório de horas da OS 2/2026 foi rejeitado.';
+      await recusarArquivo('RH_NAO_DISPONIVEL', mensagem);
+      await responderLista(na(HORAS_REJEITADAS));
       expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
+      expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+      expect(texto(documentos())).toContain('“Faltam 8 horas.”');
 
       await clicar('Documentos', linhas()[0]);
       expect(documentos()).toBeNull();
+    });
+
+    it('se um arquivo não vier por outro motivo, a lista não é pedida de novo', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Baixar PDF', documentos());
+      await recusarArquivo('ERRO_INTERNO', 'Erro interno.');
+      http.expectNone((r) => r.url === '/api/fornecedor/periodos');
+      expect(texto(el.querySelector('[role="alert"]'))).toBe('Erro interno.');
+      expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+    });
+
+    it('a lista que chega no meio de um envio não libera outro', async () => {
+      await abrir(NA_ETAPA.rst_a_enviar);
+      await clicar('Baixar PDF', documentos());
+      const envio = await mandarRst();
+      await recusarArquivo('FE_NAO_FECHADO', 'A OS 2/2026 não está fechada neste período.');
+      await responderLista(na(NA_ETAPA.rst_a_enviar));
+      expect(botao('Enviando...').disabled).toBe(true);
+      envio.flush(null);
+      await atualizar();
+      await responderLista(na(NA_ETAPA.rst_a_validar));
+      expect(botao('Trocar arquivo').disabled).toBe(false);
     });
 
     it('com o detalhe aberto, a lista nova traz também os números novos dele', async () => {

@@ -2,9 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { pedirArquivo, salvar } from '../arquivo';
-import { mensagemDeErro } from '../erro-api';
 
-/** O botão que baixa um documento. O erro vai para a tela mostrar. */
+/** O botão que baixa um documento. O erro vai para a página, que mostra e vê se ela ficou velha. */
 @Component({
   selector: 'app-baixar-pdf',
   // aria-disabled, e não disabled: o foco continua no botão enquanto o arquivo não chega.
@@ -25,8 +24,8 @@ export class BaixarPdf {
   readonly url = input.required<string>();
   /** "relatório de horas". */
   readonly documento = input.required<string>();
-  /** A mensagem do erro; nulo quando um novo pedido começa. */
-  readonly erro = output<string | null>();
+  /** Nulo quando um novo pedido começa. */
+  readonly erro = output<unknown>();
 
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
@@ -45,7 +44,7 @@ export class BaixarPdf {
         },
         error: (e: unknown) => {
           this.baixando.set(false);
-          this.erro.emit(mensagemDeErro(e));
+          this.erro.emit(e);
         },
       });
   }

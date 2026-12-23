@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -9,9 +10,11 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { from } from 'rxjs';
 import { formatarData } from '../formatacao';
 import { BaixarPdf } from './baixar-pdf';
-import { SituacaoDosDocumentos, Validacao, arquivosDaOs } from './documentos.api';
+import { EnvioDoRst, SituacaoDosDocumentos, Validacao, arquivosDaOs } from './documentos.api';
 import { fraseDaResposta, fraseDoEnvio } from './etapas';
 import { ValidarDocumento } from './validar-documento';
 
@@ -19,8 +22,7 @@ import { ValidarDocumento } from './validar-documento';
 const TAMANHO_MAX = 10 * 1024 * 1024;
 
 /** O servidor olha o conteúdo; aqui é só para avisar antes de enviar. */
-function problemaDo(arquivo: File | null): string | null {
-  if (!arquivo) return 'Escolha o arquivo do RST.';
+function problemaDo(arquivo: File): string | null {
   if (arquivo.type !== 'application/pdf' && !/\.pdf$/i.test(arquivo.name)) {
     return 'O RST precisa ser um arquivo PDF.';
   }
@@ -70,12 +72,13 @@ export class DocumentosDoFornecedor {
   readonly podeResponder = input(false);
   readonly enviando = input(false);
   readonly respondido = output<Validacao>();
-  readonly arquivoEscolhido = output<File>();
-  /** A mensagem de um download que falhou; nula quando ela deixa de valer. */
-  readonly erro = output<string | null>();
+  readonly arquivoEscolhido = output<EnvioDoRst>();
+  /** De um download que falhou; nulo quando ele deixa de valer. */
+  readonly erro = output<unknown>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly arquivos = computed(() => arquivosDaOs(this.rota()));
   protected readonly etapa = computed(() => this.documentos().etapa);
@@ -84,40 +87,50 @@ export class DocumentosDoFornecedor {
     return { relatorio: doRelatorio(d), rst: doRst(d), termo: doTermo(d) };
   });
 
-  private readonly rstNaTela = computed(() => this.documentos().rst?.id);
-  /** Um RST novo na tela encerra a troca e esquece o arquivo escolhido. */
-  protected readonly trocando = linkedSignal<string | undefined, boolean>({
-    source: this.rstNaTela,
+  private readonly rstId = computed(() => this.documentos().rst?.id ?? null);
+  /** Outro RST na tela, ou a resposta a ele, encerra a troca. */
+  protected readonly trocando = linkedSignal<string | null, boolean>({
+    source: this.rstId,
     computation: () => false,
-  });
-  private readonly escolhido = linkedSignal<string | undefined, File | null>({
-    source: this.rstNaTela,
-    computation: () => null,
   });
   protected readonly erroDoArquivo = signal<string | null>(null);
 
-  protected escolher({ target }: Event): void {
-    const arquivo = (target as HTMLInputElement).files?.[0] ?? null;
+  protected escolher({ files }: HTMLInputElement): void {
+    const arquivo = files?.[0];
     // O aviso que estava na página era do arquivo anterior.
     this.erro.emit(null);
-    this.escolhido.set(arquivo);
-    this.erroDoArquivo.set(arquivo && problemaDo(arquivo));
+    this.erroDoArquivo.set(arquivo ? problemaDo(arquivo) : null);
   }
 
-  protected enviar(): void {
+  /** Vai o arquivo que está no campo, para o RST que está na tela. */
+  protected enviar(campo: HTMLInputElement): void {
     if (this.enviando()) return;
-    const arquivo = this.escolhido();
-    const problema = problemaDo(arquivo);
+    const arquivo = campo.files?.[0];
+    const problema = arquivo ? problemaDo(arquivo) : 'Escolha o arquivo do RST.';
     this.erroDoArquivo.set(problema);
     if (!arquivo || problema) {
       this.focar('#rst-arquivo');
       return;
     }
-    this.arquivoEscolhido.emit(arquivo);
+    const { name, type } = arquivo;
+    const rstId = this.rstId();
+    // Lido antes de sair: se ele mudou no disco, o navegador diria só que a rede falhou.
+    from(arquivo.arrayBuffer())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (conteudo) =>
+          this.arquivoEscolhido.emit({ arquivo: new File([conteudo], name, { type }), rstId }),
+        error: () => {
+          campo.value = '';
+          this.erroDoArquivo.set(
+            'O arquivo mudou no computador depois de escolhido. Escolha de novo.',
+          );
+          this.focar('#rst-arquivo');
+        },
+      });
   }
 
   protected trocar(): void {
-    this.escolhido.set(null);
     this.erroDoArquivo.set(null);
     this.trocando.set(true);
     this.focar('#rst-arquivo');

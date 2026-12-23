@@ -181,16 +181,32 @@ describe('DocumentosDaOs', () => {
     expect(botao('Baixar PDF', secao('Relatório de horas'))).toBeTruthy();
   });
 
+  /** O servidor não manda o arquivo, e a mensagem dele aparece com o foco. */
+  async function recusarArquivo(caminho: string, codigo: string): Promise<void> {
+    const mensagem = `Recusado: ${codigo}.`;
+    http
+      .expectOne(`${ROTA}/${caminho}`)
+      .flush(new Blob([JSON.stringify({ codigo, mensagem })]), ERRO_422);
+    await vi.waitFor(() => expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem));
+    await assentar();
+    expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+  }
+
   it('se o arquivo não vier, diz por quê, com o foco na mensagem', async () => {
     await montar();
     await clicar('Baixar PDF', secao('Relatório de horas'));
-    const corpo = { codigo: 'FE_NAO_FECHADO', mensagem: 'A OS 2/2026 não está fechada.' };
-    http.expectOne(`${ROTA}/relatorio-de-horas`).flush(new Blob([JSON.stringify(corpo)]), ERRO_422);
-    await vi.waitFor(() =>
-      expect(texto(el.querySelector('[role="alert"]'))).toBe('A OS 2/2026 não está fechada.'),
-    );
+    await recusarArquivo('relatorio-de-horas', 'ERRO_INTERNO');
+    http.expectNone(`${ROTA}/documentos`);
+  });
+
+  it('se o arquivo não está mais lá, a página mostra o que há agora', async () => {
+    await montar(A_VALIDAR);
+    await clicar('Baixar PDF', secao('Relatório de serviços técnicos (RST)'));
+    await recusarArquivo('rst', 'RST_NAO_ENVIADO');
+    pedido().flush(A_DISPONIBILIZAR);
     await assentar();
-    expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+    expect(texto(el.querySelector('[role="alert"]'))).toBe('Recusado: RST_NAO_ENVIADO.');
+    expect(botao('Disponibilizar ao fornecedor')!.disabled).toBe(false);
   });
 
   it.each([
@@ -275,7 +291,7 @@ describe('DocumentosDaOs', () => {
     await clicar('Disponibilizar ao fornecedor');
     expect(botao('Disponibilizar ao fornecedor')!.disabled).toBe(true);
     const pedidoDeEnvio = acao('relatorio-de-horas/disponibilizar');
-    expect(pedidoDeEnvio.request.body).toEqual({ fechamentoId: 'f-1' });
+    expect(pedidoDeEnvio.request.body).toEqual({ fechamentoId: 'f-1', relatorioId: null });
     pedidoDeEnvio.flush(null);
     await assentar();
     pedido().flush(com(NA_ETAPA.horas_a_validar));
@@ -295,6 +311,13 @@ describe('DocumentosDaOs', () => {
       'Conta do Fornecedor rejeitou em 23/12/2026 às 15:00: “Faltam 8 horas.”',
     );
     expect(relatorio).toContain('Se as horas estiverem erradas, reabra a OS no Fechamento');
+    const frase = secao('Relatório de horas')!.querySelector('.secao-cabecalho + p')!;
+    expect(getComputedStyle(frase).whiteSpace).toBe('pre-line');
+    await clicar('Disponibilizar de novo');
+    expect(acao('relatorio-de-horas/disponibilizar').request.body).toEqual({
+      fechamentoId: 'f-1',
+      relatorioId: 'relatorio-1',
+    });
   });
 
   it('aprova o RST e segue para o termo', async () => {
@@ -495,7 +518,7 @@ describe('DocumentosDaOs', () => {
     await montar(A_VALIDAR);
     await clicar('Aprovar');
     await clicar('Sim, aprovar');
-    const mensagem = 'Nada foi salvo. O documento da OS 2/2026 foi enviado de novo.';
+    const mensagem = 'Nada foi salvo. O documento da OS 2/2026 mudou depois que você abriu a tela.';
     acao('rst/responder').flush({ codigo: 'DO_ALTERADO_AGORA', mensagem }, ERRO_422);
     await assentar();
     const rst = { ...NA_ETAPA.rst_a_validar.rst!, id: 'rst-2', arquivo: 'novo.pdf' };

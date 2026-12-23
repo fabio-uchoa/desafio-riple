@@ -23,7 +23,12 @@ import {
   DocumentosService,
   type FechamentoDoFornecedor,
 } from './documentos.service.js';
-import { respostaSchema, type EntradaResposta } from './dto.js';
+import {
+  envioDoRstSchema,
+  respostaSchema,
+  type EntradaEnvioDoRst,
+  type EntradaResposta,
+} from './dto.js';
 import { PassosService } from './passos.service.js';
 import { TAMANHO_DO_RST, type ArquivoRecebido } from './rst.js';
 
@@ -71,13 +76,19 @@ export class DocumentosFornecedorController {
     return emPdf(await this.documentos.rst(id));
   }
 
-  /** Envia ou troca o arquivo, no campo `arquivo` de um formulário. */
+  /** Envia ou troca o arquivo, no campo `arquivo` de um formulário que traz também o `rstId`. */
   @Can(FechamentoPolitica, 'responder')
   @Put('rst')
   @HttpCode(204)
   @UseInterceptors(
     FileInterceptor('arquivo', {
-      limits: { fileSize: TAMANHO_DO_RST, files: 1 },
+      limits: {
+        fileSize: TAMANHO_DO_RST,
+        files: 1,
+        // Só o `rstId`. Sem isto, os campos de texto entram na memória sem limite.
+        fields: 1,
+        fieldSize: 100,
+      },
       // O navegador manda o nome do arquivo em UTF-8.
       defParamCharset: 'utf8',
     }),
@@ -86,10 +97,11 @@ export class DocumentosFornecedorController {
     @CurrentUser() usuario: Usuario,
     @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
     @Param('osId', uuidNaRota('osId')) osId: string,
+    @Body({ schema: envioDoRstSchema }) { rstId }: EntradaEnvioDoRst,
     @UploadedFile() arquivo: ArquivoRecebido | undefined,
   ): Promise<void> {
     const { id } = await this.fechamento(usuario, periodoId, osId);
-    await this.passos.enviarRst(usuario, id, arquivo);
+    await this.passos.enviarRst(usuario, id, rstId, arquivo);
   }
 
   @Can(FechamentoPolitica, 'acompanhar')

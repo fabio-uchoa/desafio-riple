@@ -26,7 +26,7 @@ export interface RespostaDada {
 /** O que as listas de OS mostram dos documentos. */
 export interface SituacaoDosDocumentos {
   etapa: Etapa;
-  /** Nulo até o gestor disponibilizar. O `id` muda a cada envio, como o do RST. */
+  /** Nulo até o gestor disponibilizar. O `id` muda a cada envio e a cada resposta, como o do RST. */
   relatorio: { id: string; em: string; resposta: RespostaDada | null } | null;
   /** Nulo até o fornecedor enviar. */
   rst: {
@@ -54,6 +54,13 @@ export interface Validacao {
   aprovado: boolean;
   /** Vazio na aprovação. */
   motivo: string;
+}
+
+/** O arquivo do RST e o RST que estava na tela quando ele saiu. */
+export interface EnvioDoRst {
+  arquivo: File;
+  /** Nulo quando ainda não havia. */
+  rstId: string | null;
 }
 
 /** O que o gestor preenche. */
@@ -113,6 +120,11 @@ const DESATUALIZADO = new Set([
   'DO_FORA_DA_ETAPA',
   'DO_ALTERADO_AGORA',
   'TA_ALTERADO_AGORA',
+  // O botão de baixar estava na tela, mas o arquivo não está mais lá.
+  'RH_NAO_DISPONIVEL',
+  'RST_NAO_ENVIADO',
+  'TA_NAO_EMITIDO',
+  'TA_NAO_ASSINADO',
 ]);
 
 /** A OS ou o documento mudou depois que a tela abriu: ela precisa ser pedida de novo. */
@@ -130,11 +142,11 @@ export class DocumentosApi {
     return this.http.get<Documentos>(`${this.rota(periodoId, osId)}/documentos`);
   }
 
-  /** Vai com o fechamento que a tela mostrou. */
-  disponibilizar({ periodo, os, fechamento }: Documentos): Observable<void> {
+  /** Vai com o fechamento e o relatório que a tela mostrou. */
+  disponibilizar({ periodo, os, fechamento, relatorio }: Documentos): Observable<void> {
     return this.http.post<void>(
       `${this.rota(periodo.id, os.id)}/relatorio-de-horas/disponibilizar`,
-      { fechamentoId: fechamento.id },
+      { fechamentoId: fechamento.id, relatorioId: relatorio?.id ?? null },
     );
   }
 
@@ -143,9 +155,10 @@ export class DocumentosApi {
     return this.http.post<void>(`${url}/responder`, validacao);
   }
 
-  /** Envia o RST, ou troca o que já estava lá. `url` é a do arquivo. */
-  enviarRst(url: string, arquivo: File): Observable<void> {
+  /** Envia o RST, ou troca o que estava na tela. `url` é a do arquivo. */
+  enviarRst(url: string, { arquivo, rstId }: EnvioDoRst): Observable<void> {
     const corpo = new FormData();
+    corpo.append('rstId', rstId ?? '');
     corpo.append('arquivo', arquivo);
     return this.http.put<void>(url, corpo);
   }

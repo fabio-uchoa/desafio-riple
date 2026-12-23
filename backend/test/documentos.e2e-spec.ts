@@ -115,10 +115,15 @@ describe('Documentos do período (e2e)', () => {
       .send({ ...CAMPOS, fechamentoId, versao: 0, ...mudanca });
   const postar = (rota: string, corpo: object, quem: string): request.Test =>
     comCookie(app, quem).post(rota).send(corpo);
-  const disponibilizar = (fechamentoId: string, quem = ana) =>
+  /** `relatorioId` é o relatório que estava na tela; nulo quando ainda não havia. */
+  const disponibilizar = (
+    fechamentoId: string,
+    relatorioId: string | null = null,
+    quem = ana,
+  ) =>
     postar(
       doGestor('relatorio-de-horas/disponibilizar'),
-      { fechamentoId },
+      { fechamentoId, relatorioId },
       quem,
     );
   const responderRelatorio = (id: string, resposta = APROVADO, quem = alfa) =>
@@ -127,13 +132,16 @@ describe('Documentos do período (e2e)', () => {
       { id, ...resposta },
       quem,
     );
-  const enviarRst = (
+  /** `rstId` é o RST que estava na tela; vazio quando ainda não havia. */
+  const enviarRst = ({
+    rstId = '',
     arquivo = RST,
     nome = 'Relatório de dezembro.pdf',
     quem = alfa,
-  ): request.Test =>
+  } = {}): request.Test =>
     comCookie(app, quem)
       .put(doFornecedor('rst'))
+      .field('rstId', rstId)
       .attach('arquivo', arquivo, nome);
   const responderRst = (id: string, resposta = APROVADO, quem = ana) =>
     postar(doGestor('rst/responder'), { id, ...resposta }, quem);
@@ -290,7 +298,8 @@ describe('Documentos do período (e2e)', () => {
         ...nada,
         etapa: 'rst_a_enviar',
         relatorio: {
-          ...relatorio,
+          id: UUID,
+          em: DATA,
           resposta: {
             aprovado: true,
             por: 'Conta de teste',
@@ -311,7 +320,7 @@ describe('Documentos do período (e2e)', () => {
       const { relatorio } = await paraFornecedor();
       for (const pedido of [
         responderRelatorio(relatorio!.id, REJEITADO),
-        disponibilizar(id),
+        disponibilizar(id, relatorio!.id),
       ]) {
         const res = await pedido;
         expect(recusa(res)).toEqual([422, 'DO_FORA_DA_ETAPA']);
@@ -327,10 +336,12 @@ describe('Documentos do período (e2e)', () => {
       const { relatorio } = await paraFornecedor();
       const rejeitar = (motivo: string) =>
         responderRelatorio(relatorio!.id, { aprovado: false, motivo });
-      expect(recusa(await rejeitar('   '))).toEqual([
-        422,
-        'DO_MOTIVO_OBRIGATORIO',
-      ]);
+      for (const semLetra of ['', '   ', '\u200B', '\u0000\n']) {
+        expect(recusa(await rejeitar(semLetra))).toEqual([
+          422,
+          'DO_MOTIVO_OBRIGATORIO',
+        ]);
+      }
       await rejeitar('x'.repeat(501)).expect(400);
       await rejeitar(`  ${REJEITADO.motivo}  `).expect(204);
 
@@ -342,27 +353,58 @@ describe('Documentos do período (e2e)', () => {
         },
       });
       expect(await paraFornecedor()).toEqual(rejeitado);
-      expect(
-        recusa(await get(doFornecedor('relatorio-de-horas'), alfa)),
-      ).toEqual([422, 'RH_NAO_DISPONIVEL']);
+      const res = await get(doFornecedor('relatorio-de-horas'), alfa);
+      expect(recusa(res)).toEqual([422, 'RH_NAO_DISPONIVEL']);
+      expect(res.body.mensagem).toBe(
+        'O relatório de horas da OS 2/2026 foi rejeitado. Aguarde o gestor disponibilizar outro.',
+      );
 
-      await disponibilizar(id).expect(204);
+      await disponibilizar(id, rejeitado.relatorio!.id).expect(204);
       expect(await paraGestor()).toMatchObject({
         etapa: 'horas_a_validar',
         relatorio: { resposta: null },
       });
     });
 
+    it('o motivo guarda as linhas e perde o que não se vê', async () => {
+      await ate('horas_a_validar');
+      const { relatorio } = await paraFornecedor();
+      await responderRelatorio(relatorio!.id, {
+        aprovado: false,
+        motivo: '\u0000Faltam\u200B as horas:\r\n- dia 10\u00A0inteiro',
+      }).expect(204);
+      expect((await paraGestor()).relatorio!.resposta!.motivo).toBe(
+        'Faltam as horas:\n- dia 10 inteiro',
+      );
+    });
+
     it('a resposta vale para o relatório que o fornecedor viu', async () => {
       const id = await ate('horas_a_validar');
       const velho = (await paraFornecedor()).relatorio!.id;
       await responderRelatorio(velho, REJEITADO).expect(204);
-      await disponibilizar(id).expect(204);
-      expect(recusa(await responderRelatorio(velho))).toEqual([
-        422,
-        'DO_ALTERADO_AGORA',
-      ]);
+      await disponibilizar(id, (await paraGestor()).relatorio!.id).expect(204);
+      const res = await responderRelatorio(velho);
+      expect(recusa(res)).toEqual([422, 'DO_ALTERADO_AGORA']);
+      expect(res.body.mensagem).toBe(
+        'Nada foi salvo. O documento da OS 2/2026 mudou depois que você abriu a tela: confira o atual.',
+      );
       expect((await paraGestor()).etapa).toBe('horas_a_validar');
+    });
+
+    it('disponibilizar numa tela antiga não apaga a rejeição que o gestor não leu', async () => {
+      const id = await ate('horas_a_validar');
+      const enviado = (await paraGestor()).relatorio!.id;
+      await responderRelatorio(enviado, REJEITADO).expect(204);
+      const rejeitado = await paraGestor();
+      // Uma tela aberta antes do envio, e outra aberta enquanto o fornecedor conferia.
+      for (const visto of [null, enviado]) {
+        expect(recusa(await disponibilizar(id, visto))).toEqual([
+          422,
+          'DO_ALTERADO_AGORA',
+        ]);
+      }
+      expect(await paraGestor()).toEqual(rejeitado);
+      await disponibilizar(id, rejeitado.relatorio!.id).expect(204);
     });
 
     it('o relatório disponibilizado não muda se a OS for editada; o seguinte sai com os dados novos', async () => {
@@ -382,7 +424,8 @@ describe('Documentos do período (e2e)', () => {
       const conferido = await baixar(doGestor('relatorio-de-horas'));
       expect(conferido.texto).toContain('OS 99/2026');
       expect(conferido.texto).toContain('359.99999999/2026-99');
-      await disponibilizar(id).expect(204);
+      const { body } = await get(doGestor('documentos')).expect(200);
+      await disponibilizar(id, body.relatorio.id).expect(204);
       const seguinte = await baixar(doFornecedor('relatorio-de-horas'), alfa);
       expect(semHora(seguinte.texto)).toBe(semHora(conferido.texto));
     });
@@ -487,25 +530,59 @@ describe('Documentos do período (e2e)', () => {
     it('só aceita PDF, de até 10 MB', async () => {
       await ate('rst_a_enviar');
       for (const pedido of [
-        enviarRst(Buffer.from('<html>%PDF</html>'), 'RST.pdf'),
-        enviarRst(Buffer.alloc(0), 'RST.pdf'),
-        comCookie(app, alfa).put(doFornecedor('rst')),
-        comCookie(app, alfa).put(doFornecedor('rst')).send({ arquivo: 'x' }),
+        enviarRst({ arquivo: Buffer.from('<html>%PDF</html>') }),
+        enviarRst({ arquivo: Buffer.alloc(0) }),
+        comCookie(app, alfa).put(doFornecedor('rst')).field('rstId', ''),
+        comCookie(app, alfa)
+          .put(doFornecedor('rst'))
+          .send({ rstId: '', arquivo: 'x' }),
       ]) {
         expect(recusa(await pedido)).toEqual([422, 'RST_NAO_E_PDF']);
       }
       const de = (bytes: number) => Buffer.concat([RST], bytes);
-      await enviarRst(de(DEZ_MB + 1)).expect(413);
+      await enviarRst({ arquivo: de(DEZ_MB + 1) }).expect(413);
       expect((await paraGestor()).rst).toBeNull();
-      await enviarRst(de(DEZ_MB)).expect(204);
+      await enviarRst({ arquivo: de(DEZ_MB) }).expect(204);
       expect((await paraGestor()).rst!.bytes).toBe(DEZ_MB);
+    });
+
+    it('o envio diz que RST estava na tela', async () => {
+      await ate('rst_a_enviar');
+      const formulario = () => comCookie(app, alfa).put(doFornecedor('rst'));
+      for (const pedido of [
+        formulario(),
+        formulario().attach('arquivo', RST, 'RST.pdf'),
+        enviarRst({ rstId: 'abc' }),
+      ]) {
+        expect(recusa(await pedido)).toEqual([400, 'ENTRADA_INVALIDA']);
+      }
+      expect((await paraGestor()).rst).toBeNull();
+    });
+
+    it('o que passa disso é recusado sem ser lido até o fim', async () => {
+      await ate('rst_a_enviar');
+      for (const pedido of [
+        enviarRst({ rstId: ' '.repeat(101) }),
+        enviarRst().field('outro', 'x'),
+        enviarRst().attach('arquivo', RST, 'Outro.pdf'),
+      ]) {
+        const { status, body } = await pedido;
+        expect([status, body.mensagem]).toEqual([400, 'Requisição inválida.']);
+      }
+      expect((await paraGestor()).rst).toBeNull();
     });
 
     it('do nome do arquivo ficam só as letras que se veem', async () => {
       await ate('rst_a_enviar');
-      await enviarRst(RST, `C:\\Documentos\\RST\u200B ação.pdf`).expect(204);
-      expect((await paraGestor()).rst!.arquivo).toBe('RST ação.pdf');
-      await enviarRst(RST, `${'x'.repeat(300)}.pdf`).expect(204);
+      await enviarRst({
+        nome: `C:\\Documentos\\RST\u200B ação.pdf`,
+      }).expect(204);
+      const { rst } = await paraGestor();
+      expect(rst!.arquivo).toBe('RST ação.pdf');
+      await enviarRst({
+        rstId: rst!.id,
+        nome: `${'x'.repeat(300)}.pdf`,
+      }).expect(204);
       const { arquivo } = (await paraGestor()).rst!;
       expect(arquivo).toHaveLength(200);
       expect(arquivo).toMatch(/x\.pdf$/);
@@ -515,7 +592,11 @@ describe('Documentos do período (e2e)', () => {
       await ate('rst_a_validar');
       const velho = (await paraGestor()).rst!.id;
       const outro = Buffer.concat([RST, Buffer.from('Corrigido.')]);
-      await enviarRst(outro, 'RST corrigido.pdf').expect(204);
+      await enviarRst({
+        rstId: velho,
+        arquivo: outro,
+        nome: 'RST corrigido.pdf',
+      }).expect(204);
       expect(recusa(await responderRst(velho))).toEqual([
         422,
         'DO_ALTERADO_AGORA',
@@ -524,9 +605,47 @@ describe('Documentos do período (e2e)', () => {
       expect(rst).toMatchObject({ arquivo: 'RST corrigido.pdf' });
 
       await responderRst(rst!.id).expect(204);
-      expect(recusa(await enviarRst())).toEqual([422, 'DO_FORA_DA_ETAPA']);
+      const aprovado = (await paraGestor()).rst!.id;
+      expect(recusa(await enviarRst({ rstId: aprovado }))).toEqual([
+        422,
+        'DO_FORA_DA_ETAPA',
+      ]);
       const res = await get(doGestor('rst')).responseType('blob').expect(200);
       expect(res.body).toEqual(outro);
+    });
+
+    it('o envio de uma tela antiga não troca o arquivo que a pessoa não viu', async () => {
+      await ate('rst_a_validar');
+      const { rst } = await paraFornecedor();
+      const daOutraAba = await enviarRst({ nome: 'Rascunho.pdf' });
+      expect(recusa(daOutraAba)).toEqual([422, 'DO_ALTERADO_AGORA']);
+      expect((await paraFornecedor()).rst).toEqual(rst);
+    });
+
+    it('dois envios ao mesmo tempo: só um vale', async () => {
+      await ate('rst_a_enviar');
+      const respostas = await Promise.all([
+        enviarRst({ nome: 'Um.pdf' }),
+        enviarRst({ nome: 'Dois.pdf' }),
+      ]);
+      const resultados = respostas.map(recusa);
+      expect(resultados).toContainEqual([204, undefined]);
+      expect(resultados).toContainEqual([422, 'DO_ALTERADO_AGORA']);
+      const valeu = respostas[0].status === 204 ? 'Um.pdf' : 'Dois.pdf';
+      expect((await paraGestor()).rst!.arquivo).toBe(valeu);
+    });
+
+    it('quem ia trocar o arquivo lê a rejeição antes de enviar outro', async () => {
+      await ate('rst_a_validar');
+      const { id } = (await paraFornecedor()).rst!;
+      await responderRst(id, REJEITADO).expect(204);
+      const rejeitado = await paraFornecedor();
+      expect(recusa(await enviarRst({ rstId: id }))).toEqual([
+        422,
+        'DO_ALTERADO_AGORA',
+      ]);
+      expect(await paraFornecedor()).toEqual(rejeitado);
+      expect(rejeitado.rst!.resposta!.motivo).toBe(REJEITADO.motivo);
     });
 
     it('rejeitado com motivo, volta para o fornecedor, que envia outro', async () => {
@@ -541,7 +660,8 @@ describe('Documentos do período (e2e)', () => {
         rst: { resposta: { ...REJEITADO, por: 'Ana Souza', em: DATA } },
       });
       expect(recusa(await responderRst(id))).toEqual([422, 'DO_FORA_DA_ETAPA']);
-      await enviarRst().expect(204);
+      const { rst } = await paraFornecedor();
+      await enviarRst({ rstId: rst!.id }).expect(204);
       expect(await paraFornecedor()).toMatchObject({
         etapa: 'rst_a_validar',
         rst: { resposta: null },
@@ -881,7 +1001,7 @@ describe('Documentos do período (e2e)', () => {
         ...['documentos', 'relatorio-de-horas', 'rst', 'termo'].map((rota) =>
           get(doGestor(rota), diego),
         ),
-        disponibilizar(id, diego),
+        disponibilizar(id, null, diego),
         responderRst(rst!.id, APROVADO, diego),
         emitir(id, {}, diego),
         assinar(1, diego),
@@ -897,7 +1017,7 @@ describe('Documentos do período (e2e)', () => {
       await responderRelatorio(relatorio!.id, APROVADO, gama).expect(404);
       expect((await paraFornecedor()).etapa).toBe('horas_a_validar');
       await responderRelatorio(relatorio!.id).expect(204);
-      await enviarRst(RST, 'RST.pdf', gama).expect(404);
+      await enviarRst({ quem: gama }).expect(404);
       expect((await paraFornecedor()).rst).toBeNull();
       for (const rota of ['relatorio-de-horas', 'rst', 'termo']) {
         await get(doFornecedor(rota), gama).expect(404);

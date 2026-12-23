@@ -25,9 +25,9 @@ export interface Resposta {
 
 export interface SituacaoDosDocumentos {
   etapa: Etapa;
-  /** Nulo até o gestor disponibilizar. O `id` muda a cada vez. */
+  /** Nulo até o gestor disponibilizar. O `id` muda a cada envio e a cada resposta. */
   relatorio: { id: string; em: string; resposta: Resposta | null } | null;
-  /** Nulo até o fornecedor enviar. O `id` muda a cada arquivo. */
+  /** Nulo até o fornecedor enviar. O `id` também muda a cada envio e a cada resposta. */
   rst: {
     id: string;
     /** O nome que o arquivo tinha no computador do fornecedor. */

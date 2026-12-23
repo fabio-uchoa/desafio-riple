@@ -69,11 +69,10 @@ export class DocumentosController {
     @CurrentUser() usuario: Usuario,
     @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
     @Param('osId', uuidNaRota('osId')) osId: string,
-    @Body({ schema: disponibilizarSchema })
-    { fechamentoId }: EntradaDisponibilizar,
+    @Body({ schema: disponibilizarSchema }) visto: EntradaDisponibilizar,
   ): Promise<void> {
     const { g, id } = await this.fechamento(usuario, periodoId, osId);
-    await this.passos.disponibilizarRelatorio(g, id, fechamentoId);
+    await this.passos.disponibilizarRelatorio(g, id, visto);
   }
 
   // O conteúdo veio de fora: o navegador não deve adivinhar outro tipo.
