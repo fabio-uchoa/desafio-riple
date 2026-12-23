@@ -255,6 +255,16 @@ describe('Fechamento do período (e2e)', () => {
       expect(vinculos).toEqual({ com: 12, sem: 1 });
     });
 
+    it('as horas aprovadas de quem saiu da OS continuam no fechamento', async () => {
+      await aprovarPendentes('2/2026');
+      await comoAdmin(app)
+        .delete(
+          `/api/ordens-servico/${os2}/itens/${analista}/alocacoes/${carla}`,
+        )
+        .expect(204);
+      await fechar(os2, CHEIO).expect(201);
+    });
+
     it('conta os dois dias da ponta e deixa de fora os vizinhos', async () => {
       await aprovarPendentes('2/2026');
       const base = { pessoaId: carla, itemOsId: analista, minutos: 60 };

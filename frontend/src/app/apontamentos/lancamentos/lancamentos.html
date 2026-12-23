@@ -232,12 +232,16 @@
               <tr class="linha-lancamento" role="row">
                 <td role="cell" data-rotulo="Data" class="mes__dia">{{ linha.dia }}</td>
                 <td role="cell" data-rotulo="OS e perfil" class="mes__item">
-                  <span
-                    ><a
-                      [routerLink]="['/apontamentos/os', linha.l.os.id]"
-                      [attr.aria-label]="'Abrir a OS ' + linha.l.os.numero"
-                      >{{ linha.l.os.numero }}</a
-                    >
+                  <span>
+                    @if (linha.l.alocadoNaOs) {
+                      <a
+                        [routerLink]="['/apontamentos/os', linha.l.os.id]"
+                        [attr.aria-label]="'Abrir a OS ' + linha.l.os.numero"
+                        >{{ linha.l.os.numero }}</a
+                      >
+                    } @else {
+                      {{ linha.l.os.numero }}
+                    }
                     · {{ linha.l.perfil
                     }}<small class="mes__atividade">{{ linha.l.atividade }}</small></span
                   >

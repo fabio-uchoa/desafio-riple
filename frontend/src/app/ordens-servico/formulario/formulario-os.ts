@@ -238,10 +238,15 @@ export class FormularioOs {
       : null;
   });
 
-  /** Com pessoas alocadas, o servidor recusa trocar contrato, projeto ou ESP. */
-  protected readonly travado = computed(
-    () => this.original()?.itens.some((i) => i.alocados.length > 0) ?? false,
-  );
+  /**
+   * DN-07: por que o servidor recusa trocar contrato, projeto ou ESP. As horas vêm antes: com
+   * elas, remover as alocações não destrava.
+   */
+  protected readonly trava = computed(() => {
+    const os = this.original();
+    if (os && microHoras(os.horasConsumidas) > 0n) return 'horas';
+    return os?.itens.some((i) => i.alocados.length > 0) ? 'pessoas' : null;
+  });
 
   protected readonly vigenciaContrato = computed(() => {
     const c = this.contratoEscolhido();
@@ -397,7 +402,7 @@ export class FormularioOs {
       },
       { emitEvent: false },
     );
-    if (os.itens.some((i) => i.alocados.length > 0)) {
+    if (this.trava()) {
       for (const c of [
         this.form.controls.contratoId,
         this.form.controls.projetoId,
@@ -580,8 +585,8 @@ export class FormularioOs {
   protected descricao(nome: keyof typeof this.form.controls, comAjuda = false): string | null {
     const ids = [];
     if (comAjuda) ids.push(`ajuda-${nome}`);
-    if (this.travado() && (nome === 'contratoId' || nome === 'projetoId' || nome === 'espId')) {
-      ids.push('ajuda-alocados');
+    if (this.trava() && (nome === 'contratoId' || nome === 'projetoId' || nome === 'espId')) {
+      ids.push('ajuda-trava');
     }
     if (nome === 'vigenciaInicio' || nome === 'vigenciaFim') {
       if (this.vigenciaContrato()) ids.push('ajuda-vigencia');

@@ -24,6 +24,7 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 23/12/2026 | Só o lançamento pendente impede desalocar a pessoa; com tudo aprovado ou recusado ela sai, e as horas aprovadas ficam na OS (DN-41). Fora: mostrar no detalhe da OS quem já saiu dela; as horas por pessoa continuam no Fechamento | Decisão do Fabio, seguindo a regra dita no acompanhamento de 22/12 |
 | 23/12/2026 | Relatórios entra só com a exportação do fechamento em CSV (DN-40). Fora: Excel com formatação, PDF, horas por pessoa no arquivo, exportação para o fornecedor e os relatórios de conferência | A exportação em CSV é decisão do Fabio, a um dia da entrega. É a versão mais barata que tira os números do sistema |
 | 23/12/2026 | Os valores em reais continuam na OS e no fechamento, com preços fictícios | Decisão do Fabio |
 | 23/12/2026 | O gestor continua podendo reabrir sozinho qualquer fechamento da unidade dele e das abaixo (DN-39) | Decisão do Fabio, que vai avisar no acompanhamento de 23/12 |

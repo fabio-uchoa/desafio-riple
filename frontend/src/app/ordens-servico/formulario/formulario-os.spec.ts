@@ -838,10 +838,10 @@ describe('FormularioOs', () => {
       await abrir('/ordens-servico/os-1/editar', comPessoas);
       for (const id of ['#campo-contratoId', '#campo-projetoId', '#campo-espId']) {
         expect(campo<HTMLSelectElement>(id).disabled).toBe(true);
-        expect(campo(id).getAttribute('aria-describedby')).toContain('ajuda-alocados');
+        expect(campo(id).getAttribute('aria-describedby')).toContain('ajuda-trava');
       }
       expect(campo<HTMLSelectElement>('#campo-unidadeId').disabled).toBe(false);
-      expect(campo('#ajuda-alocados').textContent?.trim()).toBe(
+      expect(campo('#ajuda-trava').textContent?.trim()).toBe(
         'Há pessoas alocadas nesta OS. Para trocar contrato, projeto ou ESP, remova as alocações antes.',
       );
       salvar();
@@ -852,10 +852,27 @@ describe('FormularioOs', () => {
       await atualizar();
     });
 
-    it('sem pessoas alocadas, os campos continuam habilitados e sem a ajuda', async () => {
+    it.each([
+      ['ninguém mais alocado', detalhe],
+      ['gente ainda alocada', comPessoas],
+    ])(
+      'com horas lançadas e %s, os três continuam travados, e a ajuda não manda remover alocações',
+      async (_caso, os) => {
+        await abrir('/ordens-servico/os-1/editar', { ...os, horasConsumidas: '8.000000' });
+        for (const id of ['#campo-contratoId', '#campo-projetoId', '#campo-espId']) {
+          expect(campo<HTMLSelectElement>(id).disabled).toBe(true);
+          expect(campo(id).getAttribute('aria-describedby')).toContain('ajuda-trava');
+        }
+        expect(campo('#ajuda-trava').textContent?.trim()).toBe(
+          'Esta OS já tem horas lançadas, por isso contrato, projeto e ESP não podem mudar.',
+        );
+      },
+    );
+
+    it('sem pessoas alocadas nem horas lançadas, os campos continuam habilitados e sem a ajuda', async () => {
       await abrir('/ordens-servico/os-1/editar', detalhe);
       expect(campo<HTMLSelectElement>('#campo-contratoId').disabled).toBe(false);
-      expect(el.querySelector('#ajuda-alocados')).toBeNull();
+      expect(el.querySelector('#ajuda-trava')).toBeNull();
     });
 
     it('a linha mostra quantas pessoas estão alocadas', async () => {

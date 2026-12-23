@@ -340,6 +340,26 @@ describe('O gestor edita e o ATE exclui (e2e)', () => {
     expect(await consumoMinutos(itemA)).toBe(240);
   });
 
+  it('corrige o aprovado de quem já saiu do item, mas não leva outro lançamento dela para lá', async () => {
+    const id = await lancado();
+    await decidir(id, 'aprovado');
+    const noOutroItem = await lancado({
+      itemOsId: itemD,
+      data: '2026-12-02',
+      saida: '09:00',
+    });
+    await http()
+      .delete(`/api/ordens-servico/${osId}/itens/${itemA}/alocacoes/${carla}`)
+      .expect(204);
+    await editar(id, entrada({ saida: '12:00' })).expect(200);
+    expect(await consumoMinutos(itemA)).toBe(240);
+    const res = await editar(
+      noOutroItem,
+      entrada({ data: '2026-12-02', saida: '09:00' }),
+    ).expect(422);
+    expect(res.body.codigo).toBe('AP_SEM_ALOCACAO');
+  });
+
   it('recusado responde AP_NAO_EDITAVEL, mesmo com a OS suspensa', async () => {
     const id = await lancado();
     await decidir(id, 'recusado');
