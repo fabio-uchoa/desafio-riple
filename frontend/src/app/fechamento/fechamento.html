@@ -120,8 +120,10 @@
                 >
                 @if (l.fechada; as quem) {
                   &ngsp;<small>{{ quem }}</small>
-                  @if (l.termo; as termo) {
-                    &ngsp;<small>{{ termo }}</small>
+                  @if (l.andamento; as andamento) {
+                    &ngsp;<small [class.fechamento__atencao]="andamento.vez">{{
+                      andamento.texto
+                    }}</small>
                   }
                 } @else if (l.reaberta) {
                   &ngsp;<small>{{ l.reaberta }}</small>
@@ -248,8 +250,9 @@
                       } @else {
                         Como a OS não está ativa, lançar e corrigir horas nela continua bloqueado.
                       }
-                      @if (l.termo) {
-                        O termo de aceite deixa de valer: depois de fechar de novo, emita outro.
+                      @if (l.temDocumento) {
+                        Os documentos deixam de valer: depois de fechar de novo, o caminho recomeça
+                        no relatório de horas.
                       }
                     </p>
                   </div>
@@ -319,8 +322,8 @@
                           @for (h of historico(); track h.id) {
                             <li class="historico__item">
                               <span>{{ h.fechada }}</span>&ngsp;<span>{{ h.reaberta }}</span>
-                              @if (h.termo) {
-                                &ngsp;<span>{{ h.termo }}</span>
+                              @if (h.documentos) {
+                                &ngsp;<span>{{ h.documentos }}</span>
                               }
                             </li>
                           }

@@ -8,7 +8,8 @@ import {
 import { Router, provideRouter } from '@angular/router';
 import { Conta, Sessao } from '../acesso/sessao';
 import { comSessao, GESTOR } from '../acesso/sessao-de-teste';
-import { SituacaoDoTermo } from '../documentos/documentos.api';
+import { SituacaoDosDocumentos } from '../documentos/documentos.api';
+import { HORAS_REJEITADAS, NA_ETAPA } from '../documentos/documentos-de-teste';
 import { Fechamento } from './fechamento';
 import { Consolidado, DetalheDaOs, OsNoPeriodo, Painel, Periodo } from './fechamento.api';
 
@@ -49,7 +50,12 @@ const OS1: OsNoPeriodo = {
   pendentes: 0,
   minutos: 600,
   valor: '1000.00',
-  fechamento: { id: 'f1', por: 'Ana Souza', em: '2026-12-22', termo: null },
+  fechamento: {
+    id: 'f1',
+    por: 'Ana Souza',
+    em: '2026-12-22',
+    documentos: NA_ETAPA.horas_a_disponibilizar,
+  },
   reabertura: null,
 };
 const OS2: OsNoPeriodo = {
@@ -118,19 +124,10 @@ const DETALHE: DetalheDaOs = {
   ],
 };
 
-/** A OS1 com termo de aceite emitido. */
-const fechadaComTermo = (mudancas: Partial<SituacaoDoTermo> = {}): OsNoPeriodo => ({
+/** A OS1 com os documentos nesta situação. */
+const fechadaCom = (documentos: SituacaoDosDocumentos): OsNoPeriodo => ({
   ...OS1,
-  fechamento: {
-    ...OS1.fechamento!,
-    termo: {
-      versao: 1,
-      emitidoEm: '2026-12-23',
-      recebidoPor: null,
-      recebidoEm: null,
-      ...mudancas,
-    },
-  },
+  fechamento: { ...OS1.fechamento!, documentos },
 });
 
 const DIEGO: Conta = { ...GESTOR, id: 'u-diego', nome: 'Diego Alves' };
@@ -235,7 +232,7 @@ describe('Fechamento', () => {
       '0',
       '10:00 h',
       'R$ 1.000,00',
-      'Fechada por Ana Souza em 22/12/2026',
+      'Fechada por Ana Souza em 22/12/2026 disponibilize o relatório de horas',
     ]);
   });
 
@@ -293,13 +290,25 @@ describe('Fechamento', () => {
     expect(texto(linhas()[2])).not.toContain('Documentos');
   });
 
-  it('a situação diz se o termo de aceite foi emitido e se o fornecedor recebeu', async () => {
-    const recebida = fechadaComTermo({ recebidoPor: 'Fornecedor', recebidoEm: '2026-12-24' });
-    await montar(painel([fechadaComTermo(), { ...recebida, os: { ...OS1.os, id: 'os9' } }]));
-    const situacoes = linhas().map((l) => texto(l.querySelector('td[data-rotulo="Situação"]')));
-    expect(situacoes).toEqual([
-      'Fechada por Ana Souza em 22/12/2026 termo emitido em 23/12/2026',
-      'Fechada por Ana Souza em 22/12/2026 termo recebido em 24/12/2026',
+  it('a situação diz o próximo passo dos documentos, com destaque quando é do gestor', async () => {
+    const naLista = [
+      HORAS_REJEITADAS,
+      NA_ETAPA.rst_a_enviar,
+      NA_ETAPA.rst_a_validar,
+      NA_ETAPA.concluido,
+    ].map((d, i) => ({ ...fechadaCom(d), os: { ...OS1.os, id: `os${i}` } }));
+    await montar(painel(naLista));
+    const proximos = linhas().map((l) => {
+      const situacao = l.querySelector('td[data-rotulo="Situação"]')!;
+      expect(texto(situacao)).toContain('Fechada por Ana Souza em 22/12/2026');
+      const passo = Array.from(situacao.querySelectorAll('small')).at(-1)!;
+      return [texto(passo), passo.classList.contains('fechamento__atencao')];
+    });
+    expect(proximos).toEqual([
+      ['relatório de horas rejeitado', true],
+      ['aguardando o RST', false],
+      ['valide o RST', true],
+      ['termo assinado em 24/12/2026', false],
     ]);
   });
 
@@ -516,15 +525,16 @@ describe('Fechamento', () => {
       const form = texto(el.querySelector('.reabertura'));
       expect(form).toContain('Reabrir a OS 1/2026 em dezembro de 2026?');
       expect(form).toContain('10:00 h e R$ 1.000,00 deixam de contar no valor fechado');
-      expect(form).not.toContain('termo de aceite');
+      expect(form).not.toContain('documentos');
       expect(document.activeElement).toBe(campo());
     });
 
-    it('com termo emitido, avisa que ele deixa de valer', async () => {
-      await montar(painel([fechadaComTermo()]));
+    it('com o relatório já disponibilizado, avisa que o caminho recomeça', async () => {
+      await montar(painel([fechadaCom(NA_ETAPA.horas_a_validar)]));
       await clicar('Reabrir', linhas()[0]);
       expect(texto(el.querySelector('#aviso-reabrir'))).toContain(
-        'O termo de aceite deixa de valer: depois de fechar de novo, emita outro.',
+        'Os documentos deixam de valer: depois de fechar de novo, o caminho recomeça no ' +
+          'relatório de horas.',
       );
     });
 
@@ -615,44 +625,42 @@ describe('Fechamento', () => {
       expect(campo().value).toBe('');
     });
 
-    it('o detalhe mostra o histórico: quem fechou, quem reabriu e por quê', async () => {
+    async function historicoDe(reabertos: object[]): Promise<string[]> {
       await montar();
       await clicar('Detalhar', linhas()[2]);
-      http.expectOne(rotaDaOs('os3')).flush({
-        ...DETALHE,
-        historico: [
-          {
-            id: 'f0',
-            minutos: 5700,
-            valor: '9500.00',
-            fechadoPor: 'Ana Souza',
-            fechadoEm: '2026-12-21',
-            reabertoPor: 'Diego Alves',
-            reabertoEm: '2026-12-22',
-            justificativa: MOTIVO,
-            termo: fechadaComTermo().fechamento!.termo,
-          },
-          {
-            id: 'f-1',
-            minutos: 60,
-            valor: '100.00',
-            fechadoPor: 'Ana Souza',
-            fechadoEm: '2026-12-20',
-            reabertoPor: 'Ana Souza',
-            reabertoEm: '2026-12-20',
-            justificativa: MOTIVO,
-            termo: null,
-          },
-        ],
-      });
+      http.expectOne(rotaDaOs('os3')).flush({ ...DETALHE, historico: reabertos });
       await atualizar();
-      const historico = Array.from(el.querySelectorAll('.historico__item')).map((i) => texto(i));
-      expect(historico).toEqual([
+      return Array.from(el.querySelectorAll('.historico__item')).map((i) => texto(i));
+    }
+    const REABERTO = {
+      id: 'f0',
+      minutos: 5700,
+      valor: '9500.00',
+      fechadoPor: 'Ana Souza',
+      fechadoEm: '2026-12-21',
+      reabertoPor: 'Diego Alves',
+      reabertoEm: '2026-12-22',
+      justificativa: MOTIVO,
+      documentos: NA_ETAPA.horas_a_disponibilizar,
+    };
+
+    it('o detalhe mostra o histórico: quem fechou, quem reabriu e por quê', async () => {
+      expect(await historicoDe([REABERTO])).toEqual([
         'Fechada por Ana Souza em 21/12/2026, com 95:00 h e R$ 9.500,00. ' +
-          `Reaberta por Diego Alves em 22/12/2026: “${MOTIVO}” ` +
-          'O termo emitido em 23/12/2026 deixou de valer.',
-        'Fechada por Ana Souza em 20/12/2026, com 1:00 h e R$ 100,00. ' +
-          `Reaberta por Ana Souza em 20/12/2026: “${MOTIVO}”`,
+          `Reaberta por Diego Alves em 22/12/2026: “${MOTIVO}”`,
+      ]);
+    });
+
+    it('o histórico diz até onde os documentos tinham chegado', async () => {
+      const etapas = ['horas_a_validar', 'rst_a_validar', 'termo_a_assinar', 'concluido'] as const;
+      const itens = await historicoDe(
+        etapas.map((e) => ({ ...REABERTO, id: e, documentos: NA_ETAPA[e] })),
+      );
+      expect(itens.map((i) => i.split('” ')[1])).toEqual([
+        'O relatório de horas disponibilizado em 23/12/2026 deixou de valer.',
+        'O RST enviado em 23/12/2026 deixou de valer.',
+        'O termo emitido em 23/12/2026 deixou de valer.',
+        'O termo assinado em 24/12/2026 deixou de valer.',
       ]);
     });
   });

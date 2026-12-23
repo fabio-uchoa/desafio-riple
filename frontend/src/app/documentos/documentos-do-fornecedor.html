@@ -1,0 +1,111 @@
+<div class="documento">
+  <div class="documento__linha">
+    <div class="documento__texto" id="doc-relatorio" tabindex="-1">
+      <p><strong>Relatório de horas</strong></p>
+      &ngsp;
+      <p>{{ frases().relatorio }}</p>
+    </div>
+    @if (etapa() !== 'horas_a_disponibilizar') {
+      &ngsp;
+      <app-baixar-pdf
+        [url]="arquivos().relatorio"
+        documento="relatório de horas"
+        (erro)="erro.emit($event)"
+      />
+    }
+  </div>
+  @if (etapa() === 'horas_a_validar' && podeResponder()) {
+    &ngsp;
+    <app-validar-documento
+      [documentoId]="documentos().relatorio?.id ?? ''"
+      documento="o relatório de horas"
+      aoAprovar="Em seguida, você envia o RST."
+      [enviando]="enviando()"
+      (respondido)="respondido.emit($event)"
+    />
+  }
+</div>
+&ngsp;
+<div class="documento">
+  <div class="documento__linha">
+    <div class="documento__texto" id="doc-rst" tabindex="-1">
+      <p><strong>Relatório de serviços técnicos (RST)</strong></p>
+      &ngsp;
+      <p>{{ frases().rst }}</p>
+    </div>
+    @if (documentos().rst) {
+      &ngsp;
+      <app-baixar-pdf
+        [url]="arquivos().rst"
+        documento="relatório de serviços técnicos"
+        (erro)="erro.emit($event)"
+      />
+    }
+  </div>
+  @if (podeResponder()) {
+    @if (etapa() === 'rst_a_enviar' || (etapa() === 'rst_a_validar' && trocando())) {
+      &ngsp;
+      <form
+        class="envio"
+        aria-label="Enviar o RST"
+        novalidate
+        (submit)="$event.preventDefault(); enviar()"
+      >
+        <div class="campo">
+          <label class="campo__rotulo" for="rst-arquivo">Arquivo do RST</label>
+          <input
+            type="file"
+            id="rst-arquivo"
+            class="campo__arquivo"
+            accept="application/pdf,.pdf"
+            required
+            [disabled]="enviando()"
+            [attr.aria-invalid]="erroDoArquivo() ? 'true' : null"
+            [attr.aria-describedby]="'ajuda-rst' + (erroDoArquivo() ? ' erro-rst' : '')"
+            (change)="escolher($event)"
+          />
+          <p class="campo__ajuda" id="ajuda-rst">Em PDF, até 10 MB.</p>
+          @if (erroDoArquivo(); as msg) {
+            <p class="campo__erro" id="erro-rst">{{ msg }}</p>
+          }
+        </div>
+        <div class="confirmacao__acoes">
+          <button
+            type="submit"
+            class="botao botao--principal"
+            [disabled]="enviando()"
+            [attr.aria-busy]="enviando() ? 'true' : null"
+          >
+            Enviar RST
+          </button>
+          @if (trocando()) {
+            <button type="button" class="botao" [disabled]="enviando()" (click)="desistirDaTroca()">
+              Voltar
+            </button>
+          }
+        </div>
+      </form>
+    } @else if (etapa() === 'rst_a_validar') {
+      &ngsp;
+      <button type="button" class="botao" id="trocar-rst" (click)="trocar()">Trocar arquivo</button>
+    }
+  }
+</div>
+&ngsp;
+<div class="documento">
+  <div class="documento__linha">
+    <div class="documento__texto" id="doc-termo" tabindex="-1">
+      <p><strong>Termo de aceite</strong></p>
+      &ngsp;
+      <p>{{ frases().termo }}</p>
+    </div>
+    @if (etapa() === 'concluido') {
+      &ngsp;
+      <app-baixar-pdf
+        [url]="arquivos().termo"
+        documento="termo de aceite"
+        (erro)="erro.emit($event)"
+      />
+    }
+  </div>
+</div>

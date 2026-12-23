@@ -13,8 +13,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
-import { BaixarPdf } from '../documentos/baixar-pdf';
-import { SituacaoDoTermo, arquivosDaOs } from '../documentos/documentos.api';
+import { DocumentosApi, Validacao, arquivosDaOs, telaVelha } from '../documentos/documentos.api';
+import { DocumentosDoFornecedor } from '../documentos/documentos-do-fornecedor';
+import { paraOFornecedor } from '../documentos/etapas';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
 import { Icone } from '../icone';
@@ -22,26 +23,20 @@ import { Resposta, comErro, opcaoDePeriodo, periodoNoEndereco } from './consulta
 import { FornecedorApi, PainelDoFornecedor } from './fornecedor.api';
 import { ItemDoPeriodo, ItensDoPeriodo } from './itens-do-periodo';
 
-const exibirTermo = ({ versao, emitidoEm, recebidoPor, recebidoEm }: SituacaoDoTermo) => ({
-  versao,
-  emitido: `versão ${versao}, emitida em ${formatarData(emitidoEm)}`,
-  recebido: recebidoEm && `${recebidoPor} confirmou o recebimento em ${formatarData(recebidoEm)}.`,
-  situacao: recebidoEm ? `termo recebido em ${formatarData(recebidoEm)}` : 'termo para confirmar',
-});
-
 /**
  * Tela "Períodos" do gestor do fornecedor: as OS dos contratos do fornecedor dele no período, com
  * o que falta o gestor decidir, as horas aprovadas e, depois de fechada, o valor e os documentos.
- * A única coisa que ele faz aqui é confirmar que recebeu o termo de aceite, ou desfazer.
+ * O que ele faz aqui é a parte dele nos documentos: valida o relatório de horas e envia o RST.
  */
 @Component({
   selector: 'app-periodos-do-fornecedor',
-  imports: [Icone, ItensDoPeriodo, BaixarPdf],
+  imports: [Icone, ItensDoPeriodo, DocumentosDoFornecedor],
   templateUrl: './fornecedor.html',
   styleUrls: ['./fechamento.scss', './fornecedor.scss'],
 })
 export class PeriodosDoFornecedor {
   private readonly api = inject(FornecedorApi);
+  private readonly documentosApi = inject(DocumentosApi);
   private readonly sessao = inject(Sessao);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -57,8 +52,8 @@ export class PeriodosDoFornecedor {
 
   /** A OS com os documentos abertos. */
   protected readonly documentando = signal<string | null>(null);
-  protected readonly podeReceber = computed(() => this.sessao.pode('termo:receber'));
-  /** Uma confirmação no ar, até a lista chegar de novo. */
+  protected readonly podeResponder = computed(() => this.sessao.pode('documento:responder'));
+  /** Uma resposta ou um arquivo no ar, até a lista chegar de novo. */
   protected readonly enviando = signal(false);
   protected readonly erroAcao = signal<string | null>(null);
   /** O que recebe o foco quando a lista chegar de novo. */
@@ -83,8 +78,9 @@ export class PeriodosDoFornecedor {
       quando: o.fechadaEm
         ? `em ${formatarData(o.fechadaEm)}`
         : o.reabertaEm && `reaberta em ${formatarData(o.reabertaEm)}`,
-      termo: o.termo && exibirTermo(o.termo),
-      arquivos: arquivosDaOs(this.api.rota(periodo?.id ?? '', o.os.id)),
+      documentos: o.documentos,
+      andamento: o.documentos && paraOFornecedor(o.documentos),
+      rota: this.api.rota(periodo?.id ?? '', o.os.id),
     }));
   });
 
@@ -186,14 +182,14 @@ export class PeriodosDoFornecedor {
     this.documentando.update((aberta) => (aberta === os ? null : os));
   }
 
-  protected confirmarRecebimento(clique: MouseEvent, os: string, versao: number): void {
-    const periodo = this.painel()?.periodo;
-    if (periodo) this.enviar(clique, this.api.confirmarRecebimento(periodo.id, os, versao));
+  /** `rota` é a da OS que está aberta. */
+  protected responder(rota: string, validacao: Validacao): void {
+    const { relatorio } = arquivosDaOs(rota);
+    this.enviar(this.documentosApi.responder(relatorio, validacao), '#doc-relatorio');
   }
 
-  protected desfazerRecebimento(clique: MouseEvent, os: string): void {
-    const periodo = this.painel()?.periodo;
-    if (periodo) this.enviar(clique, this.api.desfazerRecebimento(periodo.id, os));
+  protected enviarRst(rota: string, arquivo: File): void {
+    this.enviar(this.documentosApi.enviarRst(arquivosDaOs(rota).rst, arquivo), '#doc-rst');
   }
 
   protected mostrarErro(mensagem: string | null): void {
@@ -201,22 +197,26 @@ export class PeriodosDoFornecedor {
     if (mensagem) this.focarDepois('.fechamento__erro');
   }
 
-  private enviar({ detail }: MouseEvent, pedido: Observable<void>): void {
-    // Confirmar e desfazer aparecem no mesmo lugar: o segundo clique de um duplo clique já cairia
-    // no outro botão.
-    if (this.enviando() || detail > 1) return;
+  /** Se só a rede falhou, o motivo ou o arquivo escolhido fica na tela, para tentar de novo. */
+  private enviar(pedido: Observable<void>, foco: string): void {
+    if (this.enviando()) return;
     this.enviando.set(true);
     this.erroAcao.set(null);
     pedido.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.recarregar('#recebimento'),
+      next: () => this.recarregar(foco),
       error: (e: unknown) => {
-        this.erroAcao.set(mensagemDeErro(e));
-        this.recarregar('.fechamento__erro');
+        if (telaVelha(e)) {
+          this.erroAcao.set(mensagemDeErro(e));
+          this.recarregar('.fechamento__erro');
+          return;
+        }
+        this.enviando.set(false);
+        this.mostrarErro(mensagemDeErro(e));
       },
     });
   }
 
-  /** Aceita ou recusada, a lista na tela está velha: pede de novo, com a OS ainda aberta. */
+  /** Pede a lista de novo, com a OS ainda aberta. */
   private recarregar(foco: string): void {
     this.focoNaRecarga = foco;
     this.cargas.next(this.endereco.pedido() ?? this.painel()?.periodo?.id ?? null);

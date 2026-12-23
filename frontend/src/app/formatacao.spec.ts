@@ -6,6 +6,7 @@ import {
   formatarHorasSemUnidade,
   formatarMinutos,
   formatarReais,
+  formatarTamanho,
   lerMinutos,
   paraMicro,
   somarHoras,
@@ -82,6 +83,18 @@ describe('micro-horas', () => {
     expect(somarHoras(['0.1', '0.2'])).toBe('0.300000');
     expect(somarHoras(['-1.5', '1'])).toBe('-0.500000');
     expect(somarHoras([])).toBe('0.000000');
+  });
+});
+
+describe('tamanho de arquivo', () => {
+  it('fala em KB até 1 MB, e em MB com uma casa daí em diante', () => {
+    expect(formatarTamanho(122880)).toBe('120 KB');
+    expect(formatarTamanho(1572864)).toBe('1,5 MB');
+    expect(formatarTamanho(10 * 1024 * 1024)).toBe('10,0 MB');
+  });
+
+  it('um arquivo bem pequeno não aparece com 0 KB', () => {
+    expect(formatarTamanho(300)).toBe('1 KB');
   });
 });
 

@@ -7,7 +7,8 @@ import {
 } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { comSessao, FORNECEDOR } from '../acesso/sessao-de-teste';
-import { SituacaoDoTermo } from '../documentos/documentos.api';
+import { SituacaoDosDocumentos } from '../documentos/documentos.api';
+import { HORAS_REJEITADAS, NA_ETAPA } from '../documentos/documentos-de-teste';
 import { Periodo } from './fechamento.api';
 import { PeriodosDoFornecedor } from './fornecedor';
 import { OsDoFornecedor, PainelDoFornecedor } from './fornecedor.api';
@@ -38,18 +39,7 @@ const FECHADA: OsDoFornecedor = {
   valor: '9600.00',
   fechadaEm: '2026-12-22',
   reabertaEm: null,
-  termo: null,
-};
-const TERMO: SituacaoDoTermo = {
-  versao: 2,
-  emitidoEm: '2026-12-23',
-  recebidoPor: null,
-  recebidoEm: null,
-};
-const RECEBIDO: SituacaoDoTermo = {
-  ...TERMO,
-  recebidoPor: 'Conta do Fornecedor',
-  recebidoEm: '2026-12-24',
+  documentos: NA_ETAPA.horas_a_disponibilizar,
 };
 const ABERTA: OsDoFornecedor = {
   os: { id: 'os5', numero: '5/2026', situacao: 'ativa' },
@@ -59,7 +49,7 @@ const ABERTA: OsDoFornecedor = {
   valor: null,
   fechadaEm: null,
   reabertaEm: '2026-12-21',
-  termo: null,
+  documentos: null,
 };
 const PAINEL: PainelDoFornecedor = {
   fornecedor: 'Alfa Sistemas Ltda',
@@ -137,7 +127,13 @@ describe('PeriodosDoFornecedor', () => {
       Array.from(l.querySelectorAll('td[data-rotulo]')).map((c) => texto(c)),
     );
     expect(celulas).toEqual([
-      ['2/2026 PRJ-001 Portal de Serviços', '0', '96:00 h', 'R$ 9.600,00', 'Fechada em 22/12/2026'],
+      [
+        '2/2026 PRJ-001 Portal de Serviços',
+        '0',
+        '96:00 h',
+        'R$ 9.600,00',
+        'Fechada em 22/12/2026 aguardando o relatório de horas',
+      ],
       [
         '5/2026 PRJ-001 Portal de Serviços',
         '1',
@@ -237,45 +233,144 @@ describe('PeriodosDoFornecedor', () => {
   });
 
   describe('documentos', () => {
-    const rotaDoRecebimento = `${rotaDaOs('os2')}/termo/recebimento`;
-    const documentos = () => el.querySelector('.documentos')!;
-    const comTermo = (termo: SituacaoDoTermo | null): PainelDoFornecedor => ({
+    const ERRO_422 = { status: 422, statusText: 'Unprocessable Entity' };
+    const respostaDasHoras = `${rotaDaOs('os2')}/relatorio-de-horas/responder`;
+    const documentos = () => el.querySelector('app-documentos-do-fornecedor')!;
+    const na = (d: SituacaoDosDocumentos): PainelDoFornecedor => ({
       ...PAINEL,
-      ordens: [{ ...FECHADA, termo }, ABERTA],
+      ordens: [{ ...FECHADA, documentos: d }, ABERTA],
     });
 
-    async function abrir(termo: SituacaoDoTermo | null): Promise<void> {
-      await montar(comTermo(termo));
+    async function abrir(d: SituacaoDosDocumentos): Promise<void> {
+      await montar(na(d));
       await clicar('Documentos', linhas()[0]);
     }
+    async function responderLista(dados: PainelDoFornecedor): Promise<void> {
+      pedido().flush(dados);
+      await atualizar();
+    }
 
-    it('a situação da OS diz se há um termo para confirmar', async () => {
-      const situacao = () => texto(linhas()[0].querySelector('td[data-rotulo="Situação"]'));
-      await montar(comTermo(TERMO));
-      expect(situacao()).toBe('Fechada em 22/12/2026 termo para confirmar');
+    it('a situação da OS diz o próximo passo, com destaque quando é do fornecedor', async () => {
+      const passo = () => linhas()[0].querySelector('td[data-rotulo="Situação"] small + small')!;
+      await montar(na(NA_ETAPA.horas_a_validar));
+      expect(texto(passo())).toBe('valide o relatório de horas');
+      expect(passo().classList).toContain('fechamento__atencao');
       await clicar('Documentos', linhas()[0]);
-      await clicar('Confirmar recebimento');
-      http.expectOne({ method: 'PUT', url: rotaDoRecebimento }).flush(null);
+      await clicar('Aprovar');
+      await clicar('Sim, aprovar');
+      http.expectOne(respostaDasHoras).flush(null);
       await atualizar();
-      pedido().flush(comTermo(RECEBIDO));
-      await atualizar();
-      expect(situacao()).toBe('Fechada em 22/12/2026 termo recebido em 24/12/2026');
+      await responderLista(na(NA_ETAPA.rst_a_validar));
+      expect(texto(passo())).toBe('gestor validando o RST');
+      expect(passo().classList).not.toContain('fechamento__atencao');
     });
 
-    it('sem termo emitido, só há o relatório de horas para baixar', async () => {
-      await abrir(null);
-      expect(texto(documentos())).toBe(
-        'Relatório de horas Baixar PDF do relatório de horas ' +
-          'Termo de aceite o gestor ainda não emitiu',
-      );
-      await clicar('Baixar PDF', documentos());
+    it('aprova o relatório que está na tela e segue com a OS aberta', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Aprovar');
+      await clicar('Sim, aprovar');
+      expect(el.querySelector<HTMLSelectElement>('#periodo')!.disabled).toBe(true);
+      const resposta = http.expectOne({ method: 'POST', url: respostaDasHoras });
+      expect(resposta.request.body).toEqual({ id: 'relatorio-1', aprovado: true, motivo: '' });
+      resposta.flush(null);
+      await atualizar();
+      expect(documentos()).toBeTruthy();
+      await responderLista(na(NA_ETAPA.rst_a_enviar));
+      expect(texto(documentos())).toContain('Conta do Fornecedor aprovou em 23/12/2026');
+      expect(document.activeElement?.id).toBe('doc-relatorio');
+      expect(el.querySelector<HTMLSelectElement>('#periodo')!.disabled).toBe(false);
+    });
+
+    it('rejeita com motivo', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Rejeitar');
+      const motivo = el.querySelector<HTMLTextAreaElement>('#motivo-rejeicao')!;
+      motivo.value = 'Faltam 8 horas.';
+      motivo.dispatchEvent(new Event('input'));
+      await clicar('Confirmar rejeição');
+      const resposta = http.expectOne(respostaDasHoras);
+      expect(resposta.request.body).toEqual({
+        id: 'relatorio-1',
+        aprovado: false,
+        motivo: 'Faltam 8 horas.',
+      });
+      resposta.flush(null);
+      await atualizar();
+      await responderLista(na(HORAS_REJEITADAS));
+      expect(texto(documentos())).toContain('“Faltam 8 horas.”');
+    });
+
+    it('envia o RST como arquivo', async () => {
+      await abrir(NA_ETAPA.rst_a_enviar);
+      const arquivo = new File(['%PDF-'], 'rst.pdf', { type: 'application/pdf' });
+      const campo = el.querySelector<HTMLInputElement>('#rst-arquivo')!;
+      Object.defineProperty(campo, 'files', { value: [arquivo] });
+      campo.dispatchEvent(new Event('change'));
+      await clicar('Enviar RST');
+      const envio = http.expectOne({ method: 'PUT', url: `${rotaDaOs('os2')}/rst` });
+      expect((envio.request.body as FormData).get('arquivo')).toBe(arquivo);
+      envio.flush(null);
+      await atualizar();
+      await responderLista(na(NA_ETAPA.rst_a_validar));
+      expect(document.activeElement?.id).toBe('doc-rst');
+      expect(texto(document.activeElement)).toContain('O gestor está validando.');
+    });
+
+    it('se a rede cair, o que foi escrito fica na tela para tentar de novo', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Rejeitar');
+      const motivo = () => el.querySelector<HTMLTextAreaElement>('#motivo-rejeicao')!;
+      motivo().value = 'Faltam 8 horas.';
+      motivo().dispatchEvent(new Event('input'));
+      await clicar('Confirmar rejeição');
+      http.expectOne(respostaDasHoras).error(new ProgressEvent('error'));
+      await atualizar();
+      expect(texto(el.querySelector('[role="alert"]'))).toContain('falar com o servidor');
+      expect(motivo().value).toBe('Faltam 8 horas.');
+      await clicar('Confirmar rejeição');
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      http.expectOne(respostaDasHoras).flush(null);
+      await atualizar();
+      await responderLista(na(HORAS_REJEITADAS));
+    });
+
+    it('se veio outro relatório, nada é respondido e a tela mostra o atual', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Aprovar');
+      await clicar('Sim, aprovar');
+      const mensagem = 'O documento da OS 2/2026 foi enviado de novo.';
+      http.expectOne(respostaDasHoras).flush({ codigo: 'DO_ALTERADO_AGORA', mensagem }, ERRO_422);
+      await atualizar();
+      const relatorio = { ...NA_ETAPA.horas_a_validar.relatorio!, id: 'relatorio-2' };
+      await responderLista(na({ ...NA_ETAPA.horas_a_validar, relatorio }));
+      expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
+      expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+      // A confirmação que estava aberta era para o relatório anterior.
+      await expect(clicar('Sim, aprovar')).rejects.toThrow('não achei');
+      await clicar('Aprovar');
+      await clicar('Sim, aprovar');
+      expect(http.expectOne(respostaDasHoras).request.body).toMatchObject({ id: 'relatorio-2' });
+    });
+
+    it('se o gestor reabriu a OS, os documentos somem e a mensagem explica', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Aprovar');
+      await clicar('Sim, aprovar');
       const mensagem = 'A OS 2/2026 não está fechada neste período.';
+      http.expectOne(respostaDasHoras).flush({ codigo: 'FE_NAO_FECHADO', mensagem }, ERRO_422);
+      await atualizar();
+      await responderLista({ ...PAINEL, ordens: [ABERTA] });
+      expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
+      expect(documentos()).toBeNull();
+    });
+
+    it('se um arquivo não vier, diz por quê, e o mesmo botão fecha os documentos', async () => {
+      await abrir(NA_ETAPA.horas_a_validar);
+      await clicar('Baixar PDF', documentos());
+      const mensagem = 'O gestor ainda não disponibilizou o relatório de horas da OS 2/2026.';
       http
         .expectOne(`${rotaDaOs('os2')}/relatorio-de-horas`)
-        .flush(new Blob([JSON.stringify({ codigo: 'FE_NAO_FECHADO', mensagem })]), {
-          status: 422,
-          statusText: 'Unprocessable Entity',
-        });
+        .flush(new Blob([JSON.stringify({ codigo: 'RH_NAO_DISPONIVEL', mensagem })]), ERRO_422);
       await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).toBeTruthy());
       await atualizar();
       expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
@@ -283,47 +378,6 @@ describe('PeriodosDoFornecedor', () => {
       await clicar('Documentos', linhas()[0]);
       expect(documentos()).toBeNull();
     });
-
-    it('confirma o recebimento da versão que está na tela, e desfaz', async () => {
-      await abrir(TERMO);
-      expect(texto(documentos())).toContain('Termo de aceite versão 2, emitida em 23/12/2026');
-      await clicar('Confirmar recebimento');
-      expect(el.querySelector<HTMLSelectElement>('#periodo')!.disabled).toBe(true);
-      const confirmacao = http.expectOne({ method: 'PUT', url: rotaDoRecebimento });
-      expect(confirmacao.request.body).toEqual({ versao: 2 });
-      confirmacao.flush(null);
-      await atualizar();
-      // A tela não volta ao início: a OS continua aberta enquanto a lista é pedida de novo.
-      expect(documentos()).toBeTruthy();
-      pedido().flush(comTermo(RECEBIDO));
-      await atualizar();
-      expect(texto(el.querySelector('#recebimento'))).toBe(
-        'Conta do Fornecedor confirmou o recebimento em 24/12/2026.',
-      );
-      expect(document.activeElement?.id).toBe('recebimento');
-
-      await clicar('Desfazer confirmação');
-      http.expectOne({ method: 'DELETE', url: rotaDoRecebimento }).flush(null);
-      await atualizar();
-      pedido().flush(comTermo(TERMO));
-      await atualizar();
-      expect(texto(documentos())).toContain('Confirmar recebimento');
-    });
-
-    it.each([
-      ['Confirmar recebimento', RECEBIDO, 'Desfazer confirmação'],
-      ['Desfazer confirmação', TERMO, 'Confirmar recebimento'],
-    ])(
-      'o duplo clique em "%s" não vale também para o botão que aparece ali',
-      async (_, t, novo) => {
-        await abrir(t);
-        const botao = Array.from(documentos().querySelectorAll('button')).at(-1)!;
-        expect(texto(botao)).toBe(novo);
-        botao.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
-        await atualizar();
-        http.expectNone(rotaDoRecebimento);
-      },
-    );
 
     it('com o detalhe aberto, a lista nova traz também os números novos dele', async () => {
       const responder = async (minutos: number, valor: string) => {
@@ -333,58 +387,16 @@ describe('PeriodosDoFornecedor', () => {
           .flush({ itens: [{ ...item, minutos, valorUnitario: '100.00', valor }] });
         await atualizar();
       };
-      await abrir(TERMO);
+      await abrir(NA_ETAPA.horas_a_validar);
       await clicar('Detalhar', linhas()[0]);
       await responder(5760, '9600.00');
-      await clicar('Confirmar recebimento');
-      http.expectOne(rotaDoRecebimento).flush(null);
+      await clicar('Aprovar');
+      await clicar('Sim, aprovar');
+      http.expectOne(respostaDasHoras).flush(null);
       await atualizar();
-      pedido().flush(comTermo(RECEBIDO));
-      await atualizar();
+      await responderLista(na(NA_ETAPA.rst_a_enviar));
       await responder(5820, '9700.00');
       expect(texto(el.querySelector('.detalhe__conta'))).toBe('97:00 h × R$ 100,00 = R$ 9.700,00');
-    });
-
-    it('se o gestor corrigiu o termo, nada é confirmado e a tela mostra a versão nova', async () => {
-      await abrir(TERMO);
-      await clicar('Confirmar recebimento');
-      const mensagem = 'O gestor corrigiu o termo da OS 2/2026.';
-      http
-        .expectOne(rotaDoRecebimento)
-        .flush(
-          { codigo: 'TA_ALTERADO_AGORA', mensagem },
-          { status: 422, statusText: 'Unprocessable Entity' },
-        );
-      await atualizar();
-      pedido().flush(comTermo({ ...TERMO, versao: 3 }));
-      await atualizar();
-      expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
-      expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
-      expect(texto(documentos())).toContain('Termo de aceite versão 3,');
-      await clicar('Confirmar recebimento');
-      expect(el.querySelector('[role="alert"]')).toBeNull();
-      const segunda = http.expectOne(rotaDoRecebimento);
-      expect(segunda.request.body).toEqual({ versao: 3 });
-      segunda.flush(null);
-      await atualizar();
-      pedido().flush(comTermo(RECEBIDO));
-    });
-
-    it('se o gestor reabriu a OS, os documentos somem e a mensagem explica', async () => {
-      await abrir(TERMO);
-      await clicar('Confirmar recebimento');
-      const mensagem = 'A OS 2/2026 não está fechada neste período.';
-      http
-        .expectOne(rotaDoRecebimento)
-        .flush(
-          { codigo: 'FE_NAO_FECHADO', mensagem },
-          { status: 422, statusText: 'Unprocessable Entity' },
-        );
-      await atualizar();
-      pedido().flush({ ...PAINEL, ordens: [ABERTA] });
-      await atualizar();
-      expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
-      expect(documentos()).toBeNull();
     });
   });
 });

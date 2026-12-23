@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Arquivo, pedirArquivo } from '../arquivo';
-import { SituacaoDoTermo } from '../documentos/documentos.api';
+import { SituacaoDosDocumentos } from '../documentos/documentos.api';
 import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
 
 export interface Periodo {
@@ -26,7 +26,7 @@ export interface OsNoPeriodo {
   minutos: number;
   valor: string;
   /** Quem fechou e o dia, `YYYY-MM-DD`; nulo na OS aberta. */
-  fechamento: { id: string; por: string; em: string; termo: SituacaoDoTermo | null } | null;
+  fechamento: { id: string; por: string; em: string; documentos: SituacaoDosDocumentos } | null;
   /** Só na OS aberta: quem a reabriu por último neste período. */
   reabertura: { por: string; em: string } | null;
 }
@@ -75,7 +75,7 @@ export interface DetalheDaOs {
     reabertoPor: string;
     reabertoEm: string;
     justificativa: string;
-    termo: SituacaoDoTermo | null;
+    documentos: SituacaoDosDocumentos;
   }[];
 }
 

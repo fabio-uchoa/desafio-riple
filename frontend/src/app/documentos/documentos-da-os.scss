@@ -27,9 +27,30 @@
 }
 
 .documentos__erro:focus-visible,
-#titulo-termo:focus-visible {
+.documento h2:focus-visible {
   outline: 2px solid var(--cor-acao);
   outline-offset: 2px;
+}
+
+// De quem é a vez, com as cores das situações do lançamento: o texto diz, a cor reforça.
+.situacao--vez {
+  --situacao-ponto: var(--cor-suspensa-ponto);
+  --situacao-texto: var(--cor-suspensa-texto);
+}
+
+.situacao--espera {
+  --situacao-ponto: var(--cor-cancelada-ponto);
+  --situacao-texto: var(--cor-texto-2);
+}
+
+.situacao--aprovado {
+  --situacao-ponto: var(--cor-ativa-ponto);
+  --situacao-texto: var(--cor-ativa-texto);
+}
+
+.situacao--rejeitado {
+  --situacao-ponto: var(--cor-critico);
+  --situacao-texto: var(--cor-critico-texto);
 }
 
 // Texto para ler e um formulário: a linha não precisa ir até a borda da tela.
@@ -46,6 +67,12 @@
   > p {
     max-width: 65ch;
     color: var(--cor-texto-2);
+    // O nome do arquivo e o motivo são da pessoa: uma palavra comprida quebra.
+    overflow-wrap: anywhere;
+  }
+
+  > p + p {
+    margin-top: var(--esp-1);
   }
 
   .ficha {
@@ -76,10 +103,11 @@
   }
 }
 
-.documento__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--esp-2) var(--esp-4);
+.documento > .documento__versao {
   margin-top: var(--esp-5);
+  font-size: var(--fonte-sm);
+}
+
+.documento__acoes {
+  margin-top: var(--esp-4);
 }

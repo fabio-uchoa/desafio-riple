@@ -1,5 +1,4 @@
-// Períodos do fornecedor: o resumo, as larguras da tabela e os documentos da OS. O resto é o da
-// tela Fechamento.
+// Períodos do fornecedor: o resumo e as larguras da tabela. O resto é o da tela Fechamento.
 .resumo {
   display: grid;
   gap: var(--esp-1);
@@ -29,31 +28,4 @@
 
 .fornecedor__col-acoes {
   width: 19%;
-}
-
-// Os documentos da OS fechada, cada um com o seu botão, e o recebimento do termo.
-.documentos {
-  max-width: 40rem;
-}
-
-.documentos__linha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--esp-2) var(--esp-4);
-  padding: var(--esp-2) 0;
-
-  & + & {
-    border-top: 1px solid var(--cor-fio);
-  }
-
-  span {
-    color: var(--cor-texto-2);
-  }
-}
-
-#recebimento:focus-visible {
-  outline: 2px solid var(--cor-acao);
-  outline-offset: 2px;
 }

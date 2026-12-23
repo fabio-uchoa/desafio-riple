@@ -85,7 +85,7 @@
           <tr
             class="linha-os"
             [class.linha-os--aberta]="
-              detalhando() === l.id || (l.fechada && documentando() === l.id)
+              detalhando() === l.id || (l.documentos && documentando() === l.id)
             "
             role="row"
           >
@@ -120,9 +120,9 @@
                 @if (l.quando) {
                   &ngsp;<small>{{ l.quando }}</small>
                 }
-                @if (l.termo; as termo) {
-                  &ngsp;<small [class.fechamento__atencao]="!termo.recebido">{{
-                    termo.situacao
+                @if (l.andamento; as andamento) {
+                  &ngsp;<small [class.fechamento__atencao]="andamento.vez">{{
+                    andamento.texto
                   }}</small>
                 }
               </span>
@@ -138,7 +138,7 @@
                 >
                   Detalhar<span class="visualmente-oculto"> a OS {{ l.numero }}</span>
                 </button>
-                @if (l.fechada) {
+                @if (l.documentos) {
                   <button
                     type="button"
                     class="botao botao--compacto"
@@ -171,68 +171,18 @@
               </td>
             </tr>
           }
-          @if (l.fechada && documentando() === l.id) {
+          @if (l.documentos && documentando() === l.id) {
             <tr class="linha-detalhe" role="row">
               <td colspan="6" role="cell">
-                <div class="documentos">
-                  <div class="documentos__linha">
-                    <p><strong>Relatório de horas</strong></p>
-                    &ngsp;
-                    <app-baixar-pdf
-                      [url]="l.arquivos.relatorio"
-                      documento="relatório de horas"
-                      (erro)="mostrarErro($event)"
-                    />
-                  </div>
-                  &ngsp;
-                  <div class="documentos__linha">
-                    <p>
-                      <strong>Termo de aceite</strong>&ngsp;<span>{{
-                        l.termo?.emitido ?? 'o gestor ainda não emitiu'
-                      }}</span>
-                    </p>
-                    @if (l.termo) {
-                      &ngsp;
-                      <app-baixar-pdf
-                        [url]="l.arquivos.termo"
-                        documento="termo de aceite"
-                        (erro)="mostrarErro($event)"
-                      />
-                    }
-                  </div>
-                  @if (l.termo; as termo) {
-                    <div class="documentos__linha">
-                      @if (termo.recebido; as recebido) {
-                        <p id="recebimento" tabindex="-1">{{ recebido }}</p>
-                        @if (podeReceber()) {
-                          <button
-                            type="button"
-                            class="botao"
-                            [disabled]="enviando()"
-                            (click)="desfazerRecebimento($event, l.id)"
-                          >
-                            Desfazer confirmação
-                          </button>
-                        }
-                      } @else {
-                        <p id="recebimento" tabindex="-1">
-                          Depois da sua confirmação, o gestor não corrige mais o termo.
-                        </p>
-                        @if (podeReceber()) {
-                          <button
-                            type="button"
-                            class="botao botao--principal"
-                            [disabled]="enviando()"
-                            [attr.aria-busy]="enviando() ? 'true' : null"
-                            (click)="confirmarRecebimento($event, l.id, termo.versao)"
-                          >
-                            Confirmar recebimento
-                          </button>
-                        }
-                      }
-                    </div>
-                  }
-                </div>
+                <app-documentos-do-fornecedor
+                  [documentos]="l.documentos"
+                  [rota]="l.rota"
+                  [podeResponder]="podeResponder()"
+                  [enviando]="enviando()"
+                  (respondido)="responder(l.rota, $event)"
+                  (arquivoEscolhido)="enviarRst(l.rota, $event)"
+                  (erro)="mostrarErro($event)"
+                />
               </td>
             </tr>
           }

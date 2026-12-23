@@ -16,7 +16,8 @@ import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, Subscription, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
 import { salvar } from '../arquivo';
-import { SituacaoDoTermo } from '../documentos/documentos.api';
+import { SituacaoDosDocumentos } from '../documentos/documentos.api';
+import { paraOGestor } from '../documentos/etapas';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
 import { Icone } from '../icone';
@@ -38,10 +39,14 @@ import {
 } from './fechamento.api';
 import { ItensDoPeriodo } from './itens-do-periodo';
 
-const situacaoDoTermo = ({ emitidoEm, recebidoEm }: SituacaoDoTermo): string =>
-  recebidoEm
-    ? `termo recebido em ${formatarData(recebidoEm)}`
-    : `termo emitido em ${formatarData(emitidoEm)}`;
+/** Até onde os documentos de um fechamento reaberto tinham chegado; nulo se nem começaram. */
+function deixouDeValer({ relatorio, rst, termo }: SituacaoDosDocumentos): string | null {
+  const frase = (oque: string, em: string) => `${oque} em ${formatarData(em)} deixou de valer.`;
+  if (termo?.assinadoEm) return frase('O termo assinado', termo.assinadoEm);
+  if (termo) return frase('O termo emitido', termo.emitidoEm);
+  if (rst) return frase('O RST enviado', rst.em);
+  return relatorio && frase('O relatório de horas disponibilizado', relatorio.em);
+}
 
 function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
   const { minutos, valor, pendentes } = s.emAberto;
@@ -143,7 +148,8 @@ export class Fechamento {
       horas: formatarMinutos(o.minutos),
       valor: formatarReais(o.valor),
       fechada: o.fechamento ? `por ${o.fechamento.por} em ${formatarData(o.fechamento.em)}` : null,
-      termo: o.fechamento?.termo ? situacaoDoTermo(o.fechamento.termo) : null,
+      andamento: o.fechamento && paraOGestor(o.fechamento.documentos),
+      temDocumento: !!o.fechamento?.documentos.relatorio,
       reaberta: o.reabertura
         ? `reaberta por ${o.reabertura.por} em ${formatarData(o.reabertura.em)}`
         : null,
@@ -179,7 +185,7 @@ export class Fechamento {
         `Fechada por ${h.fechadoPor} em ${formatarData(h.fechadoEm)}, ` +
         `com ${formatarMinutos(h.minutos)} h e ${formatarReais(h.valor)}.`,
       reaberta: `Reaberta por ${h.reabertoPor} em ${formatarData(h.reabertoEm)}: “${h.justificativa}”`,
-      termo: h.termo && `O termo emitido em ${formatarData(h.termo.emitidoEm)} deixou de valer.`,
+      documentos: deixouDeValer(h.documentos),
     })),
   );
 

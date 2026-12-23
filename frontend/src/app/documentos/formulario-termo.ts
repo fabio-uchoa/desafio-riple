@@ -17,9 +17,9 @@ import {
   ReactiveFormsModule,
   ValidationErrors,
 } from '@angular/forms';
-import { codigoDeErro, mensagemDeErro } from '../erro-api';
+import { mensagemDeErro } from '../erro-api';
 import { Icone } from '../icone';
-import { CamposDoTermo, Documentos, DocumentosApi } from './documentos.api';
+import { CamposDoTermo, Documentos, DocumentosApi, telaVelha } from './documentos.api';
 
 const TEXTO_MIN = 20;
 const TEXTO_MAX = 2000;
@@ -27,14 +27,6 @@ const LOCAL_MAX = 80;
 
 /** Um percentual de 0 a 100, com vírgula ou ponto e até duas casas. */
 const PERCENTUAL = /^(100([.,]0{1,2})?|\d{1,2}([.,]\d{1,2})?)$/;
-
-/** O período ou o termo mudou depois que a tela abriu: o que está no formulário já não vale. */
-const DESATUALIZADO = new Set([
-  'FE_NAO_FECHADO',
-  'FE_ALTERADO_AGORA',
-  'TA_RECEBIDO',
-  'TA_ALTERADO_AGORA',
-]);
 
 /** Cada conferência devolve a mensagem que o campo mostra, ou nada. */
 const confere =
@@ -156,7 +148,7 @@ export class FormularioTermo implements OnInit {
         next: () => this.salvo.emit(),
         error: (e: unknown) => {
           this.salvando.set(false);
-          if (DESATUALIZADO.has(codigoDeErro(e) ?? '')) {
+          if (telaVelha(e)) {
             this.desatualizado.emit(e);
             return;
           }

@@ -11,7 +11,7 @@ export type Permissao =
   | 'apontamento:aprovar'
   | 'periodo:fechar'
   | 'periodo:consultar_fornecedor'
-  | 'termo:receber';
+  | 'documento:responder';
 
 /** A conta autenticada, como a API devolve em `/api/auth/eu` e ao entrar. */
 export interface Conta {

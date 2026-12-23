@@ -1,0 +1,91 @@
+@switch (escolha()) {
+  @case ('aprovar') {
+    <div
+      class="confirmacao"
+      role="group"
+      aria-labelledby="pergunta-aprovar"
+      aria-describedby="aviso-aprovar"
+      tabindex="-1"
+    >
+      <div class="confirmacao__pergunta">
+        <p id="pergunta-aprovar">Aprovar {{ documento() }}?</p>
+        &ngsp;
+        <p id="aviso-aprovar" class="confirmacao__aviso">
+          Depois de aprovado, não dá para desfazer. {{ aoAprovar() }}
+        </p>
+      </div>
+      <div class="confirmacao__acoes">
+        <button
+          type="button"
+          class="botao botao--principal"
+          [disabled]="enviando()"
+          [attr.aria-busy]="enviando() ? 'true' : null"
+          (click)="aprovar($event)"
+        >
+          Sim, aprovar
+        </button>
+        <button type="button" class="botao" [disabled]="enviando()" (click)="voltar()">
+          Voltar
+        </button>
+      </div>
+    </div>
+  }
+  @case ('rejeitar') {
+    <form
+      class="confirmacao validar__rejeicao"
+      [attr.aria-label]="'Rejeitar ' + documento()"
+      novalidate
+      (submit)="$event.preventDefault(); rejeitar()"
+    >
+      <div class="campo">
+        <label class="campo__rotulo" for="motivo-rejeicao">Motivo da rejeição</label>
+        <textarea
+          rows="2"
+          id="motivo-rejeicao"
+          class="campo__controle"
+          [formControl]="motivo"
+          required
+          [attr.aria-invalid]="erroDoMotivo() ? 'true' : null"
+          [attr.aria-describedby]="'ajuda-rejeicao' + (erroDoMotivo() ? ' erro-rejeicao' : '')"
+        ></textarea>
+        <p class="campo__ajuda" id="ajuda-rejeicao">
+          Quem enviou lê este texto para saber o que corrigir.
+        </p>
+        @if (erroDoMotivo(); as msg) {
+          <p class="campo__erro" id="erro-rejeicao">{{ msg }}</p>
+        }
+      </div>
+      <div class="confirmacao__acoes">
+        <button
+          type="submit"
+          class="botao botao--perigo-cheio"
+          [disabled]="enviando()"
+          [attr.aria-busy]="enviando() ? 'true' : null"
+        >
+          Confirmar rejeição
+        </button>
+        <button type="button" class="botao" [disabled]="enviando()" (click)="voltar()">
+          Voltar
+        </button>
+      </div>
+    </form>
+  }
+  @default {
+    <div class="confirmacao__acoes">
+      <button
+        type="button"
+        class="botao botao--principal validar__aprovar"
+        (click)="escolher('aprovar')"
+      >
+        Aprovar<span class="visualmente-oculto"> {{ documento() }}</span>
+      </button>
+      <button
+        type="button"
+        class="botao botao--perigo validar__rejeitar"
+        (click)="escolher('rejeitar')"
+      >
+        Rejeitar<span class="visualmente-oculto"> {{ documento() }}</span>
+      </button>
+    </div>
+  }
+}

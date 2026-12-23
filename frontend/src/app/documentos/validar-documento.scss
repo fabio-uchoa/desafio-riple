@@ -1,0 +1,22 @@
+// Aprovar ou rejeitar um documento. A confirmação, o campo e os botões vêm de src/styles.
+:host {
+  display: block;
+}
+
+// O motivo e os botões, um embaixo do outro.
+.validar__rejeicao > * {
+  flex: 1 1 100%;
+}
+
+.validar__rejeicao .campo {
+  max-width: 40rem;
+
+  textarea.campo__controle {
+    min-height: 4.25rem;
+  }
+
+  // .confirmacao dá peso ao texto da pergunta, não ao da ajuda.
+  .campo__ajuda {
+    font-weight: var(--peso-texto);
+  }
+}
