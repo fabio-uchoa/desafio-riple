@@ -520,6 +520,12 @@ describe('Fechamento do período (e2e)', () => {
         reabertoPor: 'Ana Souza',
         reabertoEm: data,
         justificativa: MOTIVO,
+        documentos: {
+          etapa: 'horas_a_disponibilizar',
+          relatorio: null,
+          rst: null,
+          termo: null,
+        },
       };
       expect(await historico()).toEqual([primeira]);
       expect(await linha('2/2026')).toMatchObject({

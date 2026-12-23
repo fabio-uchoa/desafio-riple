@@ -1,0 +1,243 @@
+<a class="voltar" routerLink="/fechamento" [queryParams]="{ periodo: periodoId() }"
+  ><svg appIcone="voltar"></svg>Fechamento</a
+>
+
+<div class="cabecalho-pagina">
+  <div>
+    @if (pagina(); as p) {
+      <h1>Documentos da OS {{ p.os.numero }}</h1>
+      <p class="documentos__sub">{{ p.periodo.nome }}, de {{ p.intervalo }}</p>
+    } @else {
+      <h1>Documentos da OS</h1>
+    }
+  </div>
+</div>
+
+<!-- Sempre na página, para o leitor de tela anunciar quando o texto muda. -->
+<p class="documentos__status" role="status">{{ status() }}</p>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro documentos__erro" role="alert" tabindex="-1">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
+
+@if (pagina(); as p) {
+  <dl class="ficha">
+    <div>
+      <dt>Fornecedor</dt>
+      <dd>
+        {{ p.fornecedor }} <small>Contrato {{ p.contrato }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Projeto</dt>
+      <dd>
+        {{ p.projeto }} <small>{{ p.cliente }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Horas e valor fechados</dt>
+      <dd>
+        {{ p.horas }} <small>{{ p.valor }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Fechada por</dt>
+      <dd>
+        {{ p.fechadaPor }} <small>{{ p.fechadaEm }}</small>
+      </dd>
+    </div>
+  </dl>
+
+  <section class="secao documento" aria-labelledby="titulo-relatorio">
+    <div class="secao-cabecalho">
+      <div class="documento__titulo">
+        <h2 id="titulo-relatorio" tabindex="-1">Relatório de horas</h2>
+        @if (p.secoes.relatorio.selo; as selo) {
+          <span [class]="'situacao situacao--' + selo.tipo">{{ selo.texto }}</span>
+        }
+      </div>
+      <app-baixar-pdf
+        [url]="p.arquivos.relatorio"
+        documento="relatório de horas"
+        (erro)="mostrarErro($event)"
+      />
+    </div>
+    @for (frase of p.secoes.relatorio.frases; track frase) {
+      <p>{{ frase }}</p>
+    }
+    @if (p.etapa === 'horas_a_disponibilizar') {
+      <div class="confirmacao__acoes documento__acoes">
+        <button
+          type="button"
+          class="botao botao--principal"
+          [disabled]="enviando()"
+          [attr.aria-busy]="enviando() ? 'true' : null"
+          (click)="disponibilizar($event, p)"
+        >
+          {{ p.relatorio ? 'Disponibilizar de novo' : 'Disponibilizar ao fornecedor' }}
+        </button>
+      </div>
+    }
+  </section>
+
+  <section class="secao documento" aria-labelledby="titulo-rst">
+    <div class="secao-cabecalho">
+      <div class="documento__titulo">
+        <h2 id="titulo-rst" tabindex="-1">Relatório de serviços técnicos (RST)</h2>
+        @if (p.secoes.rst.selo; as selo) {
+          <span [class]="'situacao situacao--' + selo.tipo">{{ selo.texto }}</span>
+        }
+      </div>
+      @if (p.rst) {
+        <app-baixar-pdf
+          [url]="p.arquivos.rst"
+          documento="relatório de serviços técnicos"
+          (erro)="mostrarErro($event)"
+        />
+      }
+    </div>
+    @for (frase of p.secoes.rst.frases; track frase) {
+      <p>{{ frase }}</p>
+    }
+    @if (p.etapa === 'rst_a_validar' && p.rst) {
+      <app-validar-documento
+        class="documento__acoes"
+        [documentoId]="p.rst.id"
+        documento="o RST"
+        aoAprovar="Em seguida, você emite o termo de aceite."
+        [enviando]="enviando()"
+        (respondido)="responderRst(p.arquivos.rst, $event)"
+      />
+    }
+  </section>
+
+  <section class="secao documento" aria-labelledby="titulo-termo">
+    <div class="secao-cabecalho">
+      <div class="documento__titulo">
+        <h2 id="titulo-termo" tabindex="-1">Termo de aceite</h2>
+        @if (p.secoes.termo.selo; as selo) {
+          <span [class]="'situacao situacao--' + selo.tipo">{{ selo.texto }}</span>
+        }
+      </div>
+      @if (p.termo && !corrigindo()) {
+        <app-baixar-pdf
+          [url]="p.arquivos.termo"
+          documento="termo de aceite"
+          (erro)="mostrarErro($event)"
+        />
+      }
+    </div>
+
+    @if (p.etapa === 'termo_a_emitir' || corrigindo()) {
+      <p class="documento__antes">
+        As horas ({{ p.horas }}) e o valor ({{ p.valor }}) vêm do fechamento e já entram no termo.
+      </p>
+      <app-formulario-termo
+        [dados]="p"
+        (salvo)="aoSalvar()"
+        (cancelado)="cancelar()"
+        (desatualizado)="aoDesatualizar($event)"
+      />
+    } @else {
+      @for (frase of p.secoes.termo.frases; track frase) {
+        <p>{{ frase }}</p>
+      }
+      @if (p.campos; as t) {
+        <dl class="ficha">
+          <div>
+            <dt>Aceite</dt>
+            <dd>{{ t.tipo }}</dd>
+          </div>
+          <div>
+            <dt>Emissão</dt>
+            <dd>{{ t.emissao }}</dd>
+          </div>
+          <div>
+            <dt>Entrega</dt>
+            <dd>{{ t.entrega }}</dd>
+          </div>
+          <div>
+            <dt>Índice de atraso</dt>
+            <dd>{{ t.atraso }}</dd>
+          </div>
+          <div class="documento__texto">
+            <dt>Objeto dos serviços</dt>
+            <dd>{{ t.objeto }}</dd>
+          </div>
+          <div class="documento__texto">
+            <dt>Entregas</dt>
+            <dd>{{ t.entregas }}</dd>
+          </div>
+        </dl>
+        <p class="documento__versao">{{ t.emitido }}</p>
+      }
+      @if (p.etapa === 'termo_a_assinar' && p.termo) {
+        @if (assinando()) {
+          <div
+            class="confirmacao documento__acoes"
+            role="group"
+            aria-labelledby="pergunta-assinar"
+            aria-describedby="aviso-assinar"
+            tabindex="-1"
+          >
+            <div class="confirmacao__pergunta">
+              <p id="pergunta-assinar">Assinar o termo de aceite?</p>
+              &ngsp;
+              <p id="aviso-assinar" class="confirmacao__aviso">
+                Depois de assinado, o termo não muda mais e o fornecedor passa a ver. A assinatura
+                aqui é simulada: nada vai para o SEI.
+              </p>
+            </div>
+            <div class="confirmacao__acoes">
+              <button
+                type="button"
+                class="botao botao--principal"
+                [disabled]="enviando()"
+                [attr.aria-busy]="enviando() ? 'true' : null"
+                (click)="assinar($event, p, p.termo.versao)"
+              >
+                Sim, assinar
+              </button>
+              <button
+                type="button"
+                class="botao"
+                [disabled]="enviando()"
+                (click)="desistirDeAssinar()"
+              >
+                Voltar
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="confirmacao__acoes documento__acoes">
+            <button
+              type="button"
+              class="botao botao--principal"
+              id="assinar-termo"
+              (click)="pedirAssinatura()"
+            >
+              Assinar termo
+            </button>
+            <button type="button" class="botao" id="corrigir-termo" (click)="corrigir()">
+              Corrigir termo
+            </button>
+          </div>
+        }
+      }
+    }
+  </section>
+} @else if (erroCarga(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="tentarDeNovo()">Tentar de novo</button>
+  </div>
+} @else {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+}

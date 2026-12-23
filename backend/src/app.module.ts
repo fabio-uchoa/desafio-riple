@@ -11,6 +11,7 @@ import { ConsultasModule } from './consultas/consultas.module.js';
 import { OrdensServicoModule } from './ordens-servico/ordens-servico.module.js';
 import { ApontamentosModule } from './apontamentos/apontamentos.module.js';
 import { FechamentoModule } from './fechamento/fechamento.module.js';
+import { DocumentosModule } from './documentos/documentos.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { FechamentoModule } from './fechamento/fechamento.module.js';
     OrdensServicoModule,
     ApontamentosModule,
     FechamentoModule,
+    DocumentosModule,
   ],
   providers: [
     // Valida só parâmetros que declaram `schema` (400 ENTRADA_INVALIDA para entrada malformada).

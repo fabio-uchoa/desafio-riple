@@ -4,6 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import {
+  vistaPeloFornecedor,
+  type SituacaoDosDocumentos,
+} from '../documentos/situacao.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
 import {
   FechamentoService,
@@ -26,6 +30,8 @@ export interface OsDoFornecedor {
   /** AAAA-MM-DD, em São Paulo. */
   fechadaEm: string | null;
   reabertaEm: string | null;
+  /** Nulo até a OS fechar. */
+  documentos: SituacaoDosDocumentos | null;
 }
 
 export interface PainelDoFornecedor extends PeriodoEscolhido {
@@ -55,7 +61,8 @@ const doFornecedor = (id: string): Alcance => ({
 });
 
 /**
- * O que o gestor do fornecedor acompanha: as OS dos contratos do fornecedor dele, só para consulta.
+ * O que o gestor do fornecedor acompanha: as OS dos contratos do fornecedor dele. O que ele faz com
+ * os documentos fica em `documentos/`.
  * As respostas são montadas campo a campo: quem reabriu e a justificativa são assunto do gestor.
  */
 @Injectable()
@@ -99,12 +106,12 @@ export class FornecedorService {
     };
   }
 
-  /** Só abre o que está na lista: a OS de outro fornecedor responde como a que não existe. */
-  async detalhe(
+  /** Só acha o que está na lista: a OS de outro fornecedor responde como a que não existe. */
+  async ordem(
     fornecedorId: string,
     periodoId: string,
     osId: string,
-  ): Promise<DetalheDoFornecedor> {
+  ): Promise<OsNoPeriodo> {
     const ordens = await this.fechamento.ordens(
       doFornecedor(fornecedorId),
       periodoId,
@@ -115,6 +122,15 @@ export class FornecedorService {
         'Ordem de serviço ou período não encontrado.',
       );
     }
+    return o;
+  }
+
+  async detalhe(
+    fornecedorId: string,
+    periodoId: string,
+    osId: string,
+  ): Promise<DetalheDoFornecedor> {
+    const o = await this.ordem(fornecedorId, periodoId, osId);
     const itens = await this.fechamento.itens(
       periodoId,
       osId,
@@ -142,5 +158,6 @@ function paraFornecedor(o: OsNoPeriodo): OsDoFornecedor {
     valor: o.fechamento ? o.valor : null,
     fechadaEm: o.fechamento?.em ?? null,
     reabertaEm: o.reabertura?.em ?? null,
+    documentos: o.fechamento && vistaPeloFornecedor(o.fechamento.documentos),
   };
 }

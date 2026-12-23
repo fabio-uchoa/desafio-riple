@@ -38,7 +38,7 @@ export class FornecedorController {
 }
 
 /** A política já exige o fornecedor; sem ele, o mesmo 403. */
-function fornecedorDa({ fornecedorId }: Usuario): string {
+export function fornecedorDa({ fornecedorId }: Usuario): string {
   if (fornecedorId === null) throw new ForbiddenException();
   return fornecedorId;
 }

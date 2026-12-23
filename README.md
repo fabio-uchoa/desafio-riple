@@ -64,8 +64,8 @@ Contas fictícias, criadas pelo `npm run seed`. Não há cadastro de conta nem r
 | Perfil | E-mail | Senha | O que faz |
 | --- | --- | --- | --- |
 | Administrador | `admin@exemplo.test` | `Admin@2026` | Vê todas as OS, cria e altera. Não lança nem aprova horas |
-| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera, e aprova ou corrige as horas e fecha o período das OS da unidade dela e das abaixo |
-| Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Gestor da Alfa. Consulta, por período, as OS dos contratos da Alfa Sistemas: horas e, depois de fechada, o valor. Não altera nada |
+| Gestor | `gestor@exemplo.test` | `Gestor@2026` | Ana Souza. Vê todas as OS, cria e altera. Nas OS da unidade dela e das abaixo, aprova ou corrige as horas, fecha o período e cuida dos documentos: valida o RST, emite e assina o termo de aceite |
+| Gestor do Fornecedor | `fornecedor@exemplo.test` | `Fornecedor@2026` | Gestor da Alfa. Consulta, por período, as OS dos contratos da Alfa Sistemas: horas e, depois de fechada, o valor. Nos documentos da OS fechada, valida o relatório de horas e envia o RST |
 | ATE | `ate@exemplo.test` | `Ate@2026` | Bruno Lima. Lança as horas dele e abre só as OS em que está alocado (3/2026 e 6/2026), sem valores |
 | ATE | `carla@exemplo.test` | `Carla@2026` | Carla Dias. Lança as horas dela e abre só a OS em que está alocada (2/2026), sem valores |
 | ATE, conta inativa | `inativo@exemplo.test` | `Inativo@2026` | Diego Alves. Não entra: vê o aviso de conta inativa |
@@ -98,7 +98,7 @@ As migrations rodam sozinhas ao subir. O acesso exige login, com as mesmas conta
 
 Um banco criado antes desta versão recebe os papéis (gestor e pessoa alocada) pela migration, e a conta da Carla entra com as outras contas que faltarem. Os lançamentos de exemplo, porém, só aparecem depois de recarregar os dados de exemplo (seed sem `--se-vazio`), o que apaga os dados.
 
-## O que já funciona: Ordem de Serviço, Apontamento, Aprovação e Fechamento
+## O que já funciona: Ordem de Serviço, Apontamento, Aprovação, Fechamento e Documentos
 
 ### Dados de exemplo
 
@@ -121,7 +121,8 @@ Os períodos de fechamento também vêm do seed: 13, de 21/12/2025 a 20/01/2027.
 | `/apontamentos/os/:id` | O ATE vê a OS em que está alocado: número, situação, projeto, vigência e só os itens dele, com horas e saldo. Abre pelo número da OS, na lista de lançamentos |
 | `/aprovacao` | O gestor vê os lançamentos das OS da unidade dele e das abaixo, em duas abas (Pendentes e Aprovados), com filtros por OS e período que ficam no endereço. Aprova vários de uma vez, recusa um com motivo ou corrige um, pendente ou aprovado, com justificativa |
 | `/fechamento` | O gestor escolhe o período e vê, em cada OS da unidade dele e das abaixo, os pendentes, as horas aprovadas, o valor e a situação. Abre as horas por item e por pessoa e fecha uma OS por vez. Com pendentes, um link leva à Aprovação já filtrada. A OS fechada pode ser reaberta com justificativa, e o detalhe guarda o histórico. Embaixo, o consolidado por fornecedor separa o que já fechou do que ainda está em aberto, e "Exportar CSV" baixa as OS fechadas do período |
-| `/fornecedor` | "Períodos", do gestor do fornecedor, só de consulta. Mostra as OS dos contratos do fornecedor dele no período, com os lançamentos que aguardam decisão, as horas aprovadas por item e por pessoa e a situação. O valor aparece depois que o gestor fecha a OS |
+| `/fechamento/:periodoId/os/:osId` | "Documentos", na linha da OS fechada, com os três documentos na ordem do caminho. O gestor disponibiliza o relatório de horas ao fornecedor, aprova ou rejeita o RST que ele envia, emite o termo de aceite e assina. O formulário do termo já vem preenchido, e as horas e o valor são os do fechamento. O termo pode ser corrigido até a assinatura, que é simulada: nada vai ao SEI |
+| `/fornecedor` | "Períodos", do gestor do fornecedor. Mostra as OS dos contratos do fornecedor dele no período, com os lançamentos que aguardam decisão, as horas aprovadas por item e por pessoa e a situação. O valor aparece depois que o gestor fecha a OS. Em "Documentos", aprova ou rejeita o relatório de horas, envia o relatório de serviços técnicos (RST) em PDF e, depois de assinado, baixa o termo de aceite |
 
 Erros de regra aparecem em português, perto do campo ou do botão que os causou. As regras e as decisões provisórias estão em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 
@@ -160,6 +161,19 @@ Rode `npm run seed` de novo antes, para partir dos dados de exemplo.
 7. Como Carla Dias, o lançamento de 10/12/2026 agora entra. Como Ana Souza, aprove-o e feche de novo: a OS fica com 97:00 h e R$ 9.700,00, e "Detalhar" mostra o primeiro fechamento e a justificativa em "Fechamentos reabertos".
 8. Entre como o Gestor do Fornecedor (`fornecedor@exemplo.test`): a tela "Períodos" mostra só a `2/2026` e a `5/2026`, da Alfa Sistemas. A fechada tem valor; a aberta, só as horas.
 
+#### Documentos do período
+
+Continua do roteiro acima, com a OS `2/2026` fechada. O caminho é o do Riple em OS por horas: relatório de horas, relatório de serviços técnicos (RST) e termo de aceite, um depois do outro. Como RST serve qualquer PDF fictício, até o relatório de horas baixado no passo 1.
+
+1. Entre como Ana Souza, abra "Fechamento" e clique em "Documentos" na `2/2026`. Baixe o relatório de horas: as horas de cada perfil e de cada pessoa somam o que foi fechado. Clique em "Disponibilizar ao fornecedor".
+2. Entre como o Gestor do Fornecedor. Em "Períodos", a linha da `2/2026` pede para validar o relatório de horas. Clique em "Documentos" e em "Rejeitar", escreva um motivo e confirme: o relatório some da tela dele.
+3. Volte como Ana Souza: a página mostra quem rejeitou e por quê. Clique em "Disponibilizar de novo".
+4. Como o Gestor do Fornecedor, clique em "Aprovar" e confirme. Escolha o arquivo do RST e clique em "Enviar RST". Um arquivo que não é PDF é recusado, e "Trocar arquivo" substitui o enviado até o gestor aprovar.
+5. Como Ana Souza, baixe o RST e aprove. Só então o formulário do termo de aceite aparece, já preenchido. Clique em "Emitir termo" e baixe o PDF: as horas e o valor são os do fechamento, e ele diz que ainda está sem assinatura.
+6. Clique em "Corrigir termo", mude o aceite para parcial, escreva 12,5 no índice de atraso e salve. O PDF novo é a versão 2 e lembra as penalidades do contrato; o valor não muda. O fornecedor ainda não vê o termo.
+7. Clique em "Assinar termo" e confirme. O termo não pode mais ser corrigido, o PDF passa a dizer quem assinou e quando, e o fornecedor já consegue baixá-lo.
+8. Em "Fechamento", clique em "Reabrir": a tela avisa que os documentos deixam de valer. Se reabrir, eles somem para o fornecedor, o termo fica em "Fechamentos reabertos" e, depois de fechar de novo, o caminho recomeça no relatório de horas.
+
 ### API
 
 Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (por exemplo `"7.250000"`), para não perder precisão.
@@ -197,10 +211,25 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/fechamento/:periodoId/ordens/:osId` | Horas e valor por item da OS no período, com as horas de cada pessoa. Em `historico`, os fechamentos já reabertos, com a justificativa (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId` | Fecha a OS no período, com `{ minutos, valor }` que a tela mostrou. Com pendentes, responde `FE_COM_PENDENTES`; se os números mudaram, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId/reabrir` | Reabre a OS no período, com `{ fechamentoId, justificativa }`. Com menos de 20 caracteres, responde `FE_JUSTIFICATIVA_CURTA`; se não está fechada, `FE_NAO_FECHADO`; se já é outro fechamento, `FE_ALTERADO_AGORA` (`periodo:fechar`) |
+| `GET /api/fechamento/:periodoId/ordens/:osId/documentos` | Os dados da OS fechada, a etapa, os três documentos (`null` enquanto não existem) e a sugestão que preenche o formulário do termo. OS aberta responde `FE_NAO_FECHADO` (`periodo:fechar`) |
+| `GET /api/fechamento/:periodoId/ordens/:osId/relatorio-de-horas` | O relatório de horas em PDF (`periodo:fechar`) |
+| `POST /api/fechamento/:periodoId/ordens/:osId/relatorio-de-horas/disponibilizar` | Passa o relatório ao fornecedor, com o `{ fechamentoId, relatorioId }` que a tela mostrou (`relatorioId` nulo quando ainda não havia). Responde `FE_ALTERADO_AGORA` se já é outro fechamento e `DO_ALTERADO_AGORA` se o fornecedor já respondeu (`periodo:fechar`) |
+| `GET /api/fechamento/:periodoId/ordens/:osId/rst` | O RST que o fornecedor enviou. Sem ele, responde `RST_NAO_ENVIADO` (`periodo:fechar`) |
+| `POST /api/fechamento/:periodoId/ordens/:osId/rst/responder` | Aprova ou rejeita o RST, com `{ id, aprovado, motivo }`. Rejeitar sem motivo responde `DO_MOTIVO_OBRIGATORIO`; se o fornecedor trocou o arquivo, `DO_ALTERADO_AGORA` (`periodo:fechar`) |
+| `GET /api/fechamento/:periodoId/ordens/:osId/termo` | O termo de aceite em PDF. Sem termo, responde `TA_NAO_EMITIDO` (`periodo:fechar`) |
+| `PUT /api/fechamento/:periodoId/ordens/:osId/termo` | Emite ou corrige o termo, com o `fechamentoId` e a `versao` que a tela mostrou (0 quando ainda não há termo). Responde `FE_ALTERADO_AGORA` ou `TA_ALTERADO_AGORA` se algum mudou, `TA_TEXTO_CURTO` se o objeto ou as entregas têm menos de 20 caracteres e `TA_SIMBOLO` se algum texto tem um símbolo que o PDF não mostra (`periodo:fechar`) |
+| `POST /api/fechamento/:periodoId/ordens/:osId/termo/assinar` | Assina a `{ versao }` que a tela mostrou, no lugar da assinatura no SEI. Depois disso o termo não muda mais (`periodo:fechar`) |
 | `GET /api/fornecedor/periodos?periodo=<id>` | Os períodos que já começaram e as OS dos contratos do fornecedor da conta, com pendentes e minutos aprovados. `valor` é nulo até a OS fechar (`periodo:consultar_fornecedor`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId` | Horas por item e por pessoa e, depois de fechada, o valor. OS de outro fornecedor responde 404 (`periodo:consultar_fornecedor`) |
+| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas` | O mesmo PDF do gestor, depois de disponibilizado. Antes disso e depois de rejeitado, responde `RH_NAO_DISPONIVEL` (`periodo:consultar_fornecedor`) |
+| `POST /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas/responder` | Aprova ou rejeita o relatório de horas, com `{ id, aprovado, motivo }` (`documento:responder`) |
+| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/rst` | O RST enviado (`periodo:consultar_fornecedor`) |
+| `PUT /api/fornecedor/periodos/:periodoId/ordens/:osId/rst` | Envia ou substitui o RST, no campo `arquivo` de um formulário que traz também o `rstId` que a tela mostrou (vazio quando ainda não havia). Se o RST foi trocado ou respondido nesse meio-tempo, responde `DO_ALTERADO_AGORA`. O que não é PDF responde `RST_NAO_E_PDF`, e mais de 10 MB responde 413 (`documento:responder`) |
+| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/termo` | O termo de aceite em PDF, depois de assinado. Antes, responde `TA_NAO_ASSINADO` (`periodo:consultar_fornecedor`) |
 
-As rotas de consulta de OS, de apontamento, de aprovação e de fechamento pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor, e `periodo:consultar_fornecedor` é só do gestor do fornecedor; o administrador não tem nenhuma dessas quatro, porque a conta dele não está ligada a pessoa, unidade nem fornecedor. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
+Cada passo dos documentos só vale na etapa dele. Fora dela, a API responde `DO_FORA_DA_ETAPA`, diz em que pé a OS está e não grava nada.
+
+As rotas de consulta de OS, de apontamento, de aprovação, de fechamento e dos documentos pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor, e `periodo:consultar_fornecedor` e `documento:responder` são só do gestor do fornecedor; o administrador não tem nenhuma dessas cinco, porque a conta dele não está ligada a pessoa, unidade nem fornecedor. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
 Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente (ou OS em que o ATE não está alocado) responde 404.
 
@@ -217,6 +246,8 @@ Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de 
 
 - `backend/.npmrc` liga `legacy-peer-deps`: sem isso, o `npm install` do NestJS 12 falha com o npm 10 ("Cannot read properties of null (reading 'edgesOut')").
 - O módulo de telemetria externa que o gerador do NestJS inclui (`@nestjs/observe`) foi removido: ele envia dados para um serviço de fora.
+- O relatório de horas e o termo de aceite são montados na API com o `pdfmake`, a cada download. O arquivo sai igual em qualquer computador ou celular, com a fonte dentro dele, sem precisar de um navegador no servidor. O gerador só lê as fontes do próprio pacote: não abre outro arquivo nem endereço da internet. O `fontkit`, que já vem com ele, diz se a fonte tem cada símbolo escrito no termo.
+- O RST que o fornecedor envia fica no banco, sem outro serviço para manter. A API confere se o conteúdo é de um PDF, mas não procura vírus nem lê o texto: envie só arquivos fictícios.
 - O schema do banco é controlado por migrations (`synchronize: false`), em `backend/src/database/migrations/`.
 
 ## Documentação do desafio

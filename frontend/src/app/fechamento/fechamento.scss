@@ -127,7 +127,7 @@
 .linha-fornecedor--total td {
   border-top: 2px solid var(--cor-texto-3);
 
-  @media (max-width: 48rem) {
+  @media (max-width: 64rem) {
     border-top: 0;
   }
 }
@@ -141,7 +141,7 @@
   white-space: nowrap;
 }
 
-.tabela small.fechamento__impede {
+.tabela small.fechamento__atencao {
   color: var(--cor-atencao-texto);
 }
 
@@ -220,8 +220,6 @@
   color: var(--cor-texto-2);
 }
 
-// ---- Celular: cada OS vira um cartão (tabela empilhada) ----
-
 @media (max-width: 48rem) {
   .fechamento__periodo {
     display: grid;
@@ -233,7 +231,11 @@
       min-width: 0;
     }
   }
+}
 
+// ---- Celular e tablet: cada OS vira um cartão (.tabela--empilhada-cedo) ----
+
+@media (max-width: 64rem) {
   .fechamento__tabela colgroup {
     display: none;
   }
@@ -263,7 +265,7 @@
   }
 
   // A confirmação e o detalhe não são o título do cartão.
-  .tabela.tabela--empilhada :is(.linha-confirmacao, .linha-detalhe) td:first-child {
+  .tabela.tabela--empilhada-cedo :is(.linha-confirmacao, .linha-detalhe) td:first-child {
     font-size: var(--fonte-md);
     font-weight: 400;
   }

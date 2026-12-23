@@ -22,8 +22,9 @@ describe('permissoesDe', () => {
       'os:consultar_alocadas',
     ]);
   });
-  it('gestor do fornecedor só acompanha os períodos do fornecedor dele', () => {
+  it('gestor do fornecedor acompanha os períodos e responde pelos documentos', () => {
     expect(permissoesDe(['gestor_fornecedor'])).toEqual([
+      'documento:responder',
       'periodo:consultar_fornecedor',
     ]);
   });

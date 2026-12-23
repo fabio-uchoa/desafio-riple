@@ -11,10 +11,10 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
 | Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na `main` desde 22/12. O ATE lança as horas do dia num item da OS em que está alocado. A pessoa informa entrada e saída, e o almoço é descontado. Sem saída no dia seguinte, sem horas extras e banco de horas, sem divisão automática quando falta saldo |
 | Aprovação | Valida ou recusa o que foi apontado | Entra simplificado | 3 | Pronta (simplificada) na `main` desde 22/12. O gestor aprova, recusa com motivo ou corrige com justificativa os lançamentos das OS da unidade dele e das abaixo, com filtros por OS e período. Sem a aprovação em vários níveis das horas extras |
-| Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fechar uma OS por período, com as travas, o consolidado por fornecedor, a reabertura com justificativa e a tela do gestor do fornecedor estão prontos na `main` desde 23/12 |
-| Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período, em horas e em reais fictícios, está na tela Fechamento, na `main` desde 23/12 |
+| Períodos e fechamento | Fecha o período e consolida o que foi aprovado | Entra simplificado | 4 | Fechar uma OS por período, com as travas, o consolidado por fornecedor, a reabertura com justificativa e a tela do gestor do fornecedor estão prontos na `main` desde 23/12. Os documentos do período estão em Faturamento |
+| Faturamento | Gera o que o fornecedor fatura a partir do período fechado | Entra simplificado | 4 | Junto com o fechamento: o consolidado por fornecedor e por OS do período, em horas e em reais fictícios, está na tela Fechamento, na `main` desde 23/12. Os documentos do período ficaram prontos em 23/12, na ordem do Riple: o fornecedor valida o relatório de horas e envia o RST; o gestor valida o RST, emite o termo de aceite e assina. A assinatura é simulada: nada vai ao SEI |
 | Cotas e solicitação de OS | Controla cotas de esforço e pede novas OS | Fica de fora | | Não cabe na semana junto com a cadeia de apontamento, que é o centro do Riple |
-| Relatórios | Consulta e exporta os números do que foi feito | Entra simplificado | 5 | Pronto em 23/12: a tela Fechamento exporta em CSV as OS fechadas do período. Sem outros relatórios, PDF nem painel |
+| Relatórios | Consulta e exporta os números do que foi feito | Entra simplificado | 5 | Pronto em 23/12: a tela Fechamento exporta em CSV as OS fechadas do período, e cada OS fechada tem o relatório de horas em PDF. Sem os relatórios de conferência nem painel |
 
 Decisão: Entra, Entra simplificado, Fica de fora.
 
@@ -24,6 +24,8 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 23/12/2026 | Os documentos do período seguem o caminho do Riple de hoje em OS por horas: o fornecedor valida o relatório de horas e envia o RST, o gestor valida o RST, emite o termo e assina, e só então o fornecedor vê o termo (RN-48 a RN-50, DN-42 a DN-45). Sai a confirmação de recebimento do termo. Fora: retirar um documento sem enviar outro, concluir o período à mão, fiscal da OS e segunda assinatura, envio ao SEI, termo de recebimento, documentos em lote e aviso por e-mail | Decisão do Fabio, depois de uma nota mostrar que no Riple o fornecedor valida o relatório de horas, e não o termo. O que ficou de fora depende do SEI ou é exceção ao caminho principal |
+| 23/12/2026 | Relatório de horas e termo de aceite em PDF para a OS fechada, e o fornecedor confirma que recebeu o termo (DN-42 a DN-44). Fora: validação do relatório de horas pelo fornecedor, relatório de atividades (RST), termo de recebimento, assinatura e envio ao SEI, documentos em lote e aviso por e-mail | Escolha do Fabio entre as opções de próximos passos, a um dia da entrega. São os dois documentos que o gestor gera em OS por horas; o resto depende do SEI ou abre outro ciclo de aprovação. Mudou no mesmo dia: ver a linha acima |
 | 23/12/2026 | Só o lançamento pendente impede desalocar a pessoa; com tudo aprovado ou recusado ela sai, e as horas aprovadas ficam na OS (DN-41). Fora: mostrar no detalhe da OS quem já saiu dela; as horas por pessoa continuam no Fechamento | Decisão do Fabio, seguindo a regra dita no acompanhamento de 22/12 |
 | 23/12/2026 | Relatórios entra só com a exportação do fechamento em CSV (DN-40). Fora: Excel com formatação, PDF, horas por pessoa no arquivo, exportação para o fornecedor e os relatórios de conferência | A exportação em CSV é decisão do Fabio, a um dia da entrega. É a versão mais barata que tira os números do sistema |
 | 23/12/2026 | Os valores em reais continuam na OS e no fechamento, com preços fictícios | Decisão do Fabio |
@@ -68,5 +70,5 @@ O que no Riple depende de sistema externo e aqui foi simulado.
 | Item | Como é no Riple | Como ficou aqui |
 | --- | --- | --- |
 | Processo SEI da OS | Integração com o SEI, o sistema de processos do governo | O número do processo é só um texto com o formato conferido. Não há consulta ao SEI |
-| Fechamento do período | Gera documentos e os envia ao SEI | Só o registro no banco, com horas e valor por item. Sem documento e sem SEI |
+| Documentos do período | Relatório de horas, RST e termo de aceite vão ao SEI, onde o gestor e o fiscal da OS assinam o termo | Os mesmos três documentos, na mesma ordem. Nada vai ao SEI: o gestor assina o termo no próprio sistema, e não há fiscal nem segunda assinatura |
 | Login pelo Gov.br | O Riple entra também pelo Gov.br | Só e-mail e senha, com contas de exemplo criadas pelo `npm run seed` |

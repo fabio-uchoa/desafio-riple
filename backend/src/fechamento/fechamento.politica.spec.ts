@@ -15,8 +15,10 @@ const conta = (perfis: Perfil[], ligada: Partial<Usuario>): Usuario => ({
 });
 const fechar = (perfis: Perfil[], pessoaId: string | null = 'p') =>
   new FechamentoPolitica().fechar(conta(perfis, { pessoaId }));
-const acompanhar = (perfis: Perfil[], fornecedorId: string | null = 'f') =>
-  new FechamentoPolitica().acompanhar(conta(perfis, { fornecedorId }));
+const doFornecedor =
+  (acao: 'acompanhar' | 'responder') =>
+  (perfis: Perfil[], fornecedorId: string | null = 'f') =>
+    new FechamentoPolitica()[acao](conta(perfis, { fornecedorId }));
 
 describe('FechamentoPolitica.fechar', () => {
   it('gestor ligado a uma pessoa fecha', () => {
@@ -36,20 +38,24 @@ describe('FechamentoPolitica.fechar', () => {
   });
 });
 
-describe('FechamentoPolitica.acompanhar', () => {
-  it('gestor do fornecedor ligado a um fornecedor acompanha', () => {
-    expect(acompanhar(['gestor_fornecedor'])).toBe(true);
-  });
-  it('sem fornecedor ligado não acompanha', () => {
-    expect(acompanhar(['gestor_fornecedor'], null)).toBe(false);
-  });
-  it.each([['ate'], ['administrador'], ['gestor']] as const)(
-    '%s não acompanha',
-    (perfil) => {
-      expect(acompanhar([perfil])).toBe(false);
-    },
-  );
-  it('sem conta não acompanha', () => {
-    expect(new FechamentoPolitica().acompanhar(null)).toBe(false);
-  });
-});
+describe.each(['acompanhar', 'responder'] as const)(
+  'FechamentoPolitica.%s',
+  (acao) => {
+    const pode = doFornecedor(acao);
+    it('gestor do fornecedor ligado a um fornecedor pode', () => {
+      expect(pode(['gestor_fornecedor'])).toBe(true);
+    });
+    it('sem fornecedor ligado não pode', () => {
+      expect(pode(['gestor_fornecedor'], null)).toBe(false);
+    });
+    it.each([['ate'], ['administrador'], ['gestor']] as const)(
+      '%s não pode',
+      (perfil) => {
+        expect(pode([perfil])).toBe(false);
+      },
+    );
+    it('sem conta não pode', () => {
+      expect(new FechamentoPolitica()[acao](null)).toBe(false);
+    });
+  },
+);

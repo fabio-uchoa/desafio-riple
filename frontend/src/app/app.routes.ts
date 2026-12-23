@@ -13,6 +13,7 @@ import { Aprovacao } from './apontamentos/aprovacao/aprovacao';
 
 const consultaOs = [exigePermissao('os:consultar_todas')];
 const gerenciaOs = [exigePermissao('os:gerenciar')];
+const fechaPeriodo = [exigePermissao('periodo:fechar')];
 
 export const routes: Routes = [
   { path: 'entrar', component: Entrar, canActivate: [soVisitante] },
@@ -40,7 +41,12 @@ export const routes: Routes = [
   {
     path: 'fechamento',
     loadComponent: () => import('./fechamento/fechamento').then((m) => m.Fechamento),
-    canActivate: [exigePermissao('periodo:fechar')],
+    canActivate: fechaPeriodo,
+  },
+  {
+    path: 'fechamento/:periodoId/os/:osId',
+    loadComponent: () => import('./documentos/documentos-da-os').then((m) => m.DocumentosDaOs),
+    canActivate: fechaPeriodo,
   },
   {
     path: 'fornecedor',

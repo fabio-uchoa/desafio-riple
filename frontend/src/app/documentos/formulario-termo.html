@@ -1,0 +1,126 @@
+<form class="termo" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+  <div class="termo__campos">
+    <div class="campo">
+      <label class="campo__rotulo" for="termo-tipo">Aceite</label>
+      <select id="termo-tipo" class="campo__controle" formControlName="tipo">
+        <option value="total">Total</option>
+        <option value="parcial">Parcial</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label class="campo__rotulo" for="termo-entrega">Data de entrega</label>
+      <input
+        type="date"
+        id="termo-entrega"
+        class="campo__controle"
+        formControlName="dataEntrega"
+        required
+        [attr.aria-invalid]="erroDe('dataEntrega') ? 'true' : null"
+        [attr.aria-describedby]="descricao('dataEntrega')"
+      />
+      @if (erroDe('dataEntrega'); as msg) {
+        <p class="campo__erro" id="erro-termo-dataEntrega">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo">
+      <label class="campo__rotulo" for="termo-emissao">Data de emissão</label>
+      <input
+        type="date"
+        id="termo-emissao"
+        class="campo__controle"
+        formControlName="dataEmissao"
+        required
+        [attr.aria-invalid]="erroDe('dataEmissao') ? 'true' : null"
+        [attr.aria-describedby]="descricao('dataEmissao')"
+      />
+      @if (erroDe('dataEmissao'); as msg) {
+        <p class="campo__erro" id="erro-termo-dataEmissao">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo">
+      <label class="campo__rotulo" for="termo-local">Local</label>
+      <input
+        type="text"
+        autocomplete="off"
+        id="termo-local"
+        class="campo__controle"
+        formControlName="local"
+        required
+        [attr.aria-invalid]="erroDe('local') ? 'true' : null"
+        [attr.aria-describedby]="descricao('local')"
+      />
+      @if (erroDe('local'); as msg) {
+        <p class="campo__erro" id="erro-termo-local">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo termo__largo">
+      <label class="campo__rotulo" for="termo-objeto">Objeto dos serviços</label>
+      <textarea
+        rows="3"
+        id="termo-objeto"
+        class="campo__controle"
+        formControlName="objeto"
+        required
+        [attr.aria-invalid]="erroDe('objeto') ? 'true' : null"
+        [attr.aria-describedby]="descricao('objeto')"
+      ></textarea>
+      @if (erroDe('objeto'); as msg) {
+        <p class="campo__erro" id="erro-termo-objeto">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo termo__largo">
+      <label class="campo__rotulo" for="termo-entregas">Entregas</label>
+      <textarea
+        rows="3"
+        id="termo-entregas"
+        class="campo__controle"
+        formControlName="entregas"
+        required
+        [attr.aria-invalid]="erroDe('entregas') ? 'true' : null"
+        [attr.aria-describedby]="descricao('entregas')"
+      ></textarea>
+      @if (erroDe('entregas'); as msg) {
+        <p class="campo__erro" id="erro-termo-entregas">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo termo__atraso">
+      <label class="campo__rotulo" for="termo-atraso">Índice de atraso (%)</label>
+      <input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        id="termo-atraso"
+        class="campo__controle"
+        formControlName="indiceAtraso"
+        [attr.aria-invalid]="erroDe('indiceAtraso') ? 'true' : null"
+        [attr.aria-describedby]="descricao('indiceAtraso', 'ajuda-termo-atraso')"
+      />
+      <p class="campo__ajuda" id="ajuda-termo-atraso">
+        Vazio, se não houve atraso. Sai no documento e não muda o valor.
+      </p>
+      @if (erroDe('indiceAtraso'); as msg) {
+        <p class="campo__erro" id="erro-termo-indiceAtraso">{{ msg }}</p>
+      }
+    </div>
+  </div>
+  @if (erroServidor(); as mensagem) {
+    <div class="alerta alerta--erro termo__erro" role="alert" tabindex="-1">
+      <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    </div>
+  }
+  <div class="termo__acoes">
+    <button
+      type="submit"
+      class="botao botao--principal"
+      [disabled]="salvando()"
+      [attr.aria-busy]="salvando() ? 'true' : null"
+    >
+      {{ dados().termo ? 'Salvar correção' : 'Emitir termo' }}
+    </button>
+    @if (dados().termo) {
+      <button type="button" class="botao" [disabled]="salvando()" (click)="cancelado.emit()">
+        Cancelar
+      </button>
+    }
+  </div>
+</form>

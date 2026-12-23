@@ -1,4 +1,4 @@
-// A OS vista por quem lança horas nela. O título, a folha e a tabela vêm de src/styles.
+// A OS vista por quem lança horas nela. O título, a ficha, a folha e a tabela vêm de src/styles.
 :host {
   display: block;
 }
@@ -15,28 +15,6 @@
     font-stretch: var(--largura-normal);
     line-height: 1.2;
     letter-spacing: 0;
-  }
-}
-
-.ficha {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: var(--esp-4) var(--esp-6);
-  margin-top: var(--esp-6);
-
-  dt {
-    font-size: var(--fonte-xs);
-    color: var(--cor-texto-2);
-  }
-
-  dd {
-    font-weight: var(--peso-medio);
-  }
-
-  small {
-    display: block;
-    font-weight: var(--peso-texto);
-    color: var(--cor-texto-2);
   }
 }
 

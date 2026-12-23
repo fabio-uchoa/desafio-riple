@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { abrirSessao } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { inserirApontamento } from './helpers/apontamentos.js';
 import { PapeisDeExemplo1766440000000 } from '../src/database/migrations/1766440000000-papeis-de-exemplo.js';
@@ -304,6 +305,131 @@ describe('Migration da cadeia (e2e)', () => {
         await fechamento(p, gestor);
         await expect(fechamento(p, gestor)).rejects.toMatchObject({
           code: '23505',
+        });
+      });
+
+      describe('documentos', () => {
+        let gestor: string;
+        let conta: string;
+        let f: string;
+        const RESPONDIDO = '2026-03-22T12:00:00Z';
+
+        beforeEach(async () => {
+          gestor = (await cenario()).gestor;
+          f = await fechamento(
+            await periodo('2026-02-21', '2026-03-20'),
+            gestor,
+          );
+          conta = (await abrirSessao(ds, ['gestor_fornecedor'])).usuarioId;
+        });
+
+        const inserir = (tabela: string, linha: Record<string, unknown>) => {
+          const nomes = Object.keys(linha);
+          return ds.query(
+            `INSERT INTO ${tabela} (${nomes.join(', ')})
+             VALUES (${nomes.map((_, i) => `$${i + 1}`).join(', ')})`,
+            Object.values(linha),
+          );
+        };
+        /** As recusas do banco, uma mudança por vez, e depois a linha que vale, uma por fechamento. */
+        async function conferir(
+          tabela: string,
+          linha: Record<string, unknown>,
+          invalidas: Record<string, unknown>[],
+          valida: Record<string, unknown>,
+        ) {
+          for (const mudanca of invalidas) {
+            await expect(
+              inserir(tabela, { ...linha, ...mudanca }),
+              JSON.stringify(mudanca),
+            ).rejects.toMatchObject({ code: '23514' });
+          }
+          await inserir(tabela, { ...linha, ...valida });
+          await expect(inserir(tabela, linha)).rejects.toMatchObject({
+            code: '23505',
+          });
+        }
+        /** A resposta vem inteira, e o motivo só acompanha a rejeição. */
+        const respostas = (quem: string) => {
+          const respondida = {
+            respondido_por: quem,
+            respondido_em: RESPONDIDO,
+          };
+          return {
+            invalidas: [
+              { aprovado: true },
+              respondida,
+              { motivo: 'Faltam horas.' },
+              { ...respondida, aprovado: false },
+              { ...respondida, aprovado: false, motivo: '  ' },
+              { ...respondida, aprovado: true, motivo: 'Tudo certo.' },
+            ],
+            valida: { ...respondida, aprovado: false, motivo: 'Faltam horas.' },
+          };
+        };
+
+        it('o relatório de horas é um por fechamento, com a resposta inteira', async () => {
+          const { invalidas, valida } = respostas(conta);
+          await conferir(
+            'relatorios_horas',
+            {
+              fechamento_id: f,
+              identificacao: '{}',
+              disponibilizado_por: gestor,
+            },
+            invalidas,
+            valida,
+          );
+        });
+
+        it('o RST é um por fechamento, com arquivo e com a resposta inteira', async () => {
+          const { invalidas, valida } = respostas(gestor);
+          await conferir(
+            'relatorios_servicos',
+            {
+              fechamento_id: f,
+              arquivo: 'RST.pdf',
+              conteudo: Buffer.from('%PDF-'),
+              enviado_por: conta,
+            },
+            [
+              ...invalidas,
+              { arquivo: ' ' },
+              { arquivo: 'x'.repeat(201) },
+              { conteudo: Buffer.alloc(0) },
+              { conteudo: Buffer.alloc(10 * 1024 * 1024 + 1) },
+            ],
+            valida,
+          );
+        });
+
+        it('o termo é um por fechamento, e a assinatura tem quem e quando', async () => {
+          await conferir(
+            'termos_aceite',
+            {
+              fechamento_id: f,
+              versao: 1,
+              identificacao: '{}',
+              tipo: 'total',
+              data_emissao: '2026-03-21',
+              data_entrega: '2026-03-20',
+              objeto: 'Objeto com vinte caracteres.',
+              entregas: 'Entregas com vinte caracteres.',
+              local: 'São Paulo',
+              emitido_por: gestor,
+            },
+            [
+              { versao: 0 },
+              { tipo: 'provisorio' },
+              { objeto: `${'x'.repeat(19)}     ` },
+              { entregas: 'curto' },
+              { indice_atraso: 100.01 },
+              { local: ' ' },
+              { assinado_em: RESPONDIDO },
+              { assinado_por: gestor },
+            ],
+            { indice_atraso: 100 },
+          );
         });
       });
 

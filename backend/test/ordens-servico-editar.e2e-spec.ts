@@ -473,6 +473,27 @@ describe('Editar OS e mudar situação (e2e)', () => {
     await estadoIntacto();
   });
 
+  it('fechada sem hora nenhuma, a OS só muda de contrato, projeto ou ESP depois de reaberta', async () => {
+    await ds.query(
+      `INSERT INTO fechamentos (os_id, periodo_id, minutos, valor, fechado_por)
+       SELECT $1, id, 0, 0, $2 FROM periodos ORDER BY fim LIMIT 1`,
+      [osId, ids.ana],
+    );
+    const res = await put(osId, base({ espId: ids.esp2 })).expect(422);
+    expect(res.body).toEqual({
+      codigo: 'OS_NAO_EDITAVEL',
+      mensagem:
+        'Contrato, projeto e ESP não podem mudar em OS que tem período fechado.',
+    });
+    await estadoIntacto();
+    await ds.query(
+      `UPDATE fechamentos SET reaberto_por = $1, reaberto_em = now(),
+              justificativa_reabertura = 'A OS foi cadastrada no projeto errado.'`,
+      [ids.ana],
+    );
+    await put(osId, base({ espId: ids.esp2 })).expect(200);
+  });
+
   it('só com recusado e ninguém alocado, a ESP pode mudar', async () => {
     await lancamento('Desenvolvedor', 60, 'recusado');
     await put(osId, base({ espId: ids.esp2 })).expect(200);

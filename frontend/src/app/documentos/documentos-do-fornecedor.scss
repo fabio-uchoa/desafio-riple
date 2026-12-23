@@ -1,0 +1,52 @@
+// Os três documentos da OS fechada, um embaixo do outro, cada um com o que dá para fazer nele.
+:host {
+  display: block;
+  max-width: 44rem;
+}
+
+.documento {
+  display: grid;
+  justify-items: start;
+  gap: var(--esp-3);
+  padding: var(--esp-3) 0;
+
+  & + & {
+    border-top: 1px solid var(--cor-fio);
+  }
+}
+
+.documento__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  width: 100%;
+}
+
+.documento__texto {
+  flex: 1 1 18rem;
+  min-width: 0;
+  // O nome do arquivo e o motivo são da pessoa: uma palavra comprida quebra, e as linhas ficam.
+  overflow-wrap: anywhere;
+
+  p + p {
+    color: var(--cor-texto-2);
+    white-space: pre-line;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cor-acao);
+    outline-offset: 2px;
+  }
+}
+
+app-validar-documento {
+  width: 100%;
+}
+
+.envio {
+  display: grid;
+  gap: var(--esp-3);
+  width: 100%;
+}

@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { Arquivo, pedirArquivo } from '../arquivo';
+import { SituacaoDosDocumentos } from '../documentos/documentos.api';
 import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
 
 export interface Periodo {
@@ -24,7 +26,7 @@ export interface OsNoPeriodo {
   minutos: number;
   valor: string;
   /** Quem fechou e o dia, `YYYY-MM-DD`; nulo na OS aberta. */
-  fechamento: { id: string; por: string; em: string } | null;
+  fechamento: { id: string; por: string; em: string; documentos: SituacaoDosDocumentos } | null;
   /** Só na OS aberta: quem a reabriu por último neste período. */
   reabertura: { por: string; em: string } | null;
 }
@@ -73,6 +75,7 @@ export interface DetalheDaOs {
     reabertoPor: string;
     reabertoEm: string;
     justificativa: string;
+    documentos: SituacaoDosDocumentos;
   }[];
 }
 
@@ -90,8 +93,8 @@ export class FechamentoApi {
   }
 
   /** As OS fechadas do período, um item por linha. */
-  exportar(periodoId: string): Observable<Blob> {
-    return this.http.get(`${this.base}/${periodoId}/csv`, { responseType: 'blob' });
+  exportar(periodoId: string): Observable<Arquivo> {
+    return pedirArquivo(this.http, `${this.base}/${periodoId}/csv`);
   }
 
   /** Vai com os totais que a tela mostrou: se mudaram, o servidor não fecha (422). */

@@ -2,11 +2,16 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ARVORE } from '../apontamentos/alcance.js';
 import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
+import {
+  DOCUMENTOS,
+  type SituacaoDosDocumentos,
+} from '../documentos/situacao.js';
 import { exigirJustificativa } from '../erros/justificativa.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
 import { csvDoFechamento, type LinhaExportada } from './csv.js';
 import type { EntradaReabrir, TotaisVistos } from './dto.js';
+import { dia } from './instantes.js';
 import {
   consolidar,
   nomeDoPeriodo,
@@ -35,7 +40,12 @@ export interface OsNoPeriodo {
   minutos: number;
   valor: string;
   /** `em` é a data em São Paulo, AAAA-MM-DD. */
-  fechamento: { id: string; por: string; em: string } | null;
+  fechamento: {
+    id: string;
+    por: string;
+    em: string;
+    documentos: SituacaoDosDocumentos;
+  } | null;
   /** Só na OS aberta: a última vez que ela foi reaberta neste período. */
   reabertura: { por: string; em: string } | null;
 }
@@ -74,6 +84,8 @@ export interface DetalheDaOs {
     reabertoPor: string;
     reabertoEm: string;
     justificativa: string;
+    /** Até onde os documentos deste fechamento chegaram. */
+    documentos: SituacaoDosDocumentos;
   }[];
 }
 
@@ -91,7 +103,7 @@ const doGestor = (g: PessoaAgindo): Alcance => ({
   id: g.unidadeId,
 });
 
-interface Alvo {
+export interface Alvo {
   numero: string;
   situacao: SituacaoOs;
   fim: string;
@@ -100,10 +112,6 @@ interface Alvo {
   alcanca: boolean;
   fechamentoId: string | null;
 }
-
-/** O dia de um instante em São Paulo, AAAA-MM-DD. */
-const dia = (coluna: string): string =>
-  `to_char(${coluna} AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD')`;
 
 const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
 
@@ -135,6 +143,10 @@ const PENDENTES = `(SELECT count(*)::int
                WHERE ${NO_PERIODO} AND a.situacao = 'pendente')`;
 
 const VIGENCIA_ALCANCA = `(o.vigencia_inicio <= p.fim AND o.vigencia_fim >= p.inicio)`;
+
+/** Segura a OS até o fim da transação: fechar, reabrir e cada passo dos documentos esperam a vez. */
+export const travarOs = (m: EntityManager, osId: string): Promise<unknown> =>
+  m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [osId]);
 
 @Injectable()
 export class FechamentoService {
@@ -180,7 +192,8 @@ export class FechamentoService {
               COALESCE(f.minutos, t.minutos) AS minutos,
               COALESCE(f.valor, t.valor)::text AS valor,
               CASE WHEN f.id IS NOT NULL THEN json_build_object(
-                'id', f.id, 'por', quem.nome, 'em', ${dia('f.fechado_em')})
+                'id', f.id, 'por', quem.nome, 'em', ${dia('f.fechado_em')},
+                'documentos', ${DOCUMENTOS})
               END AS fechamento,
               CASE WHEN f.id IS NULL THEN (
                 SELECT json_build_object('por', pe.nome, 'em', ${dia('r.reaberto_em')})
@@ -257,7 +270,7 @@ export class FechamentoService {
       `SELECT f.id, f.minutos, f.valor::text AS valor,
               quem.nome AS "fechadoPor", ${dia('f.fechado_em')} AS "fechadoEm",
               r.nome AS "reabertoPor", ${dia('f.reaberto_em')} AS "reabertoEm",
-              f.justificativa_reabertura AS justificativa
+              f.justificativa_reabertura AS justificativa, ${DOCUMENTOS} AS documentos
          FROM fechamentos f
          JOIN pessoas quem ON quem.id = f.fechado_por
          JOIN pessoas r ON r.id = f.reaberto_por
@@ -316,9 +329,7 @@ export class FechamentoService {
     visto: TotaisVistos,
   ): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      await m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [
-        osId,
-      ]);
+      await travarOs(m, osId);
       const alvo = await this.alvo(m, g, periodoId, osId);
       const nome = nomeDoPeriodo(alvo.fim);
       if (alvo.futuro) {
@@ -409,9 +420,7 @@ export class FechamentoService {
     { fechamentoId, justificativa }: EntradaReabrir,
   ): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      await m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [
-        osId,
-      ]);
+      await travarOs(m, osId);
       const alvo = await this.alvo(m, g, periodoId, osId);
       const motivo = exigirJustificativa(
         justificativa,
@@ -446,7 +455,7 @@ export class FechamentoService {
   }
 
   /** A OS e o período, se a OS está na unidade do gestor ou abaixo dela. Não trava nada. */
-  private async alvo(
+  async alvo(
     m: EntityManager,
     g: PessoaAgindo,
     periodoId: string,

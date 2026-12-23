@@ -22,6 +22,16 @@
   }
 }
 
+// A pergunta com o que acontece depois embaixo, em peso normal.
+.confirmacao__pergunta {
+  flex: 1 1 24rem;
+}
+
+.confirmacao .confirmacao__aviso {
+  margin-top: var(--esp-1);
+  font-weight: var(--peso-texto);
+}
+
 // Ação destrutiva (cancelar a OS, remover item): contorno vermelho.
 .confirmacao--perigo {
   border-color: var(--cor-critico);

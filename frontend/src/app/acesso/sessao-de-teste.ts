@@ -34,7 +34,7 @@ export const FORNECEDOR: Conta = {
   nome: 'Conta do Fornecedor',
   email: 'fornecedor@exemplo.test',
   perfis: ['gestor_fornecedor'],
-  permissoes: ['periodo:consultar_fornecedor'],
+  permissoes: ['periodo:consultar_fornecedor', 'documento:responder'],
   unidade: null,
 };
 

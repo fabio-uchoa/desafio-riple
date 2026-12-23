@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { SituacaoDosDocumentos } from '../documentos/documentos.api';
 import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
 import { Periodo } from './fechamento.api';
 import { ItemDoPeriodo } from './itens-do-periodo';
@@ -17,6 +18,8 @@ export interface OsDoFornecedor {
   /** `YYYY-MM-DD`. */
   fechadaEm: string | null;
   reabertaEm: string | null;
+  /** Os documentos do fechamento em vigor; nulo até a OS fechar. */
+  documentos: SituacaoDosDocumentos | null;
 }
 
 export interface PainelDoFornecedor {
@@ -47,6 +50,10 @@ export class FornecedorApi {
   }
 
   detalhe(periodoId: string, osId: string): Observable<{ itens: ItemDoPeriodo[] }> {
-    return this.http.get<{ itens: ItemDoPeriodo[] }>(`${this.base}/${periodoId}/ordens/${osId}`);
+    return this.http.get<{ itens: ItemDoPeriodo[] }>(this.rota(periodoId, osId));
+  }
+
+  rota(periodoId: string, osId: string): string {
+    return `${this.base}/${periodoId}/ordens/${osId}`;
   }
 }

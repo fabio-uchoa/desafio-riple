@@ -8,7 +8,12 @@
   @if (opcoes().length > 0) {
     <label class="fechamento__periodo">
       <span>Período</span>
-      <select id="periodo" class="seletor" (change)="endereco.escolher($event)">
+      <select
+        id="periodo"
+        class="seletor"
+        [disabled]="enviando()"
+        (change)="endereco.escolher($event)"
+      >
         @for (p of opcoes(); track p.id) {
           <option [value]="p.id" [selected]="p.id === (endereco.pedido() ?? painel()?.periodo?.id)">
             {{ p.rotulo }}
@@ -18,6 +23,12 @@
     </label>
   }
 </div>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro fechamento__erro" role="alert" tabindex="-1">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
 
 @if (erro(); as mensagem) {
   <div class="alerta alerta--erro" role="alert">
@@ -46,7 +57,7 @@
     </div>
   }
   <section class="folha" aria-labelledby="titulo-periodos">
-    <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+    <table class="tabela tabela--empilhada-cedo fechamento__tabela" role="table">
       <caption class="visualmente-oculto">
         Ordens de serviço do período com lançamentos aguardando decisão, horas aprovadas, valor e
         situação
@@ -71,7 +82,13 @@
       </thead>
       <tbody role="rowgroup">
         @for (l of linhas(); track l.id) {
-          <tr class="linha-os" [class.linha-os--aberta]="detalhando() === l.id" role="row">
+          <tr
+            class="linha-os"
+            [class.linha-os--aberta]="
+              detalhando() === l.id || (l.documentos && documentando() === l.id)
+            "
+            role="row"
+          >
             <td role="cell" data-rotulo="OS">
               <span>
                 <span class="numero-estreito fechamento__numero">{{
@@ -103,9 +120,14 @@
                 @if (l.quando) {
                   &ngsp;<small>{{ l.quando }}</small>
                 }
+                @if (l.andamento; as andamento) {
+                  &ngsp;<small [class.fechamento__atencao]="andamento.vez">{{
+                    andamento.texto
+                  }}</small>
+                }
               </span>
             </td>
-            <!-- Sem data-rotulo: no celular o botão diz o que faz. -->
+            <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
             <td role="cell" class="fechamento__acoes">
               <div class="fechamento__botoes">
                 <button
@@ -116,6 +138,17 @@
                 >
                   Detalhar<span class="visualmente-oculto"> a OS {{ l.numero }}</span>
                 </button>
+                @if (l.documentos) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [disabled]="enviando()"
+                    [attr.aria-expanded]="documentando() === l.id"
+                    (click)="alternarDocumentos(l.id)"
+                  >
+                    Documentos<span class="visualmente-oculto"> da OS {{ l.numero }}</span>
+                  </button>
+                }
               </div>
             </td>
           </tr>
@@ -136,6 +169,21 @@
                 } @else {
                   <p aria-busy="true">Carregando...</p>
                 }
+              </td>
+            </tr>
+          }
+          @if (l.documentos && documentando() === l.id) {
+            <tr class="linha-detalhe" role="row">
+              <td colspan="6" role="cell">
+                <app-documentos-do-fornecedor
+                  [documentos]="l.documentos"
+                  [rota]="l.rota"
+                  [podeResponder]="podeResponder()"
+                  [enviando]="enviando()"
+                  (respondido)="responder(l.rota, $event)"
+                  (arquivoEscolhido)="enviarRst(l.rota, $event)"
+                  (erro)="mostrarErro($event)"
+                />
               </td>
             </tr>
           }

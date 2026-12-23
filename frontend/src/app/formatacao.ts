@@ -81,6 +81,15 @@ export function formatarData(data: string): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : data;
 }
 
+const KB = 1024;
+const MB = KB * 1024;
+
+/** Tamanho de um arquivo: "120 KB" ou "1,5 MB". */
+export function formatarTamanho(bytes: number): string {
+  if (bytes < MB) return `${Math.max(1, Math.round(bytes / KB))} KB`;
+  return `${(bytes / MB).toFixed(1).replace('.', ',')} MB`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Minutos de lançamento: a API guarda o lançamento em minutos inteiros; a tela fala em H:MM.
 // ---------------------------------------------------------------------------------------------

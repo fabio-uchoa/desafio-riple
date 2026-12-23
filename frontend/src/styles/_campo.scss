@@ -90,6 +90,43 @@ textarea.campo__controle {
   text-align: right;
 }
 
+// Arquivo: o controle do navegador, com o botão dele no desenho do compacto.
+.campo__arquivo {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--fonte-md);
+
+  &::file-selector-button {
+    height: var(--altura-controle-compacto);
+    margin-right: var(--esp-3);
+    padding: 0 0.8125rem;
+    border: 1px solid var(--cor-botao-borda);
+    border-radius: var(--raio-controle);
+    background: var(--cor-folha);
+    color: var(--cor-texto);
+    font: inherit;
+    font-weight: 560;
+    cursor: pointer;
+  }
+
+  &:hover:not(:disabled)::file-selector-button {
+    background: var(--cor-botao-hover);
+    border-color: var(--cor-botao-borda-hover);
+  }
+
+  &[aria-invalid='true']::file-selector-button {
+    border-color: var(--cor-critico);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+
+    &::file-selector-button {
+      cursor: not-allowed;
+    }
+  }
+}
+
 .campo__ajuda {
   font-size: var(--fonte-xs);
   color: var(--cor-texto-2);

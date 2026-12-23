@@ -8,5 +8,6 @@ import { FornecedorService } from './fornecedor.service.js';
 @Module({
   controllers: [FechamentoController, FornecedorController],
   providers: [FechamentoPolitica, FechamentoService, FornecedorService],
+  exports: [FechamentoPolitica, FechamentoService, FornecedorService],
 })
 export class FechamentoModule {}
