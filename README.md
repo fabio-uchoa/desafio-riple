@@ -212,11 +212,11 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `GET /api/fechamento/:periodoId/ordens/:osId/documentos` | Os dados da OS fechada, o termo emitido (ou `null`) e a sugestão que preenche o formulário. OS aberta responde `FE_NAO_FECHADO` (`periodo:fechar`) |
 | `GET /api/fechamento/:periodoId/ordens/:osId/relatorio-de-horas` | O relatório de horas em PDF (`periodo:fechar`) |
 | `GET /api/fechamento/:periodoId/ordens/:osId/termo` | O termo de aceite em PDF. Sem termo, responde `TA_NAO_EMITIDO` (`periodo:fechar`) |
-| `PUT /api/fechamento/:periodoId/ordens/:osId/termo` | Emite ou corrige o termo, com o `fechamentoId` e a `versao` que a tela mostrou (0 quando ainda não há termo). Responde `FE_ALTERADO_AGORA` ou `TA_ALTERADO_AGORA` se algum mudou, `TA_RECEBIDO` se o fornecedor já confirmou e `TA_TEXTO_CURTO` se o objeto ou as entregas têm menos de 20 caracteres (`periodo:fechar`) |
+| `PUT /api/fechamento/:periodoId/ordens/:osId/termo` | Emite ou corrige o termo, com o `fechamentoId` e a `versao` que a tela mostrou (0 quando ainda não há termo). Responde `FE_ALTERADO_AGORA` ou `TA_ALTERADO_AGORA` se algum mudou, `TA_RECEBIDO` se o fornecedor já confirmou, `TA_TEXTO_CURTO` se o objeto ou as entregas têm menos de 20 caracteres e `TA_SIMBOLO` se algum texto tem um símbolo que o PDF não mostra (`periodo:fechar`) |
 | `GET /api/fornecedor/periodos?periodo=<id>` | Os períodos que já começaram e as OS dos contratos do fornecedor da conta, com pendentes e minutos aprovados. `valor` é nulo até a OS fechar (`periodo:consultar_fornecedor`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId` | Horas por item e por pessoa e, depois de fechada, o valor. OS de outro fornecedor responde 404 (`periodo:consultar_fornecedor`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas` e `.../termo` | Os mesmos PDFs que o gestor baixa (`periodo:consultar_fornecedor`) |
-| `PUT /api/fornecedor/periodos/:periodoId/ordens/:osId/termo/recebimento` | Confirma o recebimento da `{ versao }` que o fornecedor viu. Se o gestor corrigiu depois, responde `TA_ALTERADO_AGORA` (`termo:receber`) |
+| `PUT /api/fornecedor/periodos/:periodoId/ordens/:osId/termo/recebimento` | Confirma o recebimento da `{ versao }` que o fornecedor viu. Se o gestor emitiu outra versão depois, responde `TA_ALTERADO_AGORA` (`termo:receber`) |
 | `DELETE /api/fornecedor/periodos/:periodoId/ordens/:osId/termo/recebimento` | Desfaz a confirmação (`termo:receber`) |
 
 As rotas de consulta de OS, de apontamento, de aprovação, de fechamento e dos documentos pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor; `os:consultar_alocadas` é só do ATE. `apontamento:lancar` é só do ATE e `apontamento:aprovar` e `periodo:fechar` são só do gestor, e `periodo:consultar_fornecedor` e `termo:receber` são só do gestor do fornecedor; o administrador não tem nenhuma dessas cinco, porque a conta dele não está ligada a pessoa, unidade nem fornecedor. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
@@ -236,7 +236,7 @@ Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de 
 
 - `backend/.npmrc` liga `legacy-peer-deps`: sem isso, o `npm install` do NestJS 12 falha com o npm 10 ("Cannot read properties of null (reading 'edgesOut')").
 - O módulo de telemetria externa que o gerador do NestJS inclui (`@nestjs/observe`) foi removido: ele envia dados para um serviço de fora.
-- Os PDFs são montados na API com o `pdfmake`, a cada download. O arquivo sai igual em qualquer computador ou celular, com a fonte dentro dele, sem precisar de um navegador no servidor. O gerador só lê as fontes do próprio pacote: não abre outro arquivo nem endereço da internet.
+- Os PDFs são montados na API com o `pdfmake`, a cada download. O arquivo sai igual em qualquer computador ou celular, com a fonte dentro dele, sem precisar de um navegador no servidor. O gerador só lê as fontes do próprio pacote: não abre outro arquivo nem endereço da internet. O `fontkit`, que já vem com ele, diz se a fonte tem cada símbolo escrito no termo.
 - O schema do banco é controlado por migrations (`synchronize: false`), em `backend/src/database/migrations/`.
 
 ## Documentação do desafio

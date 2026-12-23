@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { Injectable } from '@nestjs/common';
+import { openSync, type Font } from 'fontkit';
 import pdfmake from 'pdfmake';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces.js';
 
@@ -20,6 +21,14 @@ pdfmake.setFonts({ Roboto: ROBOTO });
 // Só as fontes entram: nem endereço da internet, nem outro arquivo do servidor.
 pdfmake.setUrlAccessPolicy(() => false);
 pdfmake.setLocalAccessPolicy((caminho) => FONTES.has(caminho));
+
+const letra = openSync(ROBOTO.normal) as Font;
+
+/** O primeiro símbolo do texto que a letra não tem: no PDF, ele sairia como um quadrado. */
+export const simboloSemDesenho = (texto: string): string | undefined =>
+  Array.from(texto).find(
+    (c) => c !== '\n' && !letra.hasGlyphForCodePoint(c.codePointAt(0)!),
+  );
 
 @Injectable()
 export class GeradorDePdf {

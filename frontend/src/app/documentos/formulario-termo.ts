@@ -155,11 +155,11 @@ export class FormularioTermo implements OnInit {
       .subscribe({
         next: () => this.salvo.emit(),
         error: (e: unknown) => {
+          this.salvando.set(false);
           if (DESATUALIZADO.has(codigoDeErro(e) ?? '')) {
             this.desatualizado.emit(e);
             return;
           }
-          this.salvando.set(false);
           this.erroServidor.set(mensagemDeErro(e));
           this.focar('.termo__erro');
         },

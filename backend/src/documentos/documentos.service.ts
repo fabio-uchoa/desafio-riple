@@ -21,7 +21,7 @@ import {
   type Identificacao,
   type Termo,
 } from './modelos.js';
-import { GeradorDePdf } from './pdf.js';
+import { GeradorDePdf, simboloSemDesenho } from './pdf.js';
 
 export interface DocumentosDaOs extends DadosDoPeriodo {
   termo: Termo | null;
@@ -81,12 +81,7 @@ export class DocumentosService {
     osId: string,
   ): Promise<string> {
     const o = await this.fornecedor.ordem(fornecedorId, periodoId, osId);
-    if (!o.fechamento) {
-      throw new ErroRegra(
-        'FE_NAO_FECHADO',
-        `A OS ${o.os.numero} não está fechada neste período.`,
-      );
-    }
+    if (!o.fechamento) throw naoFechada(o.os.numero);
     return o.fechamento.id;
   }
 
@@ -145,7 +140,8 @@ export class DocumentosService {
 
   /**
    * Emite o termo do fechamento em vigor ou corrige o que já existe (RN-47), com os dados que a
-   * OS tem agora. Depois que o fornecedor confirma o recebimento, o termo não muda mais (DN-43).
+   * OS tem agora. Depois que o fornecedor confirma o recebimento, o termo não muda mais (DN-43). A
+   * versão conta por OS e período: fechada de novo, a OS não repete o número de um termo antigo.
    */
   emitir(
     g: PessoaAgindo,
@@ -182,6 +178,7 @@ export class DocumentosService {
       }
       const objeto = exigirTexto(entrada.objeto, 'O objeto dos serviços');
       const entregas = exigirTexto(entrada.entregas, 'O texto das entregas');
+      exigirDesenho(entrada.local, 'O local');
       const d = await this.dados(fechamentoId, m);
       const identificacao: Identificacao = {
         os: d.os,
@@ -193,17 +190,20 @@ export class DocumentosService {
         processoSei: d.processoSei,
       };
       const [{ versao }]: { versao: number }[] = await m.query(
-        `INSERT INTO termos_aceite AS t
-           (fechamento_id, tipo, data_emissao, data_entrega, objeto, entregas,
+        `INSERT INTO termos_aceite
+           (versao, fechamento_id, tipo, data_emissao, data_entrega, objeto, entregas,
             indice_atraso, local, emitido_por, identificacao)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         VALUES ((SELECT COALESCE(max(t.versao), 0) + 1
+                    FROM termos_aceite t JOIN fechamentos f ON f.id = t.fechamento_id
+                   WHERE f.os_id = $11 AND f.periodo_id = $12),
+                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (fechamento_id) DO UPDATE
-            SET tipo = EXCLUDED.tipo, data_emissao = EXCLUDED.data_emissao,
-                data_entrega = EXCLUDED.data_entrega, objeto = EXCLUDED.objeto,
-                entregas = EXCLUDED.entregas, indice_atraso = EXCLUDED.indice_atraso,
-                local = EXCLUDED.local, emitido_por = EXCLUDED.emitido_por,
-                identificacao = EXCLUDED.identificacao,
-                emitido_em = clock_timestamp(), versao = t.versao + 1
+            SET versao = EXCLUDED.versao, tipo = EXCLUDED.tipo,
+                data_emissao = EXCLUDED.data_emissao, data_entrega = EXCLUDED.data_entrega,
+                objeto = EXCLUDED.objeto, entregas = EXCLUDED.entregas,
+                indice_atraso = EXCLUDED.indice_atraso, local = EXCLUDED.local,
+                emitido_por = EXCLUDED.emitido_por, identificacao = EXCLUDED.identificacao,
+                emitido_em = clock_timestamp()
          RETURNING versao`,
         [
           fechamentoId,
@@ -216,6 +216,8 @@ export class DocumentosService {
           entrada.local,
           g.id,
           identificacao,
+          osId,
+          periodoId,
         ],
       );
       return { versao };
@@ -223,6 +225,7 @@ export class DocumentosService {
   }
 
   // ---- recebimento pelo fornecedor ----
+  // Os dois só gravam no termo em vigor: a OS pode ser reaberta com o pedido já a caminho.
 
   /** RN-48: confirma a versão que o fornecedor viu. Confirmar de novo não troca quem confirmou. */
   async receber(
@@ -231,25 +234,30 @@ export class DocumentosService {
     versao: number,
   ): Promise<void> {
     const [, confirmados]: [unknown, number] = await this.ds.query(
-      `UPDATE termos_aceite
-          SET recebido_por = COALESCE(recebido_por, $3),
-              recebido_em = COALESCE(recebido_em, clock_timestamp())
-        WHERE fechamento_id = $1 AND versao = $2`,
+      `UPDATE termos_aceite t
+          SET recebido_por = COALESCE(t.recebido_por, $3),
+              recebido_em = COALESCE(t.recebido_em, clock_timestamp())
+         FROM fechamentos f
+        WHERE f.id = t.fechamento_id AND f.reaberto_em IS NULL
+          AND f.id = $1 AND t.versao = $2`,
       [fechamentoId, versao, usuario.id],
     );
     if (confirmados > 0) return;
     const { os } = await this.dados(fechamentoId);
-    if (!(await this.termo(fechamentoId))) throw naoEmitido(os.numero);
+    const gravado = await this.termo(fechamentoId);
+    if (!gravado) throw naoEmitido(os.numero);
+    if (gravado.termo.versao === versao) throw naoFechada(os.numero);
     throw new ErroRegra(
       'TA_ALTERADO_AGORA',
-      `O gestor corrigiu o termo da OS ${os.numero} depois que você abriu a tela. O recebimento não foi confirmado: baixe a versão nova.`,
+      `O gestor emitiu outra versão do termo da OS ${os.numero} depois que você abriu a tela. O recebimento não foi confirmado: baixe a versão nova.`,
     );
   }
 
   async desfazerRecebimento(fechamentoId: string): Promise<void> {
     await this.ds.query(
-      `UPDATE termos_aceite SET recebido_por = NULL, recebido_em = NULL
-        WHERE fechamento_id = $1`,
+      `UPDATE termos_aceite t SET recebido_por = NULL, recebido_em = NULL
+         FROM fechamentos f
+        WHERE f.id = t.fechamento_id AND f.reaberto_em IS NULL AND f.id = $1`,
       [fechamentoId],
     );
   }
@@ -328,6 +336,12 @@ function exigirFechada({ numero, fim, fechamentoId }: Alvo): string {
   return fechamentoId;
 }
 
+const naoFechada = (numero: string): ErroRegra =>
+  new ErroRegra(
+    'FE_NAO_FECHADO',
+    `A OS ${numero} não está fechada neste período.`,
+  );
+
 const naoEmitido = (numero: string): ErroRegra =>
   new ErroRegra(
     'TA_NAO_EMITIDO',
@@ -342,7 +356,18 @@ function exigirTexto(texto: string, campo: string): string {
       `${campo} precisa ter pelo menos ${TEXTO_MINIMO} caracteres.`,
     );
   }
+  exigirDesenho(limpo, campo);
   return limpo;
+}
+
+function exigirDesenho(texto: string, campo: string): void {
+  const simbolo = simboloSemDesenho(texto);
+  if (simbolo) {
+    throw new ErroRegra(
+      'TA_SIMBOLO',
+      `${campo} tem o símbolo “${simbolo}”, que o PDF não mostra. Troque por outro.`,
+    );
+  }
 }
 
 /** "relatorio-de-horas-2026-12-os-2-2026.pdf". */

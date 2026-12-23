@@ -286,7 +286,7 @@ describe('PeriodosDoFornecedor', () => {
 
     it('confirma o recebimento da versão que está na tela, e desfaz', async () => {
       await abrir(TERMO);
-      expect(texto(documentos())).toContain('Termo de aceite emitido em 23/12/2026');
+      expect(texto(documentos())).toContain('Termo de aceite versão 2, emitida em 23/12/2026');
       await clicar('Confirmar recebimento');
       expect(el.querySelector<HTMLSelectElement>('#periodo')!.disabled).toBe(true);
       const confirmacao = http.expectOne({ method: 'PUT', url: rotaDoRecebimento });
@@ -310,6 +310,41 @@ describe('PeriodosDoFornecedor', () => {
       expect(texto(documentos())).toContain('Confirmar recebimento');
     });
 
+    it.each([
+      ['Confirmar recebimento', RECEBIDO, 'Desfazer confirmação'],
+      ['Desfazer confirmação', TERMO, 'Confirmar recebimento'],
+    ])(
+      'o duplo clique em "%s" não vale também para o botão que aparece ali',
+      async (_, t, novo) => {
+        await abrir(t);
+        const botao = Array.from(documentos().querySelectorAll('button')).at(-1)!;
+        expect(texto(botao)).toBe(novo);
+        botao.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+        await atualizar();
+        http.expectNone(rotaDoRecebimento);
+      },
+    );
+
+    it('com o detalhe aberto, a lista nova traz também os números novos dele', async () => {
+      const responder = async (minutos: number, valor: string) => {
+        const item = { itemOsId: 'i1', perfil: 'Analista de Sistemas', pessoas: PESSOAS };
+        http
+          .expectOne(rotaDaOs('os2'))
+          .flush({ itens: [{ ...item, minutos, valorUnitario: '100.00', valor }] });
+        await atualizar();
+      };
+      await abrir(TERMO);
+      await clicar('Detalhar', linhas()[0]);
+      await responder(5760, '9600.00');
+      await clicar('Confirmar recebimento');
+      http.expectOne(rotaDoRecebimento).flush(null);
+      await atualizar();
+      pedido().flush(comTermo(RECEBIDO));
+      await atualizar();
+      await responder(5820, '9700.00');
+      expect(texto(el.querySelector('.detalhe__conta'))).toBe('97:00 h × R$ 100,00 = R$ 9.700,00');
+    });
+
     it('se o gestor corrigiu o termo, nada é confirmado e a tela mostra a versão nova', async () => {
       await abrir(TERMO);
       await clicar('Confirmar recebimento');
@@ -325,6 +360,7 @@ describe('PeriodosDoFornecedor', () => {
       await atualizar();
       expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
       expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+      expect(texto(documentos())).toContain('Termo de aceite versão 3,');
       await clicar('Confirmar recebimento');
       expect(el.querySelector('[role="alert"]')).toBeNull();
       const segunda = http.expectOne(rotaDoRecebimento);

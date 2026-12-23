@@ -306,6 +306,23 @@ describe('DocumentosDaOs', () => {
     expect(texto(secao('Termo de aceite'))).toContain('Recebido');
   });
 
+  it('se a OS foi fechada de novo, os números mudam, o texto fica e dá para emitir', async () => {
+    await montar();
+    await preencher({ objeto: 'Manutenção do portal de serviços.' });
+    await clicar('Emitir termo');
+    const mensagem = 'A OS 2/2026 foi fechada de novo depois que você abriu a tela.';
+    envio().flush({ codigo: 'FE_ALTERADO_AGORA', mensagem }, ERRO_422);
+    await assentar();
+    const fechamento = { ...DADOS.fechamento, id: 'f-2', minutos: 5820, valor: '9700.00' };
+    pedido().flush({ ...DADOS, fechamento });
+    await assentar();
+    expect(texto(el.querySelector('[role="alert"]'))).toBe(mensagem);
+    expect(texto(secao('Termo de aceite'))).toContain('97:00 h');
+    expect(campo('objeto').value).toBe('Manutenção do portal de serviços.');
+    await clicar('Emitir termo');
+    expect(envio().request.body).toMatchObject({ fechamentoId: 'f-2' });
+  });
+
   it('se a OS foi reaberta enquanto a página estava aberta, só sobra a explicação', async () => {
     await montar();
     await clicar('Emitir termo');

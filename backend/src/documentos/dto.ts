@@ -2,8 +2,21 @@ import { z } from 'zod';
 import { dataSchema } from '../apontamentos/dto.js';
 
 /**
+ * Texto colado de outro programa pode trazer tabulação, espaço que não quebra, acento separado da
+ * letra e caractere invisível. Aqui ele fica como se tivesse sido digitado.
+ */
+const texto = z.string().transform((colado) =>
+  colado
+    .normalize('NFC')
+    .replace(/\r\n?|[\v\f\u2028\u2029]/g, '\n')
+    .replace(/[\t\p{Zs}]/gu, ' ')
+    .replace(/(?!\n)[\p{Cc}\p{Cf}]/gu, ''),
+);
+
+/**
  * O termo que o gestor emite ou corrige. Horas e valor não entram: vêm do fechamento (RN-47). O
- * mínimo de caracteres do objeto e das entregas é regra (422) e fica no serviço.
+ * mínimo de caracteres do objeto e das entregas e os símbolos que o PDF não tem são regra (422) e
+ * ficam no serviço.
  */
 export const termoSchema = z.object({
   /** O fechamento e a versão do termo que a tela mostrou; 0 quando ainda não havia termo. */
@@ -12,8 +25,8 @@ export const termoSchema = z.object({
   tipo: z.enum(['total', 'parcial']),
   dataEmissao: dataSchema,
   dataEntrega: dataSchema,
-  objeto: z.string().max(2000),
-  entregas: z.string().max(2000),
+  objeto: texto.pipe(z.string().max(2000)),
+  entregas: texto.pipe(z.string().max(2000)),
   indiceAtraso: z
     .string()
     .regex(
@@ -21,7 +34,7 @@ export const termoSchema = z.object({
       'Use de 0 a 100, com até duas casas',
     )
     .nullable(),
-  local: z.string().trim().min(1).max(80),
+  local: texto.pipe(z.string().trim().min(1).max(80)),
 });
 
 export type EntradaTermo = z.infer<typeof termoSchema>;

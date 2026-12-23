@@ -2,6 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { semearComOrdens } from '../src/database/seed.js';
+import type { Usuario } from '../src/acesso/usuarios.repositorio.js';
+import { DocumentosService } from '../src/documentos/documentos.service.js';
 import { GeradorDePdf } from '../src/documentos/pdf.js';
 import {
   abrirSessao,
@@ -333,6 +335,32 @@ describe('Documentos do período (e2e)', () => {
       ]);
     });
 
+    it.each([
+      ['objeto', '→'],
+      ['entregas', '\uF0B7'],
+      ['local', '😀'],
+    ])(
+      'recusa em %s o símbolo "%s", que o PDF não desenha',
+      async (campo, simbolo) => {
+        const id = await fechar();
+        const res = await emitir(id, {
+          [campo]: `Cadastro ${simbolo} consulta do portal`,
+        });
+        expect(recusa(res)).toEqual([422, 'TA_SIMBOLO']);
+        expect(res.body.mensagem).toContain(`“${simbolo}”`);
+      },
+    );
+
+    it('guarda o texto como ele sai no PDF, sem espaço estranho nem caractere invisível', async () => {
+      const id = await fechar();
+      await emitir(id, {
+        entregas:
+          'Telas:\r\n•\tManutenc\u0327a\u0303o do\u00A0portal\u200B de serviços',
+      }).expect(200);
+      const { termo } = (await get(doGestor('documentos')).expect(200)).body;
+      expect(termo.entregas).toBe('Telas:\n• Manutenção do portal de serviços');
+    });
+
     it('só vale para o fechamento que a tela mostrou', async () => {
       const velho = await fechar();
       await reabrir(velho).expect(200);
@@ -447,6 +475,31 @@ describe('Documentos do período (e2e)', () => {
       await emitir(id, { versao: 1, tipo: 'parcial' }).expect(200);
       expect(recusa(await receber(1))).toEqual([422, 'TA_ALTERADO_AGORA']);
       await receber(2).expect(204);
+    });
+
+    it('fechada de novo, a versão continua, e a tela velha não confirma o termo novo', async () => {
+      const velho = await fechar();
+      await emitir(velho).expect(200);
+      await reabrir(velho).expect(200);
+      const { body } = await emitir(await fechar()).expect(200);
+      expect(body).toEqual({ versao: 2 });
+      expect(recusa(await receber(1))).toEqual([422, 'TA_ALTERADO_AGORA']);
+      await receber(2).expect(204);
+    });
+
+    it('se a OS é reaberta no mesmo instante, o termo que deixou de valer não muda', async () => {
+      const documentos = app.get(DocumentosService);
+      const id = await fechar();
+      await emitir(id).expect(200);
+      await receber(1).expect(204);
+      await reabrir(id).expect(200);
+      const [antes] = await ds.query('SELECT * FROM termos_aceite');
+      // O pedido chegou com a OS fechada, e a reabertura terminou antes de ele gravar.
+      await documentos.desfazerRecebimento(id);
+      await expect(
+        documentos.receber({ id: antes.recebido_por } as Usuario, id, 1),
+      ).rejects.toMatchObject({ response: { codigo: 'FE_NAO_FECHADO' } });
+      expect(await ds.query('SELECT * FROM termos_aceite')).toEqual([antes]);
     });
 
     it('recebido, o termo não muda; desfeita a confirmação, volta a mudar', async () => {

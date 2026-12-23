@@ -72,26 +72,31 @@ export class OrdensServicoService {
       // Ordem de travas: OS, ESPs (por id), itens de contrato (por id).
       const os = await travarOs(m, id);
       if (!osEditavel(os.situacao)) throw naoEditavel();
-      // DN-07: quem lançou pode já ter saído (DN-41), então as horas travam por si.
-      const [{ alocadas, horas }]: { alocadas: boolean; horas: boolean }[] =
-        await m.query(
-          `SELECT EXISTS (
-                    SELECT 1 FROM alocacoes a JOIN itens_os io ON io.id = a.item_os_id
-                     WHERE io.os_id = $1) AS alocadas,
-                  EXISTS (
+      // DN-07: quem lançou pode já ter saído (DN-41), e dá para fechar um período sem horas, então
+      // cada um trava por si. Trocar o contrato levaria o termo de aceite a outro fornecedor.
+      const [{ trava }]: { trava: string | null }[] = await m.query(
+        `SELECT CASE
+                  WHEN EXISTS (
                     SELECT 1 FROM consumo_itens_os c JOIN itens_os io ON io.id = c.item_os_id
-                     WHERE io.os_id = $1 AND c.minutos > 0) AS horas`,
-          [id],
-        );
+                     WHERE io.os_id = $1 AND c.minutos > 0) THEN 'já tem horas lançadas'
+                  WHEN EXISTS (
+                    SELECT 1 FROM fechamentos
+                     WHERE os_id = $1 AND reaberto_em IS NULL) THEN 'tem período fechado'
+                  WHEN EXISTS (
+                    SELECT 1 FROM alocacoes a JOIN itens_os io ON io.id = a.item_os_id
+                     WHERE io.os_id = $1) THEN 'já tem pessoas alocadas'
+                END AS trava`,
+        [id],
+      );
       if (
-        (alocadas || horas) &&
+        trava &&
         (os.contrato_id !== entrada.contratoId ||
           os.projeto_id !== entrada.projetoId ||
           os.esp_id !== entrada.espId)
       ) {
         throw new ErroRegra(
           'OS_NAO_EDITAVEL',
-          `Contrato, projeto e ESP não podem mudar em OS que já tem ${horas ? 'horas lançadas' : 'pessoas alocadas'}.`,
+          `Contrato, projeto e ESP não podem mudar em OS que ${trava}.`,
         );
       }
       await preValidar(m, entrada, id);

@@ -33,11 +33,12 @@ O arquivo não é guardado: é montado a cada download, com os dados gravados. S
 - Só a OS fechada no período tem documentos (`FE_NAO_FECHADO`).
 - Um termo por fechamento. O gestor corrige quantas vezes precisar até o fornecedor confirmar o recebimento (`TA_RECEBIDO`).
 - Emitir vale para o fechamento e para a versão do termo que a tela mostrou (`FE_ALTERADO_AGORA`, `TA_ALTERADO_AGORA`), como já é ao fechar e ao aprovar.
-- O fornecedor confirma a versão que viu. Se o gestor corrigiu nesse meio tempo, nada é confirmado.
-- Objeto e entregas têm pelo menos 20 caracteres (`TA_TEXTO_CURTO`).
+- A versão conta por OS e período e continua quando ela é fechada de novo: dois termos nunca têm o mesmo número.
+- O fornecedor confirma a versão que viu. Se o gestor emitiu outra nesse meio tempo, nada é confirmado.
+- Objeto e entregas têm pelo menos 20 caracteres (`TA_TEXTO_CURTO`). Símbolo que a letra do PDF não tem é recusado (`TA_SIMBOLO`): ele sairia como um quadrado.
 - O índice de atraso só aparece no documento. Não desconta do valor.
 - Quem emite é quem assina. A matrícula não entra: o projeto não tem esse dado.
-- O termo sai com o número, o processo SEI e a unidade que a OS tinha na emissão. Editar a OS depois não muda o termo emitido; corrigi-lo traz os dados atuais.
+- O termo sai com o número, o processo SEI e a unidade que a OS tinha na emissão. Editar a OS depois não muda o termo emitido; corrigi-lo traz os dados atuais. Com o período fechado, a OS não troca de contrato, projeto nem ESP (`OS_NAO_EDITAVEL`), mesmo sem horas.
 
 ## Banco (migração `1766480000000`)
 

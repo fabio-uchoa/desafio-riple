@@ -316,6 +316,7 @@ describe('Migration da cadeia (e2e)', () => {
         const termo = (colunas: Record<string, unknown> = {}) => {
           const linha = {
             fechamento_id: f,
+            versao: 1,
             identificacao: '{}',
             tipo: 'total',
             data_emissao: '2026-03-21',
@@ -334,6 +335,7 @@ describe('Migration da cadeia (e2e)', () => {
           );
         };
         for (const invalido of [
+          { versao: 0 },
           { tipo: 'provisorio' },
           { objeto: `${'x'.repeat(19)}     ` },
           { entregas: 'curto' },

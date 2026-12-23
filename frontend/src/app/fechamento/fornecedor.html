@@ -209,7 +209,7 @@
                             type="button"
                             class="botao"
                             [disabled]="enviando()"
-                            (click)="desfazerRecebimento(l.id)"
+                            (click)="desfazerRecebimento($event, l.id)"
                           >
                             Desfazer confirmação
                           </button>
@@ -224,7 +224,7 @@
                             class="botao botao--principal"
                             [disabled]="enviando()"
                             [attr.aria-busy]="enviando() ? 'true' : null"
-                            (click)="confirmarRecebimento(l.id, termo.versao)"
+                            (click)="confirmarRecebimento($event, l.id, termo.versao)"
                           >
                             Confirmar recebimento
                           </button>

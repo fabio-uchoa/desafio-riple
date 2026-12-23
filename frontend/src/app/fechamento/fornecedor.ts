@@ -24,7 +24,7 @@ import { ItemDoPeriodo, ItensDoPeriodo } from './itens-do-periodo';
 
 const exibirTermo = ({ versao, emitidoEm, recebidoPor, recebidoEm }: SituacaoDoTermo) => ({
   versao,
-  emitido: `emitido em ${formatarData(emitidoEm)}`,
+  emitido: `versão ${versao}, emitida em ${formatarData(emitidoEm)}`,
   recebido: recebidoEm && `${recebidoPor} confirmou o recebimento em ${formatarData(recebidoEm)}.`,
   situacao: recebidoEm ? `termo recebido em ${formatarData(recebidoEm)}` : 'termo para confirmar',
 });
@@ -123,6 +123,9 @@ export class PeriodosDoFornecedor {
         this.enviando.set(false);
         this.erro.set(erro);
         if (dados) this.painel.set(dados);
+        // Os números da lista podem ter mudado: o detalhe aberto acompanha.
+        const os = this.detalhando();
+        if (dados?.periodo && os) this.detalhes.next({ periodo: dados.periodo.id, os });
         if (this.focoNaRecarga) this.focarDepois(this.focoNaRecarga);
         this.focoNaRecarga = null;
       });
@@ -183,14 +186,14 @@ export class PeriodosDoFornecedor {
     this.documentando.update((aberta) => (aberta === os ? null : os));
   }
 
-  protected confirmarRecebimento(os: string, versao: number): void {
+  protected confirmarRecebimento(clique: MouseEvent, os: string, versao: number): void {
     const periodo = this.painel()?.periodo;
-    if (periodo) this.enviar(this.api.confirmarRecebimento(periodo.id, os, versao));
+    if (periodo) this.enviar(clique, this.api.confirmarRecebimento(periodo.id, os, versao));
   }
 
-  protected desfazerRecebimento(os: string): void {
+  protected desfazerRecebimento(clique: MouseEvent, os: string): void {
     const periodo = this.painel()?.periodo;
-    if (periodo) this.enviar(this.api.desfazerRecebimento(periodo.id, os));
+    if (periodo) this.enviar(clique, this.api.desfazerRecebimento(periodo.id, os));
   }
 
   protected mostrarErro(mensagem: string | null): void {
@@ -198,8 +201,10 @@ export class PeriodosDoFornecedor {
     if (mensagem) this.focarDepois('.fechamento__erro');
   }
 
-  private enviar(pedido: Observable<void>): void {
-    if (this.enviando()) return;
+  private enviar({ detail }: MouseEvent, pedido: Observable<void>): void {
+    // Confirmar e desfazer aparecem no mesmo lugar: o segundo clique de um duplo clique já cairia
+    // no outro botão.
+    if (this.enviando() || detail > 1) return;
     this.enviando.set(true);
     this.erroAcao.set(null);
     pedido.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
