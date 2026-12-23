@@ -12,6 +12,8 @@ import { semearPeriodos } from './periodos.js';
 const TABELAS = [
   'apontamentos_alteracoes',
   'apontamentos',
+  'relatorios_horas',
+  'relatorios_servicos',
   'termos_aceite',
   'fechamentos_itens',
   'fechamentos',

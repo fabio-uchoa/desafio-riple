@@ -4,6 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import {
+  vistaPeloFornecedor,
+  type SituacaoDosDocumentos,
+} from '../documentos/situacao.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
 import {
   FechamentoService,
@@ -11,7 +15,6 @@ import {
   type ItemNoPeriodo,
   type OsNoPeriodo,
   type PeriodoEscolhido,
-  type SituacaoDoTermo,
 } from './fechamento.service.js';
 import { consolidar } from './regras.js';
 
@@ -27,8 +30,8 @@ export interface OsDoFornecedor {
   /** AAAA-MM-DD, em São Paulo. */
   fechadaEm: string | null;
   reabertaEm: string | null;
-  /** O termo de aceite que o gestor emitiu; nulo até lá. */
-  termo: SituacaoDoTermo | null;
+  /** Nulo até a OS fechar. */
+  documentos: SituacaoDosDocumentos | null;
 }
 
 export interface PainelDoFornecedor extends PeriodoEscolhido {
@@ -58,7 +61,8 @@ const doFornecedor = (id: string): Alcance => ({
 });
 
 /**
- * O que o gestor do fornecedor acompanha: as OS dos contratos do fornecedor dele, só para consulta.
+ * O que o gestor do fornecedor acompanha: as OS dos contratos do fornecedor dele. O que ele faz com
+ * os documentos fica em `documentos/`.
  * As respostas são montadas campo a campo: quem reabriu e a justificativa são assunto do gestor.
  */
 @Injectable()
@@ -154,6 +158,6 @@ function paraFornecedor(o: OsNoPeriodo): OsDoFornecedor {
     valor: o.fechamento ? o.valor : null,
     fechadaEm: o.fechamento?.em ?? null,
     reabertaEm: o.reabertura?.em ?? null,
-    termo: o.fechamento?.termo ?? null,
+    documentos: o.fechamento && vistaPeloFornecedor(o.fechamento.documentos),
   };
 }

@@ -1,24 +1,35 @@
 # Documentos do período: design
 
-Relatório de horas e termo de aceite, em PDF, a partir do período fechado. Escopo escolhido pelo Fabio em 23/12/2026: o gestor gera os dois documentos, e o fornecedor confirma que recebeu o termo. Sem envio ao SEI.
+Relatório de horas, RST e termo de aceite de uma OS fechada. Em 23/12/2026 o Fabio escolheu começar pelos dois PDFs e, no mesmo dia, pediu para seguir o caminho que o Riple tem hoje em OS por horas. Não há envio ao SEI: a assinatura é simulada.
 
-## O que cada um faz
+## O caminho
 
-Ana fechou a OS `2/2026` em dezembro. Na linha da OS aparece "Documentos". Ali ela baixa o relatório de horas, que já está pronto, e preenche o termo de aceite. O formulário vem com o que o sistema já sabe; as horas e o valor são os do fechamento e não se digitam. Emitido, o termo pode ser baixado e corrigido.
+| Etapa | De quem é a vez | O que acontece |
+| --- | --- | --- |
+| Relatório a disponibilizar | Gestor | Com a OS fechada, disponibiliza o relatório de horas ao fornecedor, que antes disso não o vê |
+| Relatório a validar | Fornecedor | Baixa e aprova, ou rejeita com motivo. Rejeitado, volta para o gestor |
+| RST a enviar | Fornecedor | Envia o relatório de serviços técnicos em PDF. Pode substituir até o gestor validar |
+| RST a validar | Gestor | Baixa e aprova, ou rejeita com motivo. Rejeitado, volta para o fornecedor |
+| Termo a emitir | Gestor | Preenche e emite o termo de aceite. As horas e o valor são os do fechamento |
+| Termo a assinar | Gestor | Corrige, se precisar, e assina |
+| Concluído | Ninguém | O fornecedor passa a ver o termo, que não muda mais |
 
-O gestor do fornecedor, na tela "Períodos", baixa os mesmos dois arquivos e confirma o recebimento do termo. A partir daí o termo não muda mais, e Ana vê quem confirmou e quando.
+A etapa não é gravada: sai do que existe em cada documento, então nunca discorda deles.
 
 ## Como o Riple faz, e o que muda aqui
 
-| No Riple | Aqui |
+| No Riple, em OS por horas | Aqui |
 | --- | --- |
-| O relatório de horas é a fonte das horas do período, só com aprovados | Igual, lido da fotografia do fechamento |
-| No termo, as horas são as do fechamento e não se alteram; o valor vem preenchido, mas o campo ainda aceita mudança | As horas e o valor são os do fechamento e não se digitam |
-| O fornecedor valida o relatório de horas antes do termo, e pode recusar com motivo | Fora |
-| O fornecedor envia um relatório de atividades (RST), que o gestor valida | Fora |
-| O termo vai ao SEI para assinatura, e o fornecedor só o vê depois de assinado | O fornecedor vê o termo assim que é emitido |
-| A tela do fornecedor pede que ele confirme o recebimento do termo; a função existe, mas nenhum botão a chama hoje | Confirmar e desfazer, com quem e quando |
-| Reabrir o período apaga os documentos e os dados do termo | O termo fica no histórico, com o fechamento que foi reaberto; o fechamento novo pede outro |
+| O gestor gera o relatório de horas só para baixar ou para disponibilizar ao fornecedor | Igual: baixar não muda nada; disponibilizar passa a vez |
+| O fornecedor aprova ou rejeita o relatório com motivo. Aprovado, não volta atrás. Rejeitado, some da tela dele até vir outro | Igual |
+| O fornecedor envia o RST em PDF de até 10 MB, e substitui ou remove até o gestor validar | Envia e substitui. Remover sem enviar outro fica de fora |
+| O gestor aprova ou rejeita o RST com motivo | Igual |
+| O termo só é gerado depois do RST validado | Igual |
+| Os três documentos vão ao SEI, e o termo recebe duas assinaturas, a do gestor e a do fiscal da OS | Simulado: o gestor assina no sistema, com quem e quando. O projeto não tem fiscal |
+| O fornecedor só vê o termo com todas as assinaturas, e não o valida nem confirma | Igual, com a assinatura simulada |
+| O gestor pode concluir o período à mão, com motivo, sem os documentos | Fora |
+| Depois do envio ao SEI, só o administrador reabre | O gestor reabre em qualquer etapa (DN-39, decidida pelo Fabio em 23/12) |
+| Reabrir o período apaga os documentos | Eles ficam com o fechamento reaberto, e o caminho recomeça no fechamento novo |
 
 ## Abordagens consideradas para o PDF
 
@@ -26,43 +37,73 @@ O gestor do fornecedor, na tela "Períodos", baixa os mesmos dois arquivos e con
 2. Imprimir a página pelo navegador. Sem dependência, mas a margem, o cabeçalho e o nome do arquivo dependem do computador de cada um.
 3. Navegador sem tela na API. Reaproveita HTML, mas a imagem publicada cresce centenas de megabytes.
 
-O arquivo não é guardado: é montado a cada download, com os dados gravados. Só os números do fechamento e o que foi escrito no termo ficam no banco.
+O relatório e o termo não são guardados: são montados a cada download, com os dados gravados. O RST é o arquivo que o fornecedor enviou, então esse fica no banco.
+
+## Abordagens consideradas para guardar o RST
+
+1. **No banco (escolhida).** Sem serviço novo: o arquivo entra na mesma transação da etapa e segue o backup do banco. Serve para poucos arquivos de até 10 MB.
+2. No disco do servidor. Na publicação, o disco some a cada versão nova.
+3. Em armazenamento de objetos. É o certo com volume, mas pede mais um serviço e mais uma credencial.
 
 ## Regras
 
 - Só a OS fechada no período tem documentos (`FE_NAO_FECHADO`).
-- Um termo por fechamento. O gestor corrige quantas vezes precisar até o fornecedor confirmar o recebimento (`TA_RECEBIDO`).
-- Emitir vale para o fechamento e para a versão do termo que a tela mostrou (`FE_ALTERADO_AGORA`, `TA_ALTERADO_AGORA`), como já é ao fechar e ao aprovar.
+- Cada passo só vale na etapa dele. Fora dela, a resposta diz em que pé a OS está, e nada é gravado (`DO_FORA_DA_ETAPA`).
+- Quem responde, responde ao documento que viu. Se o relatório foi disponibilizado de novo ou o RST foi trocado, nada é gravado (`DO_ALTERADO_AGORA`).
+- Rejeitar exige motivo (`DO_MOTIVO_OBRIGATORIO`).
+- O RST precisa ser um PDF (`RST_NAO_E_PDF`) de até 10 MB.
+- Um termo por fechamento. O gestor corrige quantas vezes precisar até assinar.
+- Emitir e disponibilizar valem para o fechamento que a tela mostrou (`FE_ALTERADO_AGORA`); corrigir e assinar, também para a versão do termo (`TA_ALTERADO_AGORA`).
 - A versão conta por OS e período e continua quando ela é fechada de novo: dois termos nunca têm o mesmo número.
-- O fornecedor confirma a versão que viu. Se o gestor emitiu outra nesse meio tempo, nada é confirmado.
 - Objeto e entregas têm pelo menos 20 caracteres (`TA_TEXTO_CURTO`). Símbolo que a letra do PDF não tem é recusado (`TA_SIMBOLO`): ele sairia como um quadrado.
 - O índice de atraso só aparece no documento. Não desconta do valor.
-- Quem emite é quem assina. A matrícula não entra: o projeto não tem esse dado.
+- A matrícula de quem assina não entra: o projeto não tem esse dado.
 - O termo sai com o número, o processo SEI e a unidade que a OS tinha na emissão. Editar a OS depois não muda o termo emitido; corrigi-lo traz os dados atuais. Com o período fechado, a OS não troca de contrato, projeto nem ESP (`OS_NAO_EDITAVEL`), mesmo sem horas.
+
+Fechar, reabrir e cada passo dos documentos seguram a mesma trava da OS: dois pedidos no mesmo instante acontecem um depois do outro, e o segundo encontra a etapa já mudada.
 
 ## Banco (migração `1766480000000`)
 
-`termos_aceite`: um por fechamento, com o tipo (total ou parcial), as datas de emissão e de entrega, o objeto, as entregas, o índice de atraso, o local, a versão, os dados da OS na emissão, quem emitiu e quem recebeu. Horas e valor não se repetem aqui: vêm do fechamento.
+Três tabelas, cada uma com uma linha por fechamento:
+
+- `relatorios_horas`: quem disponibilizou e quando, e a resposta do fornecedor (aprovado ou não, motivo, quem e quando).
+- `relatorios_servicos`: o RST, com o nome e o conteúdo do arquivo, quem enviou e quando, e a resposta do gestor.
+- `termos_aceite`: o que o gestor preencheu, a versão, os dados da OS na emissão, quem emitiu e quem assinou. Horas e valor não se repetem aqui: vêm do fechamento.
+
+O relatório e o RST têm um `id` que muda a cada envio. É ele que a resposta leva.
 
 ## API
 
+Do gestor, em `/api/fechamento/:periodoId/ordens/:osId`:
+
 | Rota | O que faz |
 | --- | --- |
-| `GET /api/fechamento/:periodoId/ordens/:osId/documentos` | O que a tela mostra: dados da OS, o termo e as sugestões do formulário |
-| `GET .../relatorio-de-horas` | O PDF do relatório |
-| `PUT .../termo` | Emite ou corrige o termo |
-| `GET .../termo` | O PDF do termo |
-| `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas` e `GET .../termo` | Os mesmos arquivos, para o fornecedor da OS |
-| `PUT .../termo/recebimento` | Confirma o recebimento, com `{ versao }` |
-| `DELETE .../termo/recebimento` | Desfaz a confirmação |
+| `GET documentos` | O que a tela mostra: dados da OS, a etapa, os três documentos e as sugestões do formulário |
+| `GET relatorio-de-horas`, `GET rst` e `GET termo` | Os arquivos |
+| `POST relatorio-de-horas/disponibilizar` | Passa a vez ao fornecedor, com `{ fechamentoId }` |
+| `POST rst/responder` | Aprova ou rejeita, com `{ id, aprovado, motivo }` |
+| `PUT termo` | Emite ou corrige o termo |
+| `POST termo/assinar` | Assina a `{ versao }` que está na tela |
 
-Permissão nova, `termo:receber`, só do gestor do fornecedor. Emitir é de quem fecha (`periodo:fechar`). A OS de outro fornecedor responde 404, como no resto da tela dele.
+Do fornecedor, em `/api/fornecedor/periodos/:periodoId/ordens/:osId`:
+
+| Rota | O que faz |
+| --- | --- |
+| `GET relatorio-de-horas` | O arquivo, a partir de quando foi disponibilizado (`RH_NAO_DISPONIVEL`) |
+| `POST relatorio-de-horas/responder` | Aprova ou rejeita, com `{ id, aprovado, motivo }` |
+| `PUT rst` e `GET rst` | Envia ou substitui o arquivo, e baixa o que enviou |
+| `GET termo` | O arquivo, depois de assinado (`TA_NAO_ASSINADO`) |
+
+A etapa e a situação dos documentos vêm junto da lista de OS, nas duas telas.
+
+Permissão nova, `documento:responder`, só do gestor do fornecedor: valida o relatório de horas e envia o RST. Do lado do gestor, tudo é de quem fecha (`periodo:fechar`). A OS de outro fornecedor responde 404, como no resto da tela dele.
 
 ## Telas
 
-- **Gestor:** página "Documentos da OS", aberta pela linha da OS fechada. O relatório em cima, o termo embaixo. Ao reabrir uma OS que tem termo, o aviso diz que ele deixa de valer.
-- **Fornecedor:** botão "Documentos" na linha da OS fechada, que abre os dois arquivos e a confirmação ali mesmo. A linha diz quando há um termo para confirmar.
+- **Gestor:** página "Documentos da OS", aberta pela linha da OS fechada, com os três documentos na ordem do caminho. Cada um diz em que pé está e só mostra o botão quando é a vez dele. Na tela Fechamento, a linha da OS diz qual é o próximo passo, com destaque quando é do gestor.
+- **Fornecedor:** botão "Documentos" na linha da OS fechada, que abre os três ali mesmo. O destaque na linha aparece quando a vez é dele.
+- Aprovar ou rejeitar usa o mesmo formulário nas duas telas.
 
 ## Fora
 
-Validação do relatório pelo fornecedor, relatório de atividades (RST), termo de recebimento, assinatura e envio ao SEI, documento em lote e e-mail.
+Remover um documento sem enviar outro, conclusão manual do período, fiscal da OS e segunda assinatura, envio ao SEI, termo de recebimento (só existe em OS por ponto de função), documentos em lote e aviso por e-mail.

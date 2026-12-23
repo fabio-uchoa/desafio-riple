@@ -1,18 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import type { Usuario } from '../acesso/usuarios.repositorio.js';
 import type { PessoaAgindo } from '../apontamentos/pessoa-agindo.js';
-import {
-  FechamentoService,
-  dia,
-  travarOs,
-  type Alvo,
-} from '../fechamento/fechamento.service.js';
+import { FechamentoService } from '../fechamento/fechamento.service.js';
 import { FornecedorService } from '../fechamento/fornecedor.service.js';
 import { formatarData } from '../fechamento/formatos.js';
+import { dia, hora } from '../fechamento/instantes.js';
 import { nomeDoPeriodo } from '../fechamento/regras.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
-import type { EntradaTermo } from './dto.js';
 import {
   relatorioDeHoras,
   termoDeAceite,
@@ -21,9 +15,15 @@ import {
   type Identificacao,
   type Termo,
 } from './modelos.js';
-import { GeradorDePdf, simboloSemDesenho } from './pdf.js';
+import { GeradorDePdf } from './pdf.js';
+import {
+  DOCUMENTOS,
+  type Etapa,
+  type SituacaoDosDocumentos,
+} from './situacao.js';
 
-export interface DocumentosDaOs extends DadosDoPeriodo {
+export interface DocumentosDaOs
+  extends DadosDoPeriodo, Omit<SituacaoDosDocumentos, 'termo'> {
   termo: Termo | null;
   /** Com o que o formulário começa quando ainda não há termo. */
   sugestao: CamposDoTermo;
@@ -40,15 +40,17 @@ interface TermoGravado {
   identificacao: Identificacao;
 }
 
-/** Caracteres que o objeto e as entregas precisam ter, sem contar as pontas (RN-47). */
-const TEXTO_MINIMO = 20;
-
-const hora = (coluna: string): string =>
-  `to_char(${coluna} AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI')`;
+/** O fechamento em vigor de uma OS do fornecedor. */
+export interface FechamentoDoFornecedor {
+  id: string;
+  numero: string;
+  etapa: Etapa;
+}
 
 /**
- * Relatório de horas e termo de aceite de uma OS num período fechado. Os números são sempre os da
- * fotografia do fechamento. O PDF não é guardado: é montado a cada download.
+ * Os documentos de uma OS num período fechado: o que cada tela mostra e os arquivos. Os números são
+ * sempre os da fotografia do fechamento. O relatório de horas e o termo não são guardados: o PDF é
+ * montado a cada download. Os passos que mudam os documentos ficam em `PassosService`.
  */
 @Injectable()
 export class DocumentosService {
@@ -66,36 +68,44 @@ export class DocumentosService {
     periodoId: string,
     osId: string,
   ): Promise<string> {
-    const alvo = await this.fechamento.alvo(
+    const { fechamentoId, numero } = await this.fechamento.alvo(
       this.ds.manager,
       g,
       periodoId,
       osId,
     );
-    return exigirFechada(alvo);
+    if (!fechamentoId) throw naoFechada(numero);
+    return fechamentoId;
   }
 
   async fechamentoDoFornecedor(
     fornecedorId: string,
     periodoId: string,
     osId: string,
-  ): Promise<string> {
-    const o = await this.fornecedor.ordem(fornecedorId, periodoId, osId);
-    if (!o.fechamento) throw naoFechada(o.os.numero);
-    return o.fechamento.id;
+  ): Promise<FechamentoDoFornecedor> {
+    const { os, fechamento } = await this.fornecedor.ordem(
+      fornecedorId,
+      periodoId,
+      osId,
+    );
+    if (!fechamento) throw naoFechada(os.numero);
+    const { id, documentos } = fechamento;
+    return { id, numero: os.numero, etapa: documentos.etapa };
   }
 
   // ---- o que a tela mostra e os arquivos ----
 
   async daOs(fechamentoId: string): Promise<DocumentosDaOs> {
     const dados = await this.dados(fechamentoId);
-    const [itens, gravado] = await Promise.all([
+    const [itens, documentos, gravado] = await Promise.all([
       this.itens(dados),
+      this.documentos(fechamentoId),
       this.termo(fechamentoId),
     ]);
     const perfis = [...new Set(itens.map((i) => i.perfil))].join(', ');
     return {
       ...dados,
+      ...documentos,
       termo: gravado?.termo ?? null,
       sugestao: {
         tipo: 'total',
@@ -121,12 +131,44 @@ export class DocumentosService {
     };
   }
 
+  /** O fornecedor só vê o relatório disponibilizado; o que ele rejeitou some até vir outro (RN-48). */
+  relatorioDoFornecedor(f: FechamentoDoFornecedor): Promise<Arquivo> {
+    if (f.etapa === 'horas_a_disponibilizar') {
+      throw new ErroRegra(
+        'RH_NAO_DISPONIVEL',
+        `O gestor ainda não disponibilizou o relatório de horas da OS ${f.numero}.`,
+      );
+    }
+    return this.relatorio(f.id);
+  }
+
+  /** O arquivo que o fornecedor enviou, com o nome no padrão dos outros dois. */
+  async rst(fechamentoId: string): Promise<Arquivo> {
+    const dados = await this.dados(fechamentoId);
+    const [enviado]: { conteudo: Buffer }[] = await this.ds.query(
+      'SELECT conteudo FROM relatorios_servicos WHERE fechamento_id = $1',
+      [fechamentoId],
+    );
+    if (!enviado) {
+      throw new ErroRegra(
+        'RST_NAO_ENVIADO',
+        `O fornecedor ainda não enviou o RST da OS ${dados.os.numero}.`,
+      );
+    }
+    return { nome: nomeDoArquivo('rst', dados), pdf: enviado.conteudo };
+  }
+
   async termoEmPdf(fechamentoId: string): Promise<Arquivo> {
     const [atuais, gravado] = await Promise.all([
       this.dados(fechamentoId),
       this.termo(fechamentoId),
     ]);
-    if (!gravado) throw naoEmitido(atuais.os.numero);
+    if (!gravado) {
+      throw new ErroRegra(
+        'TA_NAO_EMITIDO',
+        `O termo de aceite da OS ${atuais.os.numero} ainda não foi emitido.`,
+      );
+    }
     const dados = { ...atuais, ...gravado.identificacao };
     return {
       nome: nomeDoArquivo('termo-de-aceite', dados),
@@ -136,135 +178,21 @@ export class DocumentosService {
     };
   }
 
-  // ---- emitir e corrigir ----
-
-  /**
-   * Emite o termo do fechamento em vigor ou corrige o que já existe (RN-47), com os dados que a
-   * OS tem agora. Depois que o fornecedor confirma o recebimento, o termo não muda mais (DN-43). A
-   * versão conta por OS e período: fechada de novo, a OS não repete o número de um termo antigo.
-   */
-  emitir(
-    g: PessoaAgindo,
-    periodoId: string,
-    osId: string,
-    entrada: EntradaTermo,
-  ): Promise<{ versao: number }> {
-    return this.ds.transaction(async (m) => {
-      await travarOs(m, osId);
-      const alvo = await this.fechamento.alvo(m, g, periodoId, osId);
-      const fechamentoId = exigirFechada(alvo);
-      if (fechamentoId !== entrada.fechamentoId) {
-        throw new ErroRegra(
-          'FE_ALTERADO_AGORA',
-          `A OS ${alvo.numero} foi fechada de novo depois que você abriu a tela. O termo não foi salvo: confira os valores novos.`,
-        );
-      }
-      const [atual]: { versao: number; recebido: boolean }[] = await m.query(
-        `SELECT versao, recebido_em IS NOT NULL AS recebido
-           FROM termos_aceite WHERE fechamento_id = $1 FOR UPDATE`,
-        [fechamentoId],
+  /** O fornecedor só vê o termo depois de assinado (RN-50). */
+  termoDoFornecedor(f: FechamentoDoFornecedor): Promise<Arquivo> {
+    if (f.etapa !== 'concluido') {
+      throw new ErroRegra(
+        'TA_NAO_ASSINADO',
+        `O termo de aceite da OS ${f.numero} ainda não foi assinado.`,
       );
-      if (atual?.recebido) {
-        throw new ErroRegra(
-          'TA_RECEBIDO',
-          `O fornecedor já confirmou o recebimento do termo da OS ${alvo.numero}. Para corrigir, ele precisa desfazer a confirmação.`,
-        );
-      }
-      if ((atual?.versao ?? 0) !== entrada.versao) {
-        throw new ErroRegra(
-          'TA_ALTERADO_AGORA',
-          `O termo da OS ${alvo.numero} mudou depois que você abriu a tela. Nada foi salvo: confira a versão atual.`,
-        );
-      }
-      const objeto = exigirTexto(entrada.objeto, 'O objeto dos serviços');
-      const entregas = exigirTexto(entrada.entregas, 'O texto das entregas');
-      exigirDesenho(entrada.local, 'O local');
-      const d = await this.dados(fechamentoId, m);
-      const identificacao: Identificacao = {
-        os: d.os,
-        projeto: d.projeto,
-        cliente: d.cliente,
-        contrato: d.contrato,
-        fornecedor: d.fornecedor,
-        unidade: d.unidade,
-        processoSei: d.processoSei,
-      };
-      const [{ versao }]: { versao: number }[] = await m.query(
-        `INSERT INTO termos_aceite
-           (versao, fechamento_id, tipo, data_emissao, data_entrega, objeto, entregas,
-            indice_atraso, local, emitido_por, identificacao)
-         VALUES ((SELECT COALESCE(max(t.versao), 0) + 1
-                    FROM termos_aceite t JOIN fechamentos f ON f.id = t.fechamento_id
-                   WHERE f.os_id = $11 AND f.periodo_id = $12),
-                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (fechamento_id) DO UPDATE
-            SET versao = EXCLUDED.versao, tipo = EXCLUDED.tipo,
-                data_emissao = EXCLUDED.data_emissao, data_entrega = EXCLUDED.data_entrega,
-                objeto = EXCLUDED.objeto, entregas = EXCLUDED.entregas,
-                indice_atraso = EXCLUDED.indice_atraso, local = EXCLUDED.local,
-                emitido_por = EXCLUDED.emitido_por, identificacao = EXCLUDED.identificacao,
-                emitido_em = clock_timestamp()
-         RETURNING versao`,
-        [
-          fechamentoId,
-          entrada.tipo,
-          entrada.dataEmissao,
-          entrada.dataEntrega,
-          objeto,
-          entregas,
-          entrada.indiceAtraso,
-          entrada.local,
-          g.id,
-          identificacao,
-          osId,
-          periodoId,
-        ],
-      );
-      return { versao };
-    });
-  }
-
-  // ---- recebimento pelo fornecedor ----
-  // Os dois só gravam no termo em vigor: a OS pode ser reaberta com o pedido já a caminho.
-
-  /** RN-48: confirma a versão que o fornecedor viu. Confirmar de novo não troca quem confirmou. */
-  async receber(
-    usuario: Usuario,
-    fechamentoId: string,
-    versao: number,
-  ): Promise<void> {
-    const [, confirmados]: [unknown, number] = await this.ds.query(
-      `UPDATE termos_aceite t
-          SET recebido_por = COALESCE(t.recebido_por, $3),
-              recebido_em = COALESCE(t.recebido_em, clock_timestamp())
-         FROM fechamentos f
-        WHERE f.id = t.fechamento_id AND f.reaberto_em IS NULL
-          AND f.id = $1 AND t.versao = $2`,
-      [fechamentoId, versao, usuario.id],
-    );
-    if (confirmados > 0) return;
-    const { os } = await this.dados(fechamentoId);
-    const gravado = await this.termo(fechamentoId);
-    if (!gravado) throw naoEmitido(os.numero);
-    if (gravado.termo.versao === versao) throw naoFechada(os.numero);
-    throw new ErroRegra(
-      'TA_ALTERADO_AGORA',
-      `O gestor emitiu outra versão do termo da OS ${os.numero} depois que você abriu a tela. O recebimento não foi confirmado: baixe a versão nova.`,
-    );
-  }
-
-  async desfazerRecebimento(fechamentoId: string): Promise<void> {
-    await this.ds.query(
-      `UPDATE termos_aceite t SET recebido_por = NULL, recebido_em = NULL
-         FROM fechamentos f
-        WHERE f.id = t.fechamento_id AND f.reaberto_em IS NULL AND f.id = $1`,
-      [fechamentoId],
-    );
+    }
+    return this.termoEmPdf(f.id);
   }
 
   // ---- leitura ----
 
-  private async dados(
+  /** De que OS, período e fechamento os documentos falam. */
+  async dados(
     fechamentoId: string,
     m: EntityManager = this.ds.manager,
   ): Promise<DadosDoPeriodo> {
@@ -303,6 +231,17 @@ export class DocumentosService {
     return this.fechamento.itens(periodo.id, os.id, fechamento.id);
   }
 
+  private async documentos(
+    fechamentoId: string,
+  ): Promise<SituacaoDosDocumentos> {
+    const [{ documentos }]: { documentos: SituacaoDosDocumentos }[] =
+      await this.ds.query(
+        `SELECT ${DOCUMENTOS} AS documentos FROM fechamentos f WHERE f.id = $1`,
+        [fechamentoId],
+      );
+    return documentos;
+  }
+
   private async termo(fechamentoId: string): Promise<TermoGravado | null> {
     const linhas: (Termo & Pick<TermoGravado, 'identificacao'>)[] =
       await this.ds.query(
@@ -311,11 +250,11 @@ export class DocumentosService {
                 to_char(t.data_entrega, 'YYYY-MM-DD') AS "dataEntrega",
                 t.objeto, t.entregas, t.indice_atraso::text AS "indiceAtraso", t.local,
                 quem.nome AS "emitidoPor", ${dia('t.emitido_em')} AS "emitidoEm",
-                r.nome AS "recebidoPor", ${dia('t.recebido_em')} AS "recebidoEm",
-                ${hora('t.recebido_em')} AS "recebidoHora"
+                a.nome AS "assinadoPor", ${dia('t.assinado_em')} AS "assinadoEm",
+                ${hora('t.assinado_em')} AS "assinadoHora"
            FROM termos_aceite t
            JOIN pessoas quem ON quem.id = t.emitido_por
-           LEFT JOIN usuarios r ON r.id = t.recebido_por
+           LEFT JOIN pessoas a ON a.id = t.assinado_por
           WHERE t.fechamento_id = $1`,
         [fechamentoId],
       );
@@ -325,50 +264,11 @@ export class DocumentosService {
   }
 }
 
-/** O fechamento em vigor da OS, ou o 422 de quem ainda não fechou. */
-function exigirFechada({ numero, fim, fechamentoId }: Alvo): string {
-  if (!fechamentoId) {
-    throw new ErroRegra(
-      'FE_NAO_FECHADO',
-      `A OS ${numero} não está fechada no período de ${nomeDoPeriodo(fim)}.`,
-    );
-  }
-  return fechamentoId;
-}
-
-const naoFechada = (numero: string): ErroRegra =>
+export const naoFechada = (numero: string): ErroRegra =>
   new ErroRegra(
     'FE_NAO_FECHADO',
     `A OS ${numero} não está fechada neste período.`,
   );
-
-const naoEmitido = (numero: string): ErroRegra =>
-  new ErroRegra(
-    'TA_NAO_EMITIDO',
-    `O termo de aceite da OS ${numero} ainda não foi emitido.`,
-  );
-
-function exigirTexto(texto: string, campo: string): string {
-  const limpo = texto.trim();
-  if (Array.from(limpo).length < TEXTO_MINIMO) {
-    throw new ErroRegra(
-      'TA_TEXTO_CURTO',
-      `${campo} precisa ter pelo menos ${TEXTO_MINIMO} caracteres.`,
-    );
-  }
-  exigirDesenho(limpo, campo);
-  return limpo;
-}
-
-function exigirDesenho(texto: string, campo: string): void {
-  const simbolo = simboloSemDesenho(texto);
-  if (simbolo) {
-    throw new ErroRegra(
-      'TA_SIMBOLO',
-      `${campo} tem o símbolo “${simbolo}”, que o PDF não mostra. Troque por outro.`,
-    );
-  }
-}
 
 /** "relatorio-de-horas-2026-12-os-2-2026.pdf". */
 const nomeDoArquivo = (

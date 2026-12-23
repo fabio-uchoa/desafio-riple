@@ -18,9 +18,9 @@ export class FechamentoPolitica {
     return this.doFornecedor(usuario, 'periodo:consultar_fornecedor');
   }
 
-  /** Confirma que recebeu o termo de aceite, com a mesma condição de acompanhar. */
-  receber(usuario: Usuario | null): boolean {
-    return this.doFornecedor(usuario, 'termo:receber');
+  /** Valida o relatório de horas e envia o RST, com a mesma condição de acompanhar. */
+  responder(usuario: Usuario | null): boolean {
+    return this.doFornecedor(usuario, 'documento:responder');
   }
 
   private doFornecedor(usuario: Usuario | null, permissao: Permissao): boolean {

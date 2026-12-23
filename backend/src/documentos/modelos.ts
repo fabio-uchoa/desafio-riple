@@ -57,10 +57,11 @@ export interface Termo extends CamposDoTermo {
   emitidoPor: string;
   /** Datas em São Paulo, AAAA-MM-DD. */
   emitidoEm: string;
-  recebidoPor: string | null;
-  recebidoEm: string | null;
+  /** Nulos até o gestor assinar. */
+  assinadoPor: string | null;
+  assinadoEm: string | null;
   /** HH:MM. */
-  recebidoHora: string | null;
+  assinadoHora: string | null;
 }
 
 /** Acima deste percentual de atraso, o termo lembra as penalidades do contrato. */
@@ -265,7 +266,10 @@ function porExtenso(iso: string): string {
   return `${dia === 1 ? '1º' : dia} de ${nomeDoPeriodo(iso)}`;
 }
 
-/** RN-47: o aceite dos serviços, com as horas e o valor do fechamento. */
+/**
+ * RN-47: o aceite dos serviços, com as horas e o valor do fechamento. A assinatura do Riple é no
+ * SEI; aqui é o registro de quem assinou no sistema (DN-44).
+ */
 export function termoDeAceite(
   d: DadosDoPeriodo,
   t: Termo,
@@ -346,18 +350,17 @@ export function termoDeAceite(
               { type: 'line', x1: 0, y1: 0, x2: 240, y2: 0, lineWidth: 0.5 },
             ],
           },
-          { text: t.emitidoPor, bold: true },
+          { text: t.assinadoPor ?? t.emitidoPor, bold: true },
           'Responsável pelo aceite',
+          {
+            style: 'rotulo',
+            margin: [0, 4, 0, 0],
+            text: t.assinadoEm
+              ? `Assinado no sistema em ${formatarData(t.assinadoEm)} às ${t.assinadoHora}.`
+              : 'Ainda sem assinatura.',
+          },
         ],
       },
-      ...(t.recebidoEm
-        ? [
-            secao(
-              'Recebimento pelo fornecedor',
-              `Confirmado por ${t.recebidoPor}, ${d.fornecedor}, em ${formatarData(t.recebidoEm)} às ${t.recebidoHora}.`,
-            ),
-          ]
-        : []),
     ],
   );
 }

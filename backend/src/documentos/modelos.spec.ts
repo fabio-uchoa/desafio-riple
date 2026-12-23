@@ -54,9 +54,9 @@ const TERMO: Termo = {
   local: 'São Paulo',
   emitidoPor: 'Ana Souza',
   emitidoEm: '2026-12-23',
-  recebidoPor: null,
-  recebidoEm: null,
-  recebidoHora: null,
+  assinadoPor: null,
+  assinadoEm: null,
+  assinadoHora: null,
 };
 
 describe('relatório de horas', () => {
@@ -132,7 +132,7 @@ describe('termo de aceite', () => {
   const texto = (mudanca: Partial<Termo> = {}) =>
     textoDoPdf(termoDeAceite(OS, { ...TERMO, ...mudanca }, AGORA));
 
-  it('traz as horas e o valor do fechamento, a assinatura e o código', () => {
+  it('traz as horas e o valor do fechamento, quem emitiu e o código', () => {
     const t = texto();
     for (const trecho of [
       'Aceite total',
@@ -143,11 +143,12 @@ describe('termo de aceite', () => {
       TERMO.entregas,
       'Sem atraso',
       'São Paulo, 23 de dezembro de 2026',
+      'Ana Souza',
+      'Ainda sem assinatura.',
       'TA-2/2026-12/2026, versão 1',
     ]) {
       expect(t).toContain(trecho);
     }
-    expect(t).not.toContain('Recebimento');
   });
 
   it('o aceite parcial é dito no título e no texto', () => {
@@ -165,15 +166,16 @@ describe('termo de aceite', () => {
     expect(texto({ indiceAtraso: '10.01' })).toContain('penalidades');
   });
 
-  it('depois de recebido, diz por quem e quando', () => {
+  it('assinado, traz quem assinou no lugar de quem emitiu, e quando', () => {
     const t = texto({
-      recebidoPor: 'Fernanda Rocha',
-      recebidoEm: '2026-12-24',
-      recebidoHora: '09:10',
+      assinadoPor: 'Diego Alves',
+      assinadoEm: '2026-12-24',
+      assinadoHora: '09:10',
     });
-    expect(t).toContain(
-      'Fernanda Rocha, Alfa Sistemas Ltda, em 24/12/2026 às 09:10',
-    );
+    expect(t).toContain('Diego Alves');
+    expect(t).toContain('Assinado no sistema em 24/12/2026 às 09:10.');
+    expect(t).not.toContain('Ana Souza');
+    expect(t).not.toContain('sem assinatura');
   });
 
   it('o dia 1 sai como 1º na data por extenso', () => {

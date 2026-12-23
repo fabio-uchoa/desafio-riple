@@ -1,27 +1,39 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
+  Header,
   HttpCode,
   Param,
+  Post,
   Put,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Usuario } from '../acesso/usuarios.repositorio.js';
 import { uuidNaRota } from '../erros/validacao.js';
 import { FechamentoPolitica } from '../fechamento/fechamento.politica.js';
 import { fornecedorDa } from '../fechamento/fornecedor.controller.js';
 import { emPdf } from './documentos.controller.js';
-import { DocumentosService } from './documentos.service.js';
-import { recebimentoSchema, type EntradaRecebimento } from './dto.js';
+import {
+  DocumentosService,
+  type FechamentoDoFornecedor,
+} from './documentos.service.js';
+import { respostaSchema, type EntradaResposta } from './dto.js';
+import { PassosService } from './passos.service.js';
+import { TAMANHO_DO_RST, type ArquivoRecebido } from './rst.js';
 
-// Os mesmos arquivos do gestor, só das OS do fornecedor ligado à conta.
+// A parte do fornecedor no caminho dos documentos, só nas OS do fornecedor ligado à conta.
 @Controller('fornecedor/periodos/:periodoId/ordens/:osId')
 export class DocumentosFornecedorController {
-  constructor(private readonly documentos: DocumentosService) {}
+  constructor(
+    private readonly documentos: DocumentosService,
+    private readonly passos: PassosService,
+  ) {}
 
   @Can(FechamentoPolitica, 'acompanhar')
   @Get('relatorio-de-horas')
@@ -30,11 +42,54 @@ export class DocumentosFornecedorController {
     @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
     @Param('osId', uuidNaRota('osId')) osId: string,
   ): Promise<StreamableFile> {
-    return emPdf(
-      await this.documentos.relatorio(
-        await this.fechamento(usuario, periodoId, osId),
-      ),
-    );
+    const f = await this.fechamento(usuario, periodoId, osId);
+    return emPdf(await this.documentos.relatorioDoFornecedor(f));
+  }
+
+  @Can(FechamentoPolitica, 'responder')
+  @Post('relatorio-de-horas/responder')
+  @HttpCode(204)
+  async responderRelatorio(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+    @Param('osId', uuidNaRota('osId')) osId: string,
+    @Body({ schema: respostaSchema }) resposta: EntradaResposta,
+  ): Promise<void> {
+    const { id } = await this.fechamento(usuario, periodoId, osId);
+    await this.passos.responderRelatorio(usuario, id, resposta);
+  }
+
+  @Can(FechamentoPolitica, 'acompanhar')
+  @Get('rst')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async rst(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+    @Param('osId', uuidNaRota('osId')) osId: string,
+  ): Promise<StreamableFile> {
+    const { id } = await this.fechamento(usuario, periodoId, osId);
+    return emPdf(await this.documentos.rst(id));
+  }
+
+  /** Envia ou troca o arquivo, no campo `arquivo` de um formulário. */
+  @Can(FechamentoPolitica, 'responder')
+  @Put('rst')
+  @HttpCode(204)
+  @UseInterceptors(
+    FileInterceptor('arquivo', {
+      limits: { fileSize: TAMANHO_DO_RST, files: 1 },
+      // O navegador manda o nome do arquivo em UTF-8.
+      defParamCharset: 'utf8',
+    }),
+  )
+  async enviarRst(
+    @CurrentUser() usuario: Usuario,
+    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
+    @Param('osId', uuidNaRota('osId')) osId: string,
+    @UploadedFile() arquivo: ArquivoRecebido | undefined,
+  ): Promise<void> {
+    const { id } = await this.fechamento(usuario, periodoId, osId);
+    await this.passos.enviarRst(usuario, id, arquivo);
   }
 
   @Can(FechamentoPolitica, 'acompanhar')
@@ -44,47 +99,15 @@ export class DocumentosFornecedorController {
     @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
     @Param('osId', uuidNaRota('osId')) osId: string,
   ): Promise<StreamableFile> {
-    return emPdf(
-      await this.documentos.termoEmPdf(
-        await this.fechamento(usuario, periodoId, osId),
-      ),
-    );
-  }
-
-  @Can(FechamentoPolitica, 'receber')
-  @Put('termo/recebimento')
-  @HttpCode(204)
-  async receber(
-    @CurrentUser() usuario: Usuario,
-    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
-    @Param('osId', uuidNaRota('osId')) osId: string,
-    @Body({ schema: recebimentoSchema }) { versao }: EntradaRecebimento,
-  ): Promise<void> {
-    await this.documentos.receber(
-      usuario,
-      await this.fechamento(usuario, periodoId, osId),
-      versao,
-    );
-  }
-
-  @Can(FechamentoPolitica, 'receber')
-  @Delete('termo/recebimento')
-  @HttpCode(204)
-  async desfazer(
-    @CurrentUser() usuario: Usuario,
-    @Param('periodoId', uuidNaRota('periodoId')) periodoId: string,
-    @Param('osId', uuidNaRota('osId')) osId: string,
-  ): Promise<void> {
-    await this.documentos.desfazerRecebimento(
-      await this.fechamento(usuario, periodoId, osId),
-    );
+    const f = await this.fechamento(usuario, periodoId, osId);
+    return emPdf(await this.documentos.termoDoFornecedor(f));
   }
 
   private fechamento(
     usuario: Usuario,
     periodoId: string,
     osId: string,
-  ): Promise<string> {
+  ): Promise<FechamentoDoFornecedor> {
     return this.documentos.fechamentoDoFornecedor(
       fornecedorDa(usuario),
       periodoId,

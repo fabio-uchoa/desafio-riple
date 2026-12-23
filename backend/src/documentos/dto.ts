@@ -39,7 +39,21 @@ export const termoSchema = z.object({
 
 export type EntradaTermo = z.infer<typeof termoSchema>;
 
-/** A versão do termo que o fornecedor viu. */
-export const recebimentoSchema = z.object({ versao: z.int().min(1) });
+/** O fechamento que a tela mostrou. */
+export const disponibilizarSchema = z.object({ fechamentoId: z.uuid() });
 
-export type EntradaRecebimento = z.infer<typeof recebimentoSchema>;
+export type EntradaDisponibilizar = z.infer<typeof disponibilizarSchema>;
+
+/** A resposta ao relatório de horas ou ao RST que a tela mostrou. Motivo vazio é regra (422). */
+export const respostaSchema = z.object({
+  id: z.uuid(),
+  aprovado: z.boolean(),
+  motivo: z.string().max(500).default(''),
+});
+
+export type EntradaResposta = z.infer<typeof respostaSchema>;
+
+/** A versão do termo que a tela mostrou. */
+export const assinaturaSchema = z.object({ versao: z.int().min(1) });
+
+export type EntradaAssinatura = z.infer<typeof assinaturaSchema>;

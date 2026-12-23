@@ -109,7 +109,7 @@ describe('Períodos do fornecedor (e2e)', () => {
       valor: null,
       fechadaEm: null,
       reabertaEm: null,
-      termo: null,
+      documentos: null,
     });
     const { body } = await detalhe(os2).expect(200);
     expect(body).toEqual({
@@ -165,7 +165,7 @@ describe('Períodos do fornecedor (e2e)', () => {
       valor: null,
       fechadaEm: null,
       reabertaEm: DATA,
-      termo: null,
+      documentos: null,
     });
     const { body } = await detalhe(os2).expect(200);
     const tudo = JSON.stringify([resposta, body]);
