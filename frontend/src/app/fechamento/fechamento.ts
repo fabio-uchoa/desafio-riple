@@ -15,6 +15,8 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, Subscription, switchMap } from 'rxjs';
 import { Sessao } from '../acesso/sessao';
+import { salvar } from '../arquivo';
+import { SituacaoDoTermo } from '../documentos/documentos.api';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
 import { Icone } from '../icone';
@@ -36,15 +38,10 @@ import {
 } from './fechamento.api';
 import { ItensDoPeriodo } from './itens-do-periodo';
 
-function baixar(arquivo: Blob, nome: string): void {
-  const url = URL.createObjectURL(arquivo);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = nome;
-  link.click();
-  // Só depois do clique: o navegador ainda está lendo o endereço.
-  setTimeout(() => URL.revokeObjectURL(url));
-}
+const situacaoDoTermo = ({ emitidoEm, recebidoEm }: SituacaoDoTermo): string =>
+  recebidoEm
+    ? `termo recebido em ${formatarData(recebidoEm)}`
+    : `termo emitido em ${formatarData(emitidoEm)}`;
 
 function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
   const { minutos, valor, pendentes } = s.emAberto;
@@ -63,8 +60,9 @@ function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
 /**
  * Tela "Fechamento" do gestor: escolhe o período e vê, em cada OS das unidades dele, o que falta
  * decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor. Fecha uma OS por
- * vez, depois de confirmar, e reabre com justificativa. O período mora no endereço; quem decide se
- * dá para fechar ou reabrir é o servidor, e depois de cada tentativa a lista é pedida de novo.
+ * vez, depois de confirmar, e reabre com justificativa; da fechada saem os documentos. O período
+ * mora no endereço; quem decide se dá para fechar ou reabrir é o servidor, e depois de cada
+ * tentativa a lista é pedida de novo.
  */
 @Component({
   selector: 'app-fechamento',
@@ -145,6 +143,7 @@ export class Fechamento {
       horas: formatarMinutos(o.minutos),
       valor: formatarReais(o.valor),
       fechada: o.fechamento ? `por ${o.fechamento.por} em ${formatarData(o.fechamento.em)}` : null,
+      termo: o.fechamento?.termo ? situacaoDoTermo(o.fechamento.termo) : null,
       reaberta: o.reabertura
         ? `reaberta por ${o.reabertura.por} em ${formatarData(o.reabertura.em)}`
         : null,
@@ -180,6 +179,7 @@ export class Fechamento {
         `Fechada por ${h.fechadoPor} em ${formatarData(h.fechadoEm)}, ` +
         `com ${formatarMinutos(h.minutos)} h e ${formatarReais(h.valor)}.`,
       reaberta: `Reaberta por ${h.reabertoPor} em ${formatarData(h.reabertoEm)}: “${h.justificativa}”`,
+      termo: h.termo && `O termo emitido em ${formatarData(h.termo.emitidoEm)} deixou de valer.`,
     })),
   );
 
@@ -364,7 +364,7 @@ export class Fechamento {
       .subscribe({
         next: (arquivo) => {
           this.exportando.set(false);
-          baixar(arquivo, `fechamento-${periodo.fim.slice(0, 7)}.csv`);
+          salvar(arquivo);
           this.status.set(`Arquivo de ${periodo.nome} exportado.`);
         },
         error: (e: unknown) => {

@@ -1,0 +1,153 @@
+<a class="voltar" routerLink="/fechamento" [queryParams]="{ periodo: periodoId() }"
+  ><svg appIcone="voltar"></svg>Fechamento</a
+>
+
+<div class="cabecalho-pagina">
+  <div>
+    @if (pagina(); as p) {
+      <h1>Documentos da OS {{ p.os.numero }}</h1>
+      <p class="documentos__sub">{{ p.periodo.nome }}, de {{ p.intervalo }}</p>
+    } @else {
+      <h1>Documentos da OS</h1>
+    }
+  </div>
+</div>
+
+<!-- Sempre na página, para o leitor de tela anunciar quando o texto muda. -->
+<p class="documentos__status" role="status">{{ status() }}</p>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro documentos__erro" role="alert" tabindex="-1">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
+
+@if (pagina(); as p) {
+  <dl class="ficha">
+    <div>
+      <dt>Fornecedor</dt>
+      <dd>
+        {{ p.fornecedor }} <small>Contrato {{ p.contrato }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Projeto</dt>
+      <dd>
+        {{ p.projeto }} <small>{{ p.cliente }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Horas e valor fechados</dt>
+      <dd>
+        {{ p.horas }} <small>{{ p.valor }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Fechada por</dt>
+      <dd>
+        {{ p.fechadaPor }} <small>{{ p.fechadaEm }}</small>
+      </dd>
+    </div>
+  </dl>
+
+  <section class="secao documento" aria-labelledby="titulo-relatorio">
+    <div class="secao-cabecalho">
+      <h2 id="titulo-relatorio">Relatório de horas</h2>
+      <app-baixar-pdf
+        [url]="p.arquivos.relatorio"
+        documento="relatório de horas"
+        (erro)="mostrarErro($event)"
+      />
+    </div>
+    <p>As horas aprovadas do período por perfil e por pessoa, e o valor de cada perfil.</p>
+  </section>
+
+  <section class="secao documento" aria-labelledby="titulo-termo">
+    <div class="secao-cabecalho">
+      <div class="documento__titulo">
+        <h2 id="titulo-termo" tabindex="-1">Termo de aceite</h2>
+        @if (p.emitido) {
+          <span
+            class="situacao"
+            [class.situacao--concluida]="p.emitido.recebido"
+            [class.situacao--suspensa]="!p.emitido.recebido"
+            >{{ p.emitido.recebido ? 'Recebido' : 'Aguardando o fornecedor' }}</span
+          >
+        }
+      </div>
+      @if (p.emitido && !corrigindo()) {
+        <app-baixar-pdf
+          [url]="p.arquivos.termo"
+          documento="termo de aceite"
+          (erro)="mostrarErro($event)"
+        />
+      }
+    </div>
+
+    @if (p.emitido && !corrigindo()) {
+      <p>
+        @if (p.emitido.recebido; as recebido) {
+          {{ recebido }} Para corrigir o termo, o fornecedor precisa desfazer a confirmação.
+        } @else {
+          Dá para corrigir até o fornecedor confirmar que recebeu.
+        }
+      </p>
+      <dl class="ficha">
+        <div>
+          <dt>Aceite</dt>
+          <dd>{{ p.emitido.tipo }}</dd>
+        </div>
+        <div>
+          <dt>Emissão</dt>
+          <dd>{{ p.emitido.emissao }}</dd>
+        </div>
+        <div>
+          <dt>Entrega</dt>
+          <dd>{{ p.emitido.entrega }}</dd>
+        </div>
+        <div>
+          <dt>Índice de atraso</dt>
+          <dd>{{ p.emitido.atraso }}</dd>
+        </div>
+        <div class="documento__texto">
+          <dt>Objeto dos serviços</dt>
+          <dd>{{ p.emitido.objeto }}</dd>
+        </div>
+        <div class="documento__texto">
+          <dt>Entregas</dt>
+          <dd>{{ p.emitido.entregas }}</dd>
+        </div>
+      </dl>
+      <div class="documento__acoes">
+        @if (!p.emitido.recebido) {
+          <button type="button" class="botao" id="corrigir-termo" (click)="corrigir()">
+            Corrigir termo
+          </button>
+        }
+        <p class="secao-cabecalho__meta">{{ p.emitido.emitido }}</p>
+      </div>
+    } @else {
+      <p class="documento__antes">
+        As horas ({{ p.horas }}) e o valor ({{ p.valor }}) vêm do fechamento e já entram no termo.
+      </p>
+      <app-formulario-termo
+        [dados]="p"
+        (salvo)="aoSalvar()"
+        (cancelado)="cancelar()"
+        (desatualizado)="aoDesatualizar($event)"
+      />
+    }
+  </section>
+} @else if (erroCarga(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="tentarDeNovo()">Tentar de novo</button>
+  </div>
+} @else {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+}

@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { paginasDe, textoDoPdf } from '../../test/helpers/pdf.js';
 import type { ItemNoPeriodo } from '../fechamento/fechamento.service.js';
 import {
@@ -181,9 +184,17 @@ describe('termo de aceite', () => {
 });
 
 describe('gerador de PDF', () => {
-  it('não lê outros arquivos do servidor', async () => {
-    await expect(
-      new GeradorDePdf().gerar({ content: [{ image: '/etc/hostname' }] }),
-    ).rejects.toThrow();
+  it('não lê outros arquivos do servidor nem endereços', async () => {
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const arquivo = join(mkdtempSync(join(tmpdir(), 'pdf-')), 'imagem.png');
+    writeFileSync(arquivo, Buffer.from(png, 'base64'));
+    const gerar = (image: string) =>
+      new GeradorDePdf().gerar({ content: [{ image }] });
+
+    // A imagem é válida: o que impede a leitura é a política, não o formato.
+    await expect(gerar(`data:image/png;base64,${png}`)).resolves.toBeDefined();
+    await expect(gerar(arquivo)).rejects.toThrow(/denied/i);
+    await expect(gerar('http://127.0.0.1:9/a.png')).rejects.toThrow(/denied/i);
   });
 });

@@ -8,7 +8,12 @@
   @if (opcoes().length > 0) {
     <label class="fechamento__periodo">
       <span>Período</span>
-      <select id="periodo" class="seletor" (change)="endereco.escolher($event)">
+      <select
+        id="periodo"
+        class="seletor"
+        [disabled]="enviando()"
+        (change)="endereco.escolher($event)"
+      >
         @for (p of opcoes(); track p.id) {
           <option [value]="p.id" [selected]="p.id === (endereco.pedido() ?? painel()?.periodo?.id)">
             {{ p.rotulo }}
@@ -18,6 +23,12 @@
     </label>
   }
 </div>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro fechamento__erro" role="alert" tabindex="-1">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
 
 @if (erro(); as mensagem) {
   <div class="alerta alerta--erro" role="alert">
@@ -46,7 +57,7 @@
     </div>
   }
   <section class="folha" aria-labelledby="titulo-periodos">
-    <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+    <table class="tabela tabela--empilhada-cedo fechamento__tabela" role="table">
       <caption class="visualmente-oculto">
         Ordens de serviço do período com lançamentos aguardando decisão, horas aprovadas, valor e
         situação
@@ -71,7 +82,13 @@
       </thead>
       <tbody role="rowgroup">
         @for (l of linhas(); track l.id) {
-          <tr class="linha-os" [class.linha-os--aberta]="detalhando() === l.id" role="row">
+          <tr
+            class="linha-os"
+            [class.linha-os--aberta]="
+              detalhando() === l.id || (l.fechada && documentando() === l.id)
+            "
+            role="row"
+          >
             <td role="cell" data-rotulo="OS">
               <span>
                 <span class="numero-estreito fechamento__numero">{{
@@ -103,9 +120,14 @@
                 @if (l.quando) {
                   &ngsp;<small>{{ l.quando }}</small>
                 }
+                @if (l.termo; as termo) {
+                  &ngsp;<small [class.fechamento__atencao]="!termo.recebido">{{
+                    termo.situacao
+                  }}</small>
+                }
               </span>
             </td>
-            <!-- Sem data-rotulo: no celular o botão diz o que faz. -->
+            <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
             <td role="cell" class="fechamento__acoes">
               <div class="fechamento__botoes">
                 <button
@@ -116,6 +138,16 @@
                 >
                   Detalhar<span class="visualmente-oculto"> a OS {{ l.numero }}</span>
                 </button>
+                @if (l.fechada) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [attr.aria-expanded]="documentando() === l.id"
+                    (click)="alternarDocumentos(l.id)"
+                  >
+                    Documentos<span class="visualmente-oculto"> da OS {{ l.numero }}</span>
+                  </button>
+                }
               </div>
             </td>
           </tr>
@@ -136,6 +168,71 @@
                 } @else {
                   <p aria-busy="true">Carregando...</p>
                 }
+              </td>
+            </tr>
+          }
+          @if (l.fechada && documentando() === l.id) {
+            <tr class="linha-detalhe" role="row">
+              <td colspan="6" role="cell">
+                <div class="documentos">
+                  <div class="documentos__linha">
+                    <p><strong>Relatório de horas</strong></p>
+                    &ngsp;
+                    <app-baixar-pdf
+                      [url]="l.arquivos.relatorio"
+                      documento="relatório de horas"
+                      (erro)="mostrarErro($event)"
+                    />
+                  </div>
+                  &ngsp;
+                  <div class="documentos__linha">
+                    <p>
+                      <strong>Termo de aceite</strong>&ngsp;<span>{{
+                        l.termo?.emitido ?? 'o gestor ainda não emitiu'
+                      }}</span>
+                    </p>
+                    @if (l.termo) {
+                      &ngsp;
+                      <app-baixar-pdf
+                        [url]="l.arquivos.termo"
+                        documento="termo de aceite"
+                        (erro)="mostrarErro($event)"
+                      />
+                    }
+                  </div>
+                  @if (l.termo; as termo) {
+                    <div class="documentos__linha">
+                      @if (termo.recebido; as recebido) {
+                        <p id="recebimento" tabindex="-1">{{ recebido }}</p>
+                        @if (podeReceber()) {
+                          <button
+                            type="button"
+                            class="botao"
+                            [disabled]="enviando()"
+                            (click)="desfazerRecebimento(l.id)"
+                          >
+                            Desfazer confirmação
+                          </button>
+                        }
+                      } @else {
+                        <p id="recebimento" tabindex="-1">
+                          Depois da sua confirmação, o gestor não corrige mais o termo.
+                        </p>
+                        @if (podeReceber()) {
+                          <button
+                            type="button"
+                            class="botao botao--principal"
+                            [disabled]="enviando()"
+                            [attr.aria-busy]="enviando() ? 'true' : null"
+                            (click)="confirmarRecebimento(l.id, termo.versao)"
+                          >
+                            Confirmar recebimento
+                          </button>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
               </td>
             </tr>
           }

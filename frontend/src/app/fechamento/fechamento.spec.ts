@@ -8,6 +8,7 @@ import {
 import { Router, provideRouter } from '@angular/router';
 import { Conta, Sessao } from '../acesso/sessao';
 import { comSessao, GESTOR } from '../acesso/sessao-de-teste';
+import { SituacaoDoTermo } from '../documentos/documentos.api';
 import { Fechamento } from './fechamento';
 import { Consolidado, DetalheDaOs, OsNoPeriodo, Painel, Periodo } from './fechamento.api';
 
@@ -48,7 +49,7 @@ const OS1: OsNoPeriodo = {
   pendentes: 0,
   minutos: 600,
   valor: '1000.00',
-  fechamento: { id: 'f1', por: 'Ana Souza', em: '2026-12-22' },
+  fechamento: { id: 'f1', por: 'Ana Souza', em: '2026-12-22', termo: null },
   reabertura: null,
 };
 const OS2: OsNoPeriodo = {
@@ -116,6 +117,21 @@ const DETALHE: DetalheDaOs = {
     },
   ],
 };
+
+/** A OS1 com termo de aceite emitido. */
+const fechadaComTermo = (mudancas: Partial<SituacaoDoTermo> = {}): OsNoPeriodo => ({
+  ...OS1,
+  fechamento: {
+    ...OS1.fechamento!,
+    termo: {
+      versao: 1,
+      emitidoEm: '2026-12-23',
+      recebidoPor: null,
+      recebidoEm: null,
+      ...mudancas,
+    },
+  },
+});
 
 const DIEGO: Conta = { ...GESTOR, id: 'u-diego', nome: 'Diego Alves' };
 const ERRO_422 = { status: 422, statusText: 'Unprocessable Entity' };
@@ -267,10 +283,24 @@ describe('Fechamento', () => {
     );
   });
 
-  it('a OS fechada não tem Fechar nem pendentes para ver', async () => {
+  it('a OS fechada não tem Fechar nem pendentes para ver, e leva aos documentos dela', async () => {
     await montar();
     expect(() => botao('Fechar', linhas()[0])).toThrow();
-    expect(linhas()[0].querySelector('a')).toBeNull();
+    const links = Array.from(linhas()[0].querySelectorAll('a'));
+    expect(links.map((a) => [texto(a), a.getAttribute('href')])).toEqual([
+      ['Documentos da OS 1/2026', `/fechamento/${DEZEMBRO.id}/os/os1`],
+    ]);
+    expect(texto(linhas()[2])).not.toContain('Documentos');
+  });
+
+  it('a situação diz se o termo de aceite foi emitido e se o fornecedor recebeu', async () => {
+    const recebida = fechadaComTermo({ recebidoPor: 'Fornecedor', recebidoEm: '2026-12-24' });
+    await montar(painel([fechadaComTermo(), { ...recebida, os: { ...OS1.os, id: 'os9' } }]));
+    const situacoes = linhas().map((l) => texto(l.querySelector('td[data-rotulo="Situação"]')));
+    expect(situacoes).toEqual([
+      'Fechada por Ana Souza em 22/12/2026 termo emitido em 23/12/2026',
+      'Fechada por Ana Souza em 22/12/2026 termo recebido em 24/12/2026',
+    ]);
   });
 
   it('fechar pede confirmação com os totais e envia os que a tela mostrou', async () => {
@@ -290,9 +320,7 @@ describe('Fechamento', () => {
     expect(pedido.request.body).toEqual({ minutos: 5760, valor: '9600.00' });
     pedido.flush({ id: 'f1' }, { status: 201, statusText: 'Created' });
     await atualizar();
-    pedidoDoPainel().flush(
-      painel([{ ...OS3, fechamento: { id: 'f1', por: 'Ana Souza', em: '2026-12-22' } }]),
-    );
+    pedidoDoPainel().flush(painel([{ ...OS3, fechamento: OS1.fechamento }]));
     await atualizar();
     expect(texto(el.querySelector('[role="status"]'))).toBe(
       'OS 3/2026 fechada em dezembro de 2026.',
@@ -488,7 +516,16 @@ describe('Fechamento', () => {
       const form = texto(el.querySelector('.reabertura'));
       expect(form).toContain('Reabrir a OS 1/2026 em dezembro de 2026?');
       expect(form).toContain('10:00 h e R$ 1.000,00 deixam de contar no valor fechado');
+      expect(form).not.toContain('termo de aceite');
       expect(document.activeElement).toBe(campo());
+    });
+
+    it('com termo emitido, avisa que ele deixa de valer', async () => {
+      await montar(painel([fechadaComTermo()]));
+      await clicar('Reabrir', linhas()[0]);
+      expect(texto(el.querySelector('#aviso-reabrir'))).toContain(
+        'O termo de aceite deixa de valer: depois de fechar de novo, emita outro.',
+      );
     });
 
     it('envia a justificativa e o fechamento que a tela mostrou', async () => {
@@ -593,6 +630,18 @@ describe('Fechamento', () => {
             reabertoPor: 'Diego Alves',
             reabertoEm: '2026-12-22',
             justificativa: MOTIVO,
+            termo: fechadaComTermo().fechamento!.termo,
+          },
+          {
+            id: 'f-1',
+            minutos: 60,
+            valor: '100.00',
+            fechadoPor: 'Ana Souza',
+            fechadoEm: '2026-12-20',
+            reabertoPor: 'Ana Souza',
+            reabertoEm: '2026-12-20',
+            justificativa: MOTIVO,
+            termo: null,
           },
         ],
       });
@@ -600,7 +649,10 @@ describe('Fechamento', () => {
       const historico = Array.from(el.querySelectorAll('.historico__item')).map((i) => texto(i));
       expect(historico).toEqual([
         'Fechada por Ana Souza em 21/12/2026, com 95:00 h e R$ 9.500,00. ' +
-          `Reaberta por Diego Alves em 22/12/2026: “${MOTIVO}”`,
+          `Reaberta por Diego Alves em 22/12/2026: “${MOTIVO}” ` +
+          'O termo emitido em 23/12/2026 deixou de valer.',
+        'Fechada por Ana Souza em 20/12/2026, com 1:00 h e R$ 100,00. ' +
+          `Reaberta por Ana Souza em 20/12/2026: “${MOTIVO}”`,
       ]);
     });
   });
@@ -625,7 +677,9 @@ describe('Fechamento', () => {
       const pedido = http.expectOne({ method: 'GET', url: rotaDoCsv });
       expect(pedido.request.responseType).toBe('blob');
       const arquivo = new Blob(['a;b']);
-      pedido.flush(arquivo);
+      pedido.flush(arquivo, {
+        headers: { 'Content-Disposition': 'attachment; filename="fechamento-2026-12.csv"' },
+      });
       await atualizar();
       expect(criarUrl).toHaveBeenCalledWith(arquivo);
       expect(baixado).toBe('fechamento-2026-12.csv blob:x');
@@ -648,6 +702,7 @@ describe('Fechamento', () => {
       http
         .expectOne(rotaDoCsv)
         .flush(new Blob(['{}']), { status: 500, statusText: 'Internal Server Error' });
+      await vi.waitFor(() => expect(el.querySelector('.fechamento__erro')).toBeTruthy());
       await atualizar();
       expect(texto(el.querySelector('.fechamento__erro'))).toContain('Tente de novo');
       expect(botao('Exportar CSV').disabled).toBe(false);

@@ -1,0 +1,24 @@
+// Dados de uma OS em pares de rótulo e valor, em quantas colunas couberem; --ficha-coluna muda a
+// largura mínima de cada uma.
+// <dl class="ficha"><div><dt>Projeto</dt><dd>PRJ-001 <small>complemento</small></dd></div></dl>
+.ficha {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--ficha-coluna, 16rem), 100%), 1fr));
+  gap: var(--esp-4) var(--esp-6);
+  margin-top: var(--esp-6);
+
+  dt {
+    font-size: var(--fonte-xs);
+    color: var(--cor-texto-2);
+  }
+
+  dd {
+    font-weight: var(--peso-medio);
+  }
+
+  small {
+    display: block;
+    font-weight: var(--peso-texto);
+    color: var(--cor-texto-2);
+  }
+}

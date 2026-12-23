@@ -1,0 +1,41 @@
+// O termo de aceite. Campos, botões e alerta vêm de src/styles; aqui fica só a grade.
+:host {
+  display: block;
+}
+
+.termo {
+  display: grid;
+  gap: var(--esp-5);
+}
+
+.termo__campos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--esp-4);
+}
+
+.termo__largo,
+.termo__atraso {
+  grid-column: 1 / -1;
+}
+
+.termo__atraso .campo__controle {
+  max-width: 10.5rem;
+}
+
+.termo__erro:focus-visible {
+  outline: 2px solid var(--cor-acao);
+  outline-offset: 2px;
+}
+
+.termo__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+@media (max-width: 48rem) {
+  .termo__campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

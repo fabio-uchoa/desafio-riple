@@ -1,0 +1,85 @@
+// Os documentos de uma OS fechada. A ficha, as seções e os botões vêm de src/styles.
+:host {
+  // Os quatro pares cabem numa linha a partir de 1.080px de tela.
+  --ficha-coluna: 10.5rem;
+
+  display: block;
+}
+
+.documentos__sub {
+  margin-top: var(--esp-1);
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+.documentos__status {
+  font-size: var(--fonte-md);
+  font-weight: 600;
+  color: var(--cor-ativa-texto);
+
+  &:not(:empty) {
+    margin-bottom: var(--esp-4);
+  }
+}
+
+.documentos__erro {
+  margin-bottom: var(--esp-4);
+}
+
+.documentos__erro:focus-visible,
+#titulo-termo:focus-visible {
+  outline: 2px solid var(--cor-acao);
+  outline-offset: 2px;
+}
+
+// Texto para ler e um formulário: a linha não precisa ir até a borda da tela.
+.documento {
+  max-width: 60rem;
+  padding-top: var(--esp-5);
+  border-top: 1px solid var(--cor-fio);
+
+  .secao-cabecalho {
+    align-items: center;
+    margin-bottom: var(--esp-2);
+  }
+
+  > p {
+    max-width: 65ch;
+    color: var(--cor-texto-2);
+  }
+
+  .ficha {
+    margin-top: var(--esp-5);
+  }
+}
+
+.documento__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-4);
+}
+
+.documento__antes {
+  margin-bottom: var(--esp-5);
+}
+
+// O que o gestor escreveu, com as quebras de linha dele.
+.documento__texto {
+  grid-column: 1 / -1;
+
+  dd {
+    max-width: 65ch;
+    font-weight: var(--peso-texto);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}
+
+.documento__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  margin-top: var(--esp-5);
+}

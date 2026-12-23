@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { SituacaoDoTermo } from '../documentos/documentos.api';
 import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
 import { Periodo } from './fechamento.api';
 import { ItemDoPeriodo } from './itens-do-periodo';
@@ -17,6 +18,8 @@ export interface OsDoFornecedor {
   /** `YYYY-MM-DD`. */
   fechadaEm: string | null;
   reabertaEm: string | null;
+  /** O termo de aceite do fechamento em vigor; nulo até o gestor emitir. */
+  termo: SituacaoDoTermo | null;
 }
 
 export interface PainelDoFornecedor {
@@ -47,6 +50,19 @@ export class FornecedorApi {
   }
 
   detalhe(periodoId: string, osId: string): Observable<{ itens: ItemDoPeriodo[] }> {
-    return this.http.get<{ itens: ItemDoPeriodo[] }>(`${this.base}/${periodoId}/ordens/${osId}`);
+    return this.http.get<{ itens: ItemDoPeriodo[] }>(this.rota(periodoId, osId));
+  }
+
+  /** Vai com a versão que a tela mostrou: se o gestor corrigiu, nada é confirmado (422). */
+  confirmarRecebimento(periodoId: string, osId: string, versao: number): Observable<void> {
+    return this.http.put<void>(`${this.rota(periodoId, osId)}/termo/recebimento`, { versao });
+  }
+
+  desfazerRecebimento(periodoId: string, osId: string): Observable<void> {
+    return this.http.delete<void>(`${this.rota(periodoId, osId)}/termo/recebimento`);
+  }
+
+  rota(periodoId: string, osId: string): string {
+    return `${this.base}/${periodoId}/ordens/${osId}`;
   }
 }

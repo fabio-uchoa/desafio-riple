@@ -55,7 +55,7 @@
   </div>
 } @else {
   <section class="folha" aria-labelledby="titulo-fechamento">
-    <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+    <table class="tabela tabela--empilhada-cedo fechamento__tabela" role="table">
       <caption class="visualmente-oculto">
         Ordens de serviço do período com pendentes, horas aprovadas, valor e situação
       </caption>
@@ -98,7 +98,7 @@
               <span>
                 {{ l.o.pendentes }}
                 @if (l.o.pendentes > 0) {
-                  &ngsp;<small class="fechamento__impede">{{
+                  &ngsp;<small class="fechamento__atencao">{{
                     l.o.pendentes === 1 ? 'impede fechar' : 'impedem fechar'
                   }}</small>
                 }
@@ -120,6 +120,9 @@
                 >
                 @if (l.fechada; as quem) {
                   &ngsp;<small>{{ quem }}</small>
+                  @if (l.termo; as termo) {
+                    &ngsp;<small>{{ termo }}</small>
+                  }
                 } @else if (l.reaberta) {
                   &ngsp;<small>{{ l.reaberta }}</small>
                 }
@@ -147,6 +150,11 @@
                   >
                     Reabrir<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
                   </button>
+                  <a
+                    class="botao botao--compacto"
+                    [routerLink]="['/fechamento', periodo()?.id, 'os', l.o.os.id]"
+                    >Documentos<span class="visualmente-oculto"> da OS {{ l.o.os.numero }}</span></a
+                  >
                 } @else if (l.o.pendentes > 0) {
                   <a
                     class="botao botao--compacto"
@@ -240,6 +248,9 @@
                       } @else {
                         Como a OS não está ativa, lançar e corrigir horas nela continua bloqueado.
                       }
+                      @if (l.termo) {
+                        O termo de aceite deixa de valer: depois de fechar de novo, emita outro.
+                      }
                     </p>
                   </div>
                   <div class="campo reabertura__campo">
@@ -308,6 +319,9 @@
                           @for (h of historico(); track h.id) {
                             <li class="historico__item">
                               <span>{{ h.fechada }}</span>&ngsp;<span>{{ h.reaberta }}</span>
+                              @if (h.termo) {
+                                &ngsp;<span>{{ h.termo }}</span>
+                              }
                             </li>
                           }
                         </ul>
@@ -349,7 +363,7 @@
       </div>
     </div>
     <div class="folha">
-      <table class="tabela tabela--empilhada fechamento__tabela" role="table">
+      <table class="tabela tabela--empilhada-cedo fechamento__tabela" role="table">
         <caption class="visualmente-oculto">
           Horas e valor fechados no período por fornecedor, e o que ainda está em aberto
         </caption>
@@ -392,7 +406,7 @@
                 <span class="fechamento__aberto">
                   {{ f.emAberto ?? 'Nada' }}
                   @if (f.pendentes; as pendentes) {
-                    &ngsp;<small class="fechamento__impede">{{ pendentes }}</small>
+                    &ngsp;<small class="fechamento__atencao">{{ pendentes }}</small>
                   }
                 </span>
               </td>
