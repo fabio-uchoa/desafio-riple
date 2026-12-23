@@ -15,6 +15,16 @@ export interface Periodo {
   terminou: boolean;
   /** Ainda não começou: não fecha. */
   futuro: boolean;
+  /** Fechado por inteiro: nenhuma OS dele fecha nem reabre. */
+  fechado: boolean;
+}
+
+/** Texto vazio não filtra. */
+export interface FiltrosDoPainel {
+  /** Número da OS, `N/AAAA`. */
+  os: string;
+  /** Id do projeto. */
+  projeto: string;
 }
 
 export interface OsNoPeriodo {
@@ -38,6 +48,8 @@ export interface Painel {
   periodo: Periodo | null;
   ordens: OsNoPeriodo[];
   consolidado: Consolidado;
+  /** Tudo o que há no período, filtrado ou não. */
+  opcoes: { os: string[]; projetos: { id: string; nome: string }[] };
 }
 
 /** Horas e valor do que já fechou; `emAberto` ainda pode mudar. */
@@ -79,22 +91,28 @@ export interface DetalheDaOs {
   }[];
 }
 
+const preenchidos = (valores: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(valores).filter(([, valor]) => valor !== ''));
+
 @Injectable({ providedIn: 'root' })
 export class FechamentoApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/fechamento';
 
-  painel(periodoId: string | null): Observable<Painel> {
-    return this.http.get<Painel>(this.base, { params: periodoId ? { periodo: periodoId } : {} });
+  painel(periodoId: string | null, filtros: FiltrosDoPainel): Observable<Painel> {
+    return this.http.get<Painel>(this.base, {
+      params: preenchidos({ periodo: periodoId ?? '', ...filtros }),
+    });
   }
 
   detalhe(periodoId: string, osId: string): Observable<DetalheDaOs> {
     return this.http.get<DetalheDaOs>(this.rota(periodoId, osId));
   }
 
-  /** As OS fechadas do período, um item por linha. */
-  exportar(periodoId: string): Observable<Arquivo> {
-    return pedirArquivo(this.http, `${this.base}/${periodoId}/csv`);
+  /** As OS fechadas do período, um item por linha, com os filtros da tela. */
+  exportar(periodoId: string, filtros: FiltrosDoPainel): Observable<Arquivo> {
+    const query = new URLSearchParams(preenchidos({ ...filtros })).toString();
+    return pedirArquivo(this.http, `${this.base}/${periodoId}/csv${query ? `?${query}` : ''}`);
   }
 
   /** Vai com os totais que a tela mostrou: se mudaram, o servidor não fecha (422). */

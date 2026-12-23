@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData } from '../formatacao';
-import { Periodo } from './fechamento.api';
+import { FiltrosDoPainel, Periodo } from './fechamento.api';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -40,8 +40,43 @@ export function periodoNoEndereco(): {
       void router.navigate([], {
         relativeTo: rota,
         queryParams: { periodo: (evento.target as HTMLSelectElement).value },
+        queryParamsHandling: 'merge',
         replaceUrl: true,
       }),
+  };
+}
+
+/** Os filtros da tela do gestor, também no endereço; texto vazio não filtra. */
+export function filtrosNoEndereco(): {
+  atuais: Signal<FiltrosDoPainel>;
+  filtrar: (qual: keyof FiltrosDoPainel, evento: Event) => void;
+  limpar: () => void;
+} {
+  const rota = inject(ActivatedRoute);
+  const router = inject(Router);
+  const parametros = toSignal(rota.queryParamMap, { requireSync: true });
+  const navegar = (queryParams: Record<string, string | null>) =>
+    void router.navigate([], {
+      relativeTo: rota,
+      queryParams,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  return {
+    atuais: computed(
+      () => {
+        const os = parametros().get('os') ?? '';
+        const projeto = parametros().get('projeto') ?? '';
+        return {
+          os: /^\d{1,9}\/\d{4}$/.test(os) ? os : '',
+          projeto: UUID.test(projeto) ? projeto : '',
+        };
+      },
+      { equal: (a, b) => a.os === b.os && a.projeto === b.projeto },
+    ),
+    filtrar: (qual, evento) =>
+      navegar({ [qual]: (evento.target as HTMLSelectElement).value || null }),
+    limpar: () => navegar({ os: null, projeto: null }),
   };
 }
 

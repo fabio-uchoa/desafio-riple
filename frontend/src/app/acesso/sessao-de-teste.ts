@@ -7,8 +7,14 @@ export const ADMIN: Conta = {
   nome: 'Conta Administradora',
   email: 'admin@exemplo.test',
   perfis: ['administrador'],
-  permissoes: ['os:consultar_todas', 'os:gerenciar'],
-  unidade: null,
+  permissoes: [
+    'apontamento:aprovar',
+    'os:consultar_todas',
+    'os:gerenciar',
+    'periodo:administrar',
+    'periodo:fechar',
+  ],
+  unidade: { id: 'un-ti', nome: 'Diretoria de Tecnologia' },
 };
 
 export const GESTOR: Conta = {
@@ -25,7 +31,7 @@ export const ATE: Conta = {
   nome: 'Bruno Lima',
   email: 'ate@exemplo.test',
   perfis: ['ate'],
-  permissoes: ['apontamento:lancar', 'os:consultar_alocadas'],
+  permissoes: ['apontamento:lancar'],
   unidade: { id: 'un-sistemas', nome: 'Gerência de Sistemas' },
 };
 

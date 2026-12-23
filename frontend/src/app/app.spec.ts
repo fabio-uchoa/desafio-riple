@@ -48,7 +48,7 @@ describe('App', () => {
     expect(el.querySelector('main.conteudo router-outlet')).not.toBeNull();
   });
 
-  it('mostra a marca e os dois links de navegação', async () => {
+  it('mostra a marca e os links de navegação', async () => {
     await configurar();
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -58,9 +58,18 @@ describe('App', () => {
     const links = [...el.querySelectorAll('.casco__nav a.casco__link')];
     expect(links.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Ordens de serviço',
+      'Aprovação',
+      'Faturamento',
+      'Períodos',
       'Situação dos serviços',
     ]);
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/ordens-servico', '/']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/ordens-servico',
+      '/aprovacao',
+      '/faturamento',
+      '/periodos',
+      '/',
+    ]);
   });
 
   const textos = (el: HTMLElement) =>
@@ -82,7 +91,7 @@ describe('App', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  it('gestor vê Ordens de serviço, Aprovação, Fechamento e Situação dos serviços', async () => {
+  it('gestor vê Ordens de serviço, Aprovação, Faturamento e Situação dos serviços', async () => {
     await configurar([comSessao(GESTOR)]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -91,15 +100,30 @@ describe('App', () => {
     expect(textos(el)).toEqual([
       'Ordens de serviço',
       'Aprovação',
-      'Fechamento',
+      'Faturamento',
       'Situação dos serviços',
     ]);
     expect([...el.querySelectorAll('.casco__nav a')].map((a) => a.getAttribute('href'))).toEqual([
       '/ordens-servico',
       '/aprovacao',
-      '/fechamento',
+      '/faturamento',
       '/',
     ]);
+  });
+
+  it('só o administrador vê Períodos', async () => {
+    await configurar([comSessao(ADMIN)]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(textos(el)).toEqual([
+      'Ordens de serviço',
+      'Aprovação',
+      'Faturamento',
+      'Períodos',
+      'Situação dos serviços',
+    ]);
+    expect(el.querySelector('.casco__nav a[href="/periodos"]')).not.toBeNull();
   });
 
   it('o menu segue a conta: outra conta troca Aprovação por Apontamentos', async () => {

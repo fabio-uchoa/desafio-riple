@@ -61,20 +61,6 @@ export interface DetalheOs extends Omit<ResumoOs, 'projeto'> {
   itens: ItemOsDetalhe[];
 }
 
-/** A OS para quem está alocado nela: só os próprios itens, sem valores, contrato, ESP nem pessoas. */
-export interface OsAlocada extends Pick<
-  ResumoOs,
-  'id' | 'numero' | 'situacao' | 'projeto' | 'vigenciaInicio' | 'vigenciaFim'
-> {
-  itens: {
-    id: string;
-    perfil: string;
-    horas: string;
-    horasConsumidas: string;
-    saldoHoras: string;
-  }[];
-}
-
 /** Corpo de criar e editar. As horas vão como número JSON. */
 export interface EntradaOs {
   numero: string;
@@ -145,10 +131,6 @@ export class OrdensServicoApi {
 
   detalhar(id: string): Observable<DetalheOs> {
     return this.http.get<DetalheOs>(`${this.base}/${id}`);
-  }
-
-  detalharAlocada(id: string): Observable<OsAlocada> {
-    return this.http.get<OsAlocada>(`${this.base}/${id}/alocada`);
   }
 
   criar(entrada: EntradaOs): Observable<{ id: string }> {

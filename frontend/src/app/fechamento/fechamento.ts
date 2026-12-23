@@ -27,11 +27,18 @@ import {
   justificativaValida,
   mensagemDaJustificativa,
 } from '../justificativa';
-import { Resposta, comErro, opcaoDePeriodo, periodoNoEndereco } from './consulta';
+import {
+  Resposta,
+  comErro,
+  filtrosNoEndereco,
+  opcaoDePeriodo,
+  periodoNoEndereco,
+} from './consulta';
 import {
   Consolidado,
   DetalheDaOs,
   FechamentoApi,
+  FiltrosDoPainel,
   OsNoPeriodo,
   Painel,
   Periodo,
@@ -63,10 +70,10 @@ function linhaDoConsolidado(id: string, nome: string, s: SomaDoPeriodo) {
 }
 
 /**
- * Tela "Fechamento" do gestor: escolhe o período e vê, em cada OS das unidades dele, o que falta
- * decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor. Fecha uma OS por
- * vez, depois de confirmar, e reabre com justificativa; da fechada saem os documentos. O período
- * mora no endereço; quem decide se dá para fechar ou reabrir é o servidor, e depois de cada
+ * Tela "Faturamento" do gestor e do administrador: escolhe o período e vê, em cada OS ao alcance
+ * dele, o que falta decidir, as horas aprovadas e o valor; embaixo, o que já fechou por fornecedor.
+ * Fecha uma OS por vez, depois de confirmar; da fechada saem os documentos. Só o administrador
+ * reabre, com justificativa. O período e os filtros moram no endereço; quem decide se dá para fechar ou reabrir é o servidor, e depois de cada
  * tentativa a lista é pedida de novo.
  */
 @Component({
@@ -84,6 +91,7 @@ export class Fechamento {
 
   protected readonly endereco = periodoNoEndereco();
   private readonly pedido = this.endereco.pedido;
+  protected readonly filtros = filtrosNoEndereco();
 
   /** A conta para quem a lista foi pedida. */
   private contaId: string | null = null;
@@ -94,6 +102,7 @@ export class Fechamento {
   private readonly periodos = signal<readonly Periodo[]>([]);
   protected readonly periodo = signal<Periodo | null>(null);
   protected readonly ordens = signal<readonly OsNoPeriodo[] | null>(null);
+  private readonly opcoesDosFiltros = signal<Painel['opcoes']>({ os: [], projetos: [] });
   private readonly consolidado = signal<Consolidado | null>(null);
   protected readonly erroCarga = signal<string | null>(null);
   private readonly recarregando = signal(false);
@@ -123,11 +132,21 @@ export class Fechamento {
   /** Resultado curto da última ação, lido pela região de status. */
   protected readonly status = signal('');
 
-  private readonly cargas = new Subject<{ periodo: string | null } | null>();
+  private readonly cargas = new Subject<{
+    periodo: string | null;
+    filtros: FiltrosDoPainel;
+  } | null>();
   /** Pede o detalhe de uma OS; null só cancela o pedido no ar. */
   private readonly detalhes = new Subject<{ periodo: string; os: string } | null>();
 
-  protected readonly unidade = computed(() => this.sessao.usuario()?.unidade?.nome ?? null);
+  protected readonly alcance = computed(() => {
+    const unidade = this.sessao.usuario()?.unidade;
+    if (!unidade) return null;
+    return this.sessao.emTodasAsUnidades()
+      ? 'Horas aprovadas das OS de todas as unidades'
+      : `Horas aprovadas das OS da unidade ${unidade.nome} e das abaixo dela`;
+  });
+  protected readonly administra = computed(() => this.sessao.pode('periodo:administrar'));
   protected readonly semPessoa = computed(() => {
     const conta = this.sessao.usuario();
     return conta !== null && conta.unidade === null;
@@ -140,6 +159,24 @@ export class Fechamento {
     return this.periodos()
       .filter((p) => !p.futuro || p.id === atual)
       .map(opcaoDePeriodo);
+  });
+
+  protected readonly temFiltro = computed(() => {
+    const { os, projeto } = this.filtros.atuais();
+    return Boolean(os || projeto);
+  });
+  /** A OS do endereço entra no seletor mesmo sem estar no período. */
+  protected readonly opcoesOs = computed(() => {
+    const numeros = this.opcoesDosFiltros().os;
+    const { os } = this.filtros.atuais();
+    return !os || numeros.includes(os) ? numeros : [os, ...numeros];
+  });
+  protected readonly opcoesProjeto = computed(() => {
+    const { projetos } = this.opcoesDosFiltros();
+    const { projeto } = this.filtros.atuais();
+    return !projeto || projetos.some((p) => p.id === projeto)
+      ? projetos
+      : [{ id: projeto, nome: 'Projeto fora deste período' }, ...projetos];
   });
 
   protected readonly linhas = computed(() =>
@@ -173,9 +210,11 @@ export class Fechamento {
 
   protected readonly fraseVazia = computed(() => {
     const periodo = this.periodo();
-    return periodo
-      ? `Nenhuma OS das suas unidades em ${periodo.nome}.`
-      : 'Nenhum período cadastrado.';
+    if (!periodo) return 'Nenhum período cadastrado.';
+    if (this.temFiltro()) return `Nenhuma OS em ${periodo.nome} com esses filtros.`;
+    return this.sessao.emTodasAsUnidades()
+      ? `Nenhuma OS em ${periodo.nome}.`
+      : `Nenhuma OS das suas unidades em ${periodo.nome}.`;
   });
 
   protected readonly historico = computed(() =>
@@ -193,7 +232,7 @@ export class Fechamento {
     // Uma carga por vez: a nova cancela a anterior (troca de conta, de período, recarga).
     this.cargas
       .pipe(
-        switchMap((c) => (c ? comErro(this.api.painel(c.periodo)) : EMPTY)),
+        switchMap((c) => (c ? comErro(this.api.painel(c.periodo, c.filtros)) : EMPTY)),
         takeUntilDestroyed(),
       )
       .subscribe(({ dados, erro }) => {
@@ -213,22 +252,28 @@ export class Fechamento {
       )
       .subscribe((resposta) => this.detalhe.set(resposta));
 
-    // A tela segue a conta e o período do endereço: mudou um deles, tudo é pedido de novo.
+    // A tela segue a conta, o período e os filtros do endereço: mudou um, tudo é pedido de novo.
     effect(() => {
       const conta = this.sessao.usuario();
       const id = conta?.unidade ? conta.id : null;
       const periodo = this.pedido();
-      untracked(() => this.recomecar(id, periodo));
+      const filtros = this.filtros.atuais();
+      untracked(() => this.recomecar(id, periodo, filtros));
     });
   }
 
   // ---- carga ----
 
-  private recomecar(contaId: string | null, periodo: string | null): void {
+  private recomecar(
+    contaId: string | null,
+    periodo: string | null,
+    filtros: FiltrosDoPainel,
+  ): void {
     if (contaId !== this.contaId) {
       this.contaId = contaId;
       this.periodos.set([]);
       this.periodo.set(null);
+      this.opcoesDosFiltros.set({ os: [], projetos: [] });
     }
     this.geracao++;
     this.ordens.set(null);
@@ -243,14 +288,15 @@ export class Fechamento {
     this.fecharReabertura();
     this.fecharDetalhe();
     this.recarregando.set(contaId !== null);
-    this.cargas.next(contaId === null ? null : { periodo });
+    this.cargas.next(contaId === null ? null : { periodo, filtros });
   }
 
-  private receber({ periodos, periodo, ordens, consolidado }: Painel): void {
+  private receber({ periodos, periodo, ordens, consolidado, opcoes }: Painel): void {
     this.periodos.set(periodos);
     this.periodo.set(periodo);
     this.ordens.set(ordens);
     this.consolidado.set(consolidado);
+    this.opcoesDosFiltros.set(opcoes);
     // Outro gestor pode ter reaberto enquanto o formulário estava na tela.
     if (!ordens.some((o) => o.os.id === this.reabrindo() && o.fechamento)) this.fecharReabertura();
   }
@@ -258,7 +304,10 @@ export class Fechamento {
   /** Pede de novo o período que está na tela, mesmo que o endereço não o diga. */
   private recarregar(): void {
     this.recarregando.set(true);
-    this.cargas.next({ periodo: this.pedido() ?? this.periodo()?.id ?? null });
+    this.cargas.next({
+      periodo: this.pedido() ?? this.periodo()?.id ?? null,
+      filtros: this.filtros.atuais(),
+    });
   }
 
   protected tentarDeNovo(): void {
@@ -365,7 +414,7 @@ export class Fechamento {
     this.status.set('');
     this.exportando.set(true);
     this.exportacao = this.api
-      .exportar(periodo.id)
+      .exportar(periodo.id, this.filtros.atuais())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (arquivo) => {

@@ -64,7 +64,8 @@ function exibirRelatorio({ relatorio }: Documentos): Secao {
     selo: { texto: 'Rejeitado', tipo: 'rejeitado' },
     frases: [
       fraseDaResposta(resposta),
-      'Se as horas estiverem erradas, reabra a OS no Fechamento, corrija e feche de novo. ' +
+      'Se as horas estiverem erradas, peça ao administrador para reabrir a OS no Faturamento, ' +
+        'corrija e feche de novo. ' +
         'Se estiverem certas, disponibilize outra vez.',
     ],
   };

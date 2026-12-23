@@ -1,24 +1,68 @@
 <div class="cabecalho-pagina">
   <div>
-    <h1 id="titulo-fechamento" tabindex="-1">Fechamento</h1>
-    @if (unidade(); as nome) {
-      <p class="fechamento__sub">Horas aprovadas das OS da unidade {{ nome }} e das abaixo dela</p>
+    <h1 id="titulo-fechamento" tabindex="-1">Faturamento</h1>
+    @if (alcance(); as texto) {
+      <p class="fechamento__sub">{{ texto }}</p>
     }
   </div>
   @if (opcoes().length > 0) {
-    <label class="fechamento__periodo">
-      <span>Período</span>
-      <select
-        id="periodo"
-        class="seletor"
-        [disabled]="enviando()"
-        (change)="endereco.escolher($event)"
-      >
-        @for (p of opcoes(); track p.id) {
-          <option [value]="p.id" [selected]="p.id === periodo()?.id">{{ p.rotulo }}</option>
-        }
-      </select>
-    </label>
+    <div class="fechamento__filtros" role="group" aria-label="Período e filtros">
+      <label class="fechamento__periodo">
+        <span>Período</span>
+        <select
+          id="periodo"
+          class="seletor"
+          [disabled]="enviando()"
+          (change)="endereco.escolher($event)"
+        >
+          @for (p of opcoes(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === periodo()?.id">{{ p.rotulo }}</option>
+          }
+        </select>
+      </label>
+      <label class="fechamento__periodo">
+        <span>OS</span>
+        <select
+          id="filtro-os"
+          class="seletor"
+          [disabled]="enviando()"
+          (change)="filtros.filtrar('os', $event)"
+        >
+          <option value="" [selected]="filtros.atuais().os === ''">Todas</option>
+          @for (numero of opcoesOs(); track numero) {
+            <option [value]="numero" [selected]="numero === filtros.atuais().os">
+              {{ numero }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="fechamento__periodo">
+        <span>Projeto</span>
+        <select
+          id="filtro-projeto"
+          class="seletor fechamento__projeto"
+          [disabled]="enviando()"
+          (change)="filtros.filtrar('projeto', $event)"
+        >
+          <option value="" [selected]="filtros.atuais().projeto === ''">Todos</option>
+          @for (p of opcoesProjeto(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === filtros.atuais().projeto">
+              {{ p.nome }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (temFiltro()) {
+        <button
+          type="button"
+          class="botao botao--compacto"
+          [disabled]="enviando()"
+          (click)="filtros.limpar()"
+        >
+          Limpar filtros
+        </button>
+      }
+    </div>
   }
 </div>
 
@@ -28,6 +72,20 @@
 @if (erroAcao(); as mensagem) {
   <div class="alerta alerta--erro fechamento__erro" role="alert" tabindex="-1">
     <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
+
+@if (periodo()?.fechado) {
+  <div class="alerta fechamento__trancado">
+    <p class="alerta__texto">
+      <!-- O span mantém a frase inteira num bloco só: o parágrafo é flex. -->
+      <span
+        >O período de {{ periodo()?.nome }} está fechado: nenhuma OS dele fecha nem reabre.
+        @if (administra()) {
+          Para mudar algo, <a routerLink="/periodos">reabra o período</a> primeiro.
+        }
+      </span>
+    </p>
   </div>
 }
 
@@ -141,7 +199,7 @@
                 >
                   Detalhar<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
                 </button>
-                @if (l.fechada) {
+                @if (l.fechada && administra() && !periodo()?.fechado) {
                   <button
                     type="button"
                     class="botao botao--compacto"
@@ -152,9 +210,11 @@
                   >
                     Reabrir<span class="visualmente-oculto"> a OS {{ l.o.os.numero }}</span>
                   </button>
+                }
+                @if (l.fechada) {
                   <a
                     class="botao botao--compacto"
-                    [routerLink]="['/fechamento', periodo()?.id, 'os', l.o.os.id]"
+                    [routerLink]="['/faturamento', periodo()?.id, 'os', l.o.os.id]"
                     >Documentos<span class="visualmente-oculto"> da OS {{ l.o.os.numero }}</span></a
                   >
                 } @else if (l.o.pendentes > 0) {
@@ -170,7 +230,7 @@
                       da OS {{ l.o.os.numero }}</span
                     ></a
                   >
-                } @else if (!periodo()?.futuro) {
+                } @else if (!periodo()?.futuro && !periodo()?.fechado) {
                   <button
                     type="button"
                     class="botao botao--compacto"
@@ -202,7 +262,7 @@
                     </p>
                     <p id="aviso-fechar" class="fechamento__aviso">
                       Depois disso, nada do período pode ser lançado, alterado nem excluído nesta
-                      OS.
+                      OS. Só o administrador reabre.
                       @if (periodo(); as p) {
                         @if (!p.terminou) {
                           O período ainda não terminou: até {{ formatarData(p.fim) }} ninguém lança
@@ -349,7 +409,7 @@
         <p class="secao-cabecalho__meta" id="ajuda-exportar">
           {{
             temFechada()
-              ? 'Só as OS fechadas contam nas horas, no valor e no arquivo'
+              ? 'Só as OS fechadas contam nas horas, no valor e no arquivo, que sai com os filtros da tela'
               : 'Só as OS fechadas contam nas horas e no valor. Feche uma OS para exportar'
           }}
         </p>

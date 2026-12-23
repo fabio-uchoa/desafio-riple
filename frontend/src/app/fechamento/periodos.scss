@@ -1,0 +1,56 @@
+// Períodos do administrador: as larguras da tabela e as datas. O resto é o da tela Faturamento.
+#titulo-periodos:focus-visible {
+  outline: 2px solid var(--cor-acao);
+  outline-offset: 2px;
+}
+
+.periodos__col-nome {
+  width: 22%;
+}
+
+.periodos__col-fechadas {
+  width: 12%;
+}
+
+.periodos__col-falta {
+  width: 16%;
+}
+
+.periodos__col-situacao {
+  width: 18%;
+}
+
+.periodos__col-acoes {
+  width: 32%;
+}
+
+.periodos__nome {
+  font-weight: 600;
+}
+
+.periodos__novo {
+  margin-bottom: var(--esp-5);
+}
+
+.periodos__datas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3) var(--esp-4);
+
+  .campo {
+    flex: 0 1 12rem;
+  }
+}
+
+// .confirmacao dá peso ao texto da pergunta, não ao da ajuda.
+.reabertura .campo__ajuda {
+  max-width: 60ch;
+  font-weight: 400;
+}
+
+// Até três botões: no celular quebram de linha em vez de espremer.
+@media (max-width: 64rem) {
+  .periodos__botoes {
+    flex-wrap: wrap;
+  }
+}

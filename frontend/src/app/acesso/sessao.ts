@@ -5,11 +5,11 @@ import { catchError, map, Observable, of, tap } from 'rxjs';
 export type Perfil = 'administrador' | 'gestor' | 'gestor_fornecedor' | 'ate';
 export type Permissao =
   | 'os:consultar_todas'
-  | 'os:consultar_alocadas'
   | 'os:gerenciar'
   | 'apontamento:lancar'
   | 'apontamento:aprovar'
   | 'periodo:fechar'
+  | 'periodo:administrar'
   | 'periodo:consultar_fornecedor'
   | 'documento:responder';
 
@@ -20,7 +20,7 @@ export interface Conta {
   email: string;
   perfis: Perfil[];
   permissoes: Permissao[];
-  /** Unidade da pessoa ligada à conta; `null` sem pessoa (administrador, fornecedor). */
+  /** Unidade da pessoa ligada à conta; `null` sem pessoa (fornecedor). */
   unidade: { id: string; nome: string } | null;
 }
 
@@ -49,6 +49,11 @@ export class Sessao {
   /** "Gestor", ou "Gestor, ATE" para quem tem mais de um. */
   readonly rotuloPerfis = computed(() =>
     (this.conta()?.perfis ?? []).map((p) => ROTULOS_PERFIL[p]).join(', '),
+  );
+
+  /** O gestor age na unidade dele e nas abaixo; o administrador, em todas (RN-28). */
+  readonly emTodasAsUnidades = computed(
+    () => this.conta()?.perfis.includes('administrador') ?? false,
   );
 
   /** Tem ao menos uma das permissões? */

@@ -1,8 +1,8 @@
 <div class="cabecalho-pagina aprovacao__cabecalho">
   <div>
     <h1 id="titulo-aprovacao" tabindex="-1">Aprovação</h1>
-    @if (unidade(); as nome) {
-      <p class="aprovacao__sub">Lançamentos das OS da unidade {{ nome }} e das abaixo dela</p>
+    @if (alcance(); as texto) {
+      <p class="aprovacao__sub">{{ texto }}</p>
     }
   </div>
   @if (resumo(); as r) {
@@ -32,7 +32,7 @@
   <div class="alerta alerta--erro" role="alert">
     <p class="alerta__texto"><svg appIcone="alerta"></svg>Sua conta não tem acesso a esta tela.</p>
   </div>
-} @else if (unidade()) {
+} @else if (alcance()) {
   <section class="folha" aria-labelledby="titulo-aprovacao">
     <!-- As abas e os filtros ficam na tela em qualquer estado da lista. -->
     <div class="folha__ferramentas aprovacao__filtros">
@@ -214,6 +214,9 @@
                     <span class="numero-estreito aprovacao__horas">{{ linha.horas }}</span>
                     <small class="aprovacao__horario">
                       <span class="visualmente-oculto">Horário: </span>{{ linha.horario }}
+                      @if (linha.almoco; as almoco) {
+                        <span class="aprovacao__almoco">{{ almoco }}</span>
+                      }
                     </small>
                   </span>
                 </td>

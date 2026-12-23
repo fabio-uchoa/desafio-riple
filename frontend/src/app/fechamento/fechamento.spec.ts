@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Conta, Sessao } from '../acesso/sessao';
-import { comSessao, GESTOR } from '../acesso/sessao-de-teste';
+import { ADMIN, comSessao, GESTOR } from '../acesso/sessao-de-teste';
 import { SituacaoDosDocumentos } from '../documentos/documentos.api';
 import { HORAS_REJEITADAS, NA_ETAPA } from '../documentos/documentos-de-teste';
 import { Fechamento } from './fechamento';
@@ -22,6 +22,7 @@ const JANEIRO: Periodo = {
   fim: '2027-01-20',
   terminou: false,
   futuro: false,
+  fechado: false,
 };
 const DEZEMBRO: Periodo = {
   id: id(2),
@@ -30,6 +31,7 @@ const DEZEMBRO: Periodo = {
   fim: '2026-12-20',
   terminou: true,
   futuro: false,
+  fechado: false,
 };
 const FEVEREIRO: Periodo = {
   id: id(3),
@@ -38,6 +40,7 @@ const FEVEREIRO: Periodo = {
   fim: '2027-02-20',
   terminou: false,
   futuro: true,
+  fechado: false,
 };
 
 const ALFA = { id: 'f1', razaoSocial: 'Alfa Sistemas Ltda' };
@@ -133,7 +136,15 @@ const fechadaCom = (documentos: SituacaoDosDocumentos): OsNoPeriodo => ({
 const DIEGO: Conta = { ...GESTOR, id: 'u-diego', nome: 'Diego Alves' };
 const ERRO_422 = { status: 422, statusText: 'Unprocessable Entity' };
 
-describe('Fechamento', () => {
+const OPCOES: Painel['opcoes'] = {
+  os: ['1/2026', '2/2026', '3/2026'],
+  projetos: [
+    { id: id(8), nome: 'PRJ-001 Portal de Serviços' },
+    { id: id(9), nome: 'PRJ-002 Agenda' },
+  ],
+};
+
+describe('Faturamento', () => {
   let fixture: ComponentFixture<Fechamento>;
   let http: HttpTestingController;
   let el: HTMLElement;
@@ -152,6 +163,10 @@ describe('Fechamento', () => {
 
   afterEach(() => http.verify());
 
+  /** Quem abre a tela em `montar`. */
+  let conta = GESTOR;
+  beforeEach(() => (conta = GESTOR));
+
   const painel = (
     ordens = [OS1, OS2, OS3],
     periodo: Periodo | null = DEZEMBRO,
@@ -161,6 +176,7 @@ describe('Fechamento', () => {
     periodo,
     ordens,
     consolidado,
+    opcoes: OPCOES,
   });
 
   function pedidoDoPainel(): TestRequest {
@@ -182,7 +198,7 @@ describe('Fechamento', () => {
   }
 
   async function montar(dados = painel()): Promise<void> {
-    configurar(GESTOR);
+    configurar(conta);
     await criar();
     pedidoDoPainel().flush(dados);
     await atualizar();
@@ -285,7 +301,7 @@ describe('Fechamento', () => {
     expect(() => botao('Fechar', linhas()[0])).toThrow();
     const links = Array.from(linhas()[0].querySelectorAll('a'));
     expect(links.map((a) => [texto(a), a.getAttribute('href')])).toEqual([
-      ['Documentos da OS 1/2026', `/fechamento/${DEZEMBRO.id}/os/os1`],
+      ['Documentos da OS 1/2026', `/faturamento/${DEZEMBRO.id}/os/os1`],
     ]);
     expect(texto(linhas()[2])).not.toContain('Documentos');
   });
@@ -502,7 +518,112 @@ describe('Fechamento', () => {
     expect(botao('Fechar', linhas()[0]).disabled).toBe(false);
   });
 
+  describe('filtros', () => {
+    async function escolher(seletor: string, valor: string): Promise<void> {
+      const s = el.querySelector<HTMLSelectElement>(seletor)!;
+      s.value = valor;
+      s.dispatchEvent(new Event('change'));
+      await atualizar();
+    }
+    const rotulos = (seletor: string) =>
+      Array.from(el.querySelectorAll(`${seletor} option`)).map((o) => texto(o));
+
+    it('oferece as OS e os projetos do período, e filtrar pede de novo com o filtro', async () => {
+      await montar();
+      expect(rotulos('#filtro-os')).toEqual(['Todas', '1/2026', '2/2026', '3/2026']);
+      expect(rotulos('#filtro-projeto')).toEqual([
+        'Todos',
+        'PRJ-001 Portal de Serviços',
+        'PRJ-002 Agenda',
+      ]);
+      await escolher('#filtro-os', '2/2026');
+      const porOs = pedidoDoPainel();
+      expect(porOs.request.params.get('os')).toBe('2/2026');
+      porOs.flush(painel([OS2]));
+      await atualizar();
+      expect(linhas()).toHaveLength(1);
+
+      await escolher('#filtro-projeto', id(8));
+      const porOsEProjeto = pedidoDoPainel();
+      expect(porOsEProjeto.request.params.get('os')).toBe('2/2026');
+      expect(porOsEProjeto.request.params.get('projeto')).toBe(id(8));
+      porOsEProjeto.flush(painel([OS2]));
+      await atualizar();
+
+      // Trocar o período não perde os filtros.
+      await escolher('#periodo', JANEIRO.id);
+      const outroPeriodo = pedidoDoPainel();
+      expect(outroPeriodo.request.params.get('periodo')).toBe(JANEIRO.id);
+      expect(outroPeriodo.request.params.get('os')).toBe('2/2026');
+      outroPeriodo.flush(painel([], JANEIRO));
+      await atualizar();
+      expect(texto(el.querySelector('.vazio'))).toBe(
+        'Nenhuma OS em janeiro de 2027 com esses filtros.',
+      );
+
+      await clicar('Limpar filtros');
+      const semFiltro = pedidoDoPainel();
+      expect(semFiltro.request.params.keys()).toEqual(['periodo']);
+      semFiltro.flush(painel());
+      await atualizar();
+      expect(() => botao('Limpar filtros')).toThrow();
+    });
+
+    it('a OS do endereço que não está no período continua no seletor', async () => {
+      configurar(GESTOR);
+      await TestBed.inject(Router)
+        .navigateByUrl('/?os=9/2026&projeto=x')
+        .catch(() => undefined);
+      await criar();
+      const pedido = pedidoDoPainel();
+      expect(pedido.request.params.keys()).toEqual(['os']);
+      pedido.flush(painel([]));
+      await atualizar();
+      expect(el.querySelector<HTMLSelectElement>('#filtro-os')!.value).toBe('9/2026');
+    });
+  });
+
+  describe('período fechado por inteiro', () => {
+    const FECHADO: Periodo = { ...DEZEMBRO, fechado: true };
+
+    it('ninguém fecha nem reabre OS nele, e o administrador vê onde reabrir', async () => {
+      conta = ADMIN;
+      await montar(painel([OS1, OS3], FECHADO));
+      const aviso = el.querySelector('.fechamento__trancado')!;
+      expect(texto(aviso)).toContain('O período de dezembro de 2026 está fechado');
+      expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/periodos');
+      expect(() => botao('Reabrir')).toThrow();
+      expect(() => botao('Fechar')).toThrow();
+      expect(texto(linhas()[0])).toContain('Documentos');
+    });
+
+    it('o gestor vê o aviso sem o link', async () => {
+      await montar(painel([OS1], FECHADO));
+      const aviso = el.querySelector('.fechamento__trancado')!;
+      expect(texto(aviso)).toContain('nenhuma OS dele fecha nem reabre');
+      expect(aviso.querySelector('a')).toBeNull();
+    });
+  });
+
+  it('diz de quem são as OS: da unidade do gestor, ou de todas para o administrador', async () => {
+    await montar();
+    expect(texto(el.querySelector('.fechamento__sub'))).toBe(
+      'Horas aprovadas das OS da unidade Diretoria de Tecnologia e das abaixo dela',
+    );
+    expect(() => botao('Reabrir')).toThrow();
+    TestBed.inject(Sessao).definir(ADMIN);
+    await atualizar();
+    pedidoDoPainel().flush(painel());
+    await atualizar();
+    expect(texto(el.querySelector('.fechamento__sub'))).toBe(
+      'Horas aprovadas das OS de todas as unidades',
+    );
+    expect(botao('Reabrir', linhas()[0])).toBeTruthy();
+  });
+
   describe('reabrir', () => {
+    beforeEach(() => (conta = ADMIN));
+
     const MOTIVO = 'A Carla esqueceu de lançar o dia 10.';
     const campo = () => el.querySelector<HTMLTextAreaElement>('#justificativa')!;
 
@@ -686,11 +807,11 @@ describe('Fechamento', () => {
       expect(pedido.request.responseType).toBe('blob');
       const arquivo = new Blob(['a;b']);
       pedido.flush(arquivo, {
-        headers: { 'Content-Disposition': 'attachment; filename="fechamento-2026-12.csv"' },
+        headers: { 'Content-Disposition': 'attachment; filename="faturamento-2026-12.csv"' },
       });
       await atualizar();
       expect(criarUrl).toHaveBeenCalledWith(arquivo);
-      expect(baixado).toBe('fechamento-2026-12.csv blob:x');
+      expect(baixado).toBe('faturamento-2026-12.csv blob:x');
       await vi.waitFor(() => expect(soltarUrl).toHaveBeenCalledWith('blob:x'));
       expect(botao('Exportar CSV').disabled).toBe(false);
       expect(texto(el.querySelector('[role="status"]'))).toBe(

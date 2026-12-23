@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { SituacaoOs } from '../ordens-servico/ordens-servico.api';
+import { Bloco } from './jornada';
 
 export type SituacaoLancamento = 'pendente' | 'aprovado' | 'recusado';
 
@@ -27,6 +28,8 @@ export interface Lancamento {
   entrada: string | null;
   saida: string | null;
   minutos: number;
+  /** Minutos de almoço já descontados de `minutos`. */
+  almoco: number;
   atividade: string;
   situacao: SituacaoLancamento;
   motivoRecusa: string | null;
@@ -34,8 +37,6 @@ export interface Lancamento {
   alteracao: { por: string; em: string; justificativa: string } | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
-  /** A pessoa ainda está alocada em algum item da OS. Sem isso, ela não abre a OS. */
-  alocadoNaOs: boolean;
   perfil: string;
   /** O período já fechou para a OS: nada muda no lançamento. */
   periodoFechado: boolean;
@@ -79,6 +80,11 @@ export class ApontamentosApi {
     return this.http.get<LancamentosDoMes>(this.base, { params: { mes } });
   }
 
+  /** Os horários que a pessoa já ocupou no dia, para a prévia do almoço. */
+  dia(data: string): Observable<Bloco[]> {
+    return this.http.get<Bloco[]>(`${this.base}/dia`, { params: { data } });
+  }
+
   lancar(e: EntradaLancamento): Observable<{ id: string }> {
     return this.http.post<{ id: string }>(this.base, e);
   }
@@ -97,6 +103,8 @@ export interface LancamentoDaFila {
   entrada: string | null;
   saida: string | null;
   minutos: number;
+  /** Minutos de almoço já descontados de `minutos`. */
+  almoco: number;
   atividade: string;
   /** Quantas vezes já foi alterado: volta nas ações, e o servidor avisa se mudou. */
   versao: number;
@@ -152,6 +160,11 @@ export class AprovacaoApi {
   /** Itens para onde o lançamento pode ir: os da pessoa dona, nas OS que o gestor alcança. */
   itens(id: string): Observable<ItemDisponivel[]> {
     return this.http.get<ItemDisponivel[]>(`${this.base}/${id}/itens`);
+  }
+
+  /** Os outros horários da pessoa no dia, sem o do próprio lançamento. */
+  dia(id: string, data: string): Observable<Bloco[]> {
+    return this.http.get<Bloco[]>(`${this.base}/${id}/dia`, { params: { data } });
   }
 
   editar(id: string, e: EntradaEdicao): Observable<{ id: string }> {
