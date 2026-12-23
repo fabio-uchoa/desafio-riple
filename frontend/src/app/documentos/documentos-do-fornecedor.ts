@@ -71,7 +71,7 @@ export class DocumentosDoFornecedor {
   readonly enviando = input(false);
   readonly respondido = output<Validacao>();
   readonly arquivoEscolhido = output<File>();
-  /** A mensagem de um download que falhou; nula quando outro começa. */
+  /** A mensagem de um download que falhou; nula quando ela deixa de valer. */
   readonly erro = output<string | null>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -98,6 +98,8 @@ export class DocumentosDoFornecedor {
 
   protected escolher({ target }: Event): void {
     const arquivo = (target as HTMLInputElement).files?.[0] ?? null;
+    // O aviso que estava na página era do arquivo anterior.
+    this.erro.emit(null);
     this.escolhido.set(arquivo);
     this.erroDoArquivo.set(arquivo && problemaDo(arquivo));
   }

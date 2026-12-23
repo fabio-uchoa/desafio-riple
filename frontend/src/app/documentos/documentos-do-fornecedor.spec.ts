@@ -99,8 +99,12 @@ describe('DocumentosDoFornecedor', () => {
       'Aparece aqui depois que o gestor assinar.',
     ]);
     expect(botoes()).toEqual(['Baixar PDF do relatório de horas', 'Enviar RST']);
+    const avisos: unknown[] = [];
+    fixture.componentInstance.erro.subscribe((m) => avisos.push(m));
     const arquivo = pdf();
     await escolher(arquivo);
+    // O aviso do arquivo anterior sai da página.
+    expect(avisos).toEqual([null]);
     await clicar('Enviar RST');
     expect(enviados).toEqual([arquivo]);
   });
