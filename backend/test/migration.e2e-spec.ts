@@ -307,6 +307,47 @@ describe('Migration da cadeia (e2e)', () => {
         });
       });
 
+      it('o termo é um por fechamento, e o recebimento tem quem e quando', async () => {
+        const { gestor } = await cenario();
+        const f = await fechamento(
+          await periodo('2026-02-21', '2026-03-20'),
+          gestor,
+        );
+        const termo = (colunas: Record<string, unknown> = {}) => {
+          const linha = {
+            fechamento_id: f,
+            tipo: 'total',
+            data_emissao: '2026-03-21',
+            data_entrega: '2026-03-20',
+            objeto: 'Objeto com vinte caracteres.',
+            entregas: 'Entregas com vinte caracteres.',
+            local: 'São Paulo',
+            emitido_por: gestor,
+            ...colunas,
+          };
+          const nomes = Object.keys(linha);
+          return ds.query(
+            `INSERT INTO termos_aceite (${nomes.join(', ')})
+             VALUES (${nomes.map((_, i) => `$${i + 1}`).join(', ')})`,
+            Object.values(linha),
+          );
+        };
+        for (const invalido of [
+          { tipo: 'provisorio' },
+          { objeto: `${'x'.repeat(19)}     ` },
+          { entregas: 'curto' },
+          { indice_atraso: 100.01 },
+          { local: ' ' },
+          { recebido_em: '2026-03-22' },
+        ]) {
+          await expect(termo(invalido)).rejects.toMatchObject({
+            code: '23514',
+          });
+        }
+        await termo({ indice_atraso: 100 });
+        await expect(termo()).rejects.toMatchObject({ code: '23505' });
+      });
+
       it('só o lançamento aprovado pode ter fechamento', async () => {
         const c = await cenario();
         const f = await fechamento(

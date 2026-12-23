@@ -6,6 +6,7 @@ import { abrirSessao } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { comCookie } from './helpers/apontamentos.js';
 import { limparBanco } from './helpers/banco.js';
+import { fecharOs2 } from './helpers/fechamento.js';
 
 const INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 const MOTIVO = 'A Carla esqueceu de lançar o dia 10.';
@@ -71,25 +72,8 @@ describe('Períodos do fornecedor (e2e)', () => {
     comCookie(app, quem).get(rota(os));
 
   /** A Ana aprova o que falta e fecha a 2/2026 em dezembro; devolve o id do fechamento. */
-  async function fechar(): Promise<string> {
-    const gestora = comCookie(app, ana);
-    const { body } = await gestora
-      .get('/api/aprovacao')
-      .query({ situacao: 'pendente', os: '2/2026' })
-      .expect(200);
-    const lancamentos = body.lancamentos.map(
-      ({ id, versao }: { id: string; versao: number }) => ({ id, versao }),
-    );
-    await gestora
-      .post('/api/aprovacao/aprovar')
-      .send({ lancamentos })
-      .expect(200);
-    const fechamento = await gestora
-      .post(`/api/fechamento/${dezembro}/ordens/${os2}`)
-      .send({ minutos: 5760, valor: '9600.00' })
-      .expect(201);
-    return fechamento.body.id;
-  }
+  const fechar = () =>
+    fecharOs2(app, { gestor: ana, periodo: dezembro, os: os2 });
 
   it('abre no último período que terminou, só com as OS dos contratos do fornecedor', async () => {
     const { fornecedor, periodo, ordens, total } = await painel();
@@ -125,6 +109,7 @@ describe('Períodos do fornecedor (e2e)', () => {
       valor: null,
       fechadaEm: null,
       reabertaEm: null,
+      termo: null,
     });
     const { body } = await detalhe(os2).expect(200);
     expect(body).toEqual({
@@ -180,6 +165,7 @@ describe('Períodos do fornecedor (e2e)', () => {
       valor: null,
       fechadaEm: null,
       reabertaEm: DATA,
+      termo: null,
     });
     const { body } = await detalhe(os2).expect(200);
     const tudo = JSON.stringify([resposta, body]);

@@ -26,6 +26,14 @@ export interface Periodo {
   futuro: boolean;
 }
 
+/** Em que pé está o termo de aceite de um fechamento. Datas em São Paulo, AAAA-MM-DD. */
+export interface SituacaoDoTermo {
+  versao: number;
+  emitidoEm: string;
+  recebidoPor: string | null;
+  recebidoEm: string | null;
+}
+
 export interface OsNoPeriodo {
   os: { id: string; numero: string; situacao: SituacaoOs };
   projeto: string;
@@ -35,7 +43,12 @@ export interface OsNoPeriodo {
   minutos: number;
   valor: string;
   /** `em` é a data em São Paulo, AAAA-MM-DD. */
-  fechamento: { id: string; por: string; em: string } | null;
+  fechamento: {
+    id: string;
+    por: string;
+    em: string;
+    termo: SituacaoDoTermo | null;
+  } | null;
   /** Só na OS aberta: a última vez que ela foi reaberta neste período. */
   reabertura: { por: string; em: string } | null;
 }
@@ -74,6 +87,8 @@ export interface DetalheDaOs {
     reabertoPor: string;
     reabertoEm: string;
     justificativa: string;
+    /** O termo que valia para este fechamento, se havia. */
+    termo: SituacaoDoTermo | null;
   }[];
 }
 
@@ -91,7 +106,7 @@ const doGestor = (g: PessoaAgindo): Alcance => ({
   id: g.unidadeId,
 });
 
-interface Alvo {
+export interface Alvo {
   numero: string;
   situacao: SituacaoOs;
   fim: string;
@@ -102,7 +117,7 @@ interface Alvo {
 }
 
 /** O dia de um instante em São Paulo, AAAA-MM-DD. */
-const dia = (coluna: string): string =>
+export const dia = (coluna: string): string =>
   `to_char(${coluna} AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD')`;
 
 const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
@@ -134,7 +149,19 @@ const PENDENTES = `(SELECT count(*)::int
                 JOIN itens_os io ON io.id = a.item_os_id
                WHERE ${NO_PERIODO} AND a.situacao = 'pendente')`;
 
+/** O termo do fechamento `f`, com quem o recebeu. */
+const COM_TERMO = `LEFT JOIN termos_aceite ta ON ta.fechamento_id = f.id
+         LEFT JOIN usuarios quem_recebeu ON quem_recebeu.id = ta.recebido_por`;
+const TERMO = `CASE WHEN ta.fechamento_id IS NOT NULL THEN json_build_object(
+                'versao', ta.versao, 'emitidoEm', ${dia('ta.emitido_em')},
+                'recebidoPor', quem_recebeu.nome, 'recebidoEm', ${dia('ta.recebido_em')})
+              END`;
+
 const VIGENCIA_ALCANCA = `(o.vigencia_inicio <= p.fim AND o.vigencia_fim >= p.inicio)`;
+
+/** Segura a OS até o fim da transação: fechar, reabrir e emitir o termo dela esperam a vez. */
+export const travarOs = (m: EntityManager, osId: string): Promise<unknown> =>
+  m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [osId]);
 
 @Injectable()
 export class FechamentoService {
@@ -180,7 +207,7 @@ export class FechamentoService {
               COALESCE(f.minutos, t.minutos) AS minutos,
               COALESCE(f.valor, t.valor)::text AS valor,
               CASE WHEN f.id IS NOT NULL THEN json_build_object(
-                'id', f.id, 'por', quem.nome, 'em', ${dia('f.fechado_em')})
+                'id', f.id, 'por', quem.nome, 'em', ${dia('f.fechado_em')}, 'termo', ${TERMO})
               END AS fechamento,
               CASE WHEN f.id IS NULL THEN (
                 SELECT json_build_object('por', pe.nome, 'em', ${dia('r.reaberto_em')})
@@ -196,6 +223,7 @@ export class FechamentoService {
          LEFT JOIN fechamentos f
                 ON f.os_id = o.id AND f.periodo_id = p.id AND f.reaberto_em IS NULL
          LEFT JOIN pessoas quem ON quem.id = f.fechado_por
+         ${COM_TERMO}
          CROSS JOIN LATERAL ${TOTAIS} t
         WHERE ${alcance.onde}
           AND (f.id IS NOT NULL OR (o.situacao <> 'cancelada' AND ${VIGENCIA_ALCANCA}))
@@ -257,10 +285,11 @@ export class FechamentoService {
       `SELECT f.id, f.minutos, f.valor::text AS valor,
               quem.nome AS "fechadoPor", ${dia('f.fechado_em')} AS "fechadoEm",
               r.nome AS "reabertoPor", ${dia('f.reaberto_em')} AS "reabertoEm",
-              f.justificativa_reabertura AS justificativa
+              f.justificativa_reabertura AS justificativa, ${TERMO} AS termo
          FROM fechamentos f
          JOIN pessoas quem ON quem.id = f.fechado_por
          JOIN pessoas r ON r.id = f.reaberto_por
+         ${COM_TERMO}
         WHERE f.os_id = $1 AND f.periodo_id = $2
         ORDER BY f.reaberto_em DESC`,
       [osId, periodoId],
@@ -316,9 +345,7 @@ export class FechamentoService {
     visto: TotaisVistos,
   ): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      await m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [
-        osId,
-      ]);
+      await travarOs(m, osId);
       const alvo = await this.alvo(m, g, periodoId, osId);
       const nome = nomeDoPeriodo(alvo.fim);
       if (alvo.futuro) {
@@ -409,9 +436,7 @@ export class FechamentoService {
     { fechamentoId, justificativa }: EntradaReabrir,
   ): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      await m.query('SELECT 1 FROM ordens_servico WHERE id = $1 FOR UPDATE', [
-        osId,
-      ]);
+      await travarOs(m, osId);
       const alvo = await this.alvo(m, g, periodoId, osId);
       const motivo = exigirJustificativa(
         justificativa,
@@ -446,7 +471,7 @@ export class FechamentoService {
   }
 
   /** A OS e o período, se a OS está na unidade do gestor ou abaixo dela. Não trava nada. */
-  private async alvo(
+  async alvo(
     m: EntityManager,
     g: PessoaAgindo,
     periodoId: string,

@@ -6,7 +6,7 @@ const horaSchema = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM');
 
 /** Data AAAA-MM-DD; o ano 0000 passa no zod, mas não existe no PostgreSQL. */
-const dataSchema = z.iso.date().regex(/^(?!0000)/, 'Data inválida');
+export const dataSchema = z.iso.date().regex(/^(?!0000)/, 'Data inválida');
 
 // O zod confere só forma e tipos (400). Saldo, limite do dia, horário, datas e alocação
 // são regras de negócio (422) e ficam no serviço.

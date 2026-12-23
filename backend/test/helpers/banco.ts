@@ -4,6 +4,7 @@ import { abrirSessaoDoAdmin } from './acesso.js';
 const TABELAS = [
   'apontamentos_alteracoes',
   'apontamentos',
+  'termos_aceite',
   'fechamentos_itens',
   'fechamentos',
   'periodos',

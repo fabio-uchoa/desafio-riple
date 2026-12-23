@@ -11,6 +11,7 @@ import {
   type ItemNoPeriodo,
   type OsNoPeriodo,
   type PeriodoEscolhido,
+  type SituacaoDoTermo,
 } from './fechamento.service.js';
 import { consolidar } from './regras.js';
 
@@ -26,6 +27,8 @@ export interface OsDoFornecedor {
   /** AAAA-MM-DD, em São Paulo. */
   fechadaEm: string | null;
   reabertaEm: string | null;
+  /** O termo de aceite que o gestor emitiu; nulo até lá. */
+  termo: SituacaoDoTermo | null;
 }
 
 export interface PainelDoFornecedor extends PeriodoEscolhido {
@@ -99,12 +102,12 @@ export class FornecedorService {
     };
   }
 
-  /** Só abre o que está na lista: a OS de outro fornecedor responde como a que não existe. */
-  async detalhe(
+  /** Só acha o que está na lista: a OS de outro fornecedor responde como a que não existe. */
+  async ordem(
     fornecedorId: string,
     periodoId: string,
     osId: string,
-  ): Promise<DetalheDoFornecedor> {
+  ): Promise<OsNoPeriodo> {
     const ordens = await this.fechamento.ordens(
       doFornecedor(fornecedorId),
       periodoId,
@@ -115,6 +118,15 @@ export class FornecedorService {
         'Ordem de serviço ou período não encontrado.',
       );
     }
+    return o;
+  }
+
+  async detalhe(
+    fornecedorId: string,
+    periodoId: string,
+    osId: string,
+  ): Promise<DetalheDoFornecedor> {
+    const o = await this.ordem(fornecedorId, periodoId, osId);
     const itens = await this.fechamento.itens(
       periodoId,
       osId,
@@ -142,5 +154,6 @@ function paraFornecedor(o: OsNoPeriodo): OsDoFornecedor {
     valor: o.fechamento ? o.valor : null,
     fechadaEm: o.fechamento?.em ?? null,
     reabertaEm: o.reabertura?.em ?? null,
+    termo: o.fechamento?.termo ?? null,
   };
 }

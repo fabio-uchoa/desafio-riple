@@ -1,3 +1,5 @@
+import { formatarData, formatarHoras } from './formatos.js';
+
 /** Um item de uma OS fechada; `perfil` e `valorUnitario` são nulos na OS que fechou sem horas. */
 export interface LinhaExportada {
   numero: string;
@@ -28,10 +30,7 @@ const CABECALHO = [
   'Fechada em',
 ];
 
-const data = (iso: string): string => iso.split('-').reverse().join('/');
 const decimal = (valor: string): string => valor.replace('.', ',');
-const horas = (minutos: number): string =>
-  `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, '0')}`;
 
 /** Texto livre: o que a planilha leria como fórmula ganha um apóstrofo na frente. */
 function texto(valor: string): string {
@@ -49,19 +48,19 @@ export function csvDoFechamento(
 ): string {
   const corpo = linhas.map((l) => [
     periodo.nome,
-    data(periodo.inicio),
-    data(periodo.fim),
+    formatarData(periodo.inicio),
+    formatarData(periodo.fim),
     // Sozinho, "2/2026" viraria a data fev/26 no Excel.
     `OS ${l.numero}`,
     texto(l.projeto),
     texto(l.fornecedor),
     texto(l.perfil ?? ''),
     decimal(l.valorUnitario ?? ''),
-    horas(l.minutos),
+    formatarHoras(l.minutos),
     String(l.minutos),
     decimal(l.valor),
     texto(l.fechadoPor),
-    data(l.fechadoEm),
+    formatarData(l.fechadoEm),
   ]);
   return `\uFEFF${[CABECALHO, ...corpo].map((c) => `${c.join(';')}\r\n`).join('')}`;
 }

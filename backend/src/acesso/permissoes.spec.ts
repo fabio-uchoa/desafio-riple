@@ -25,6 +25,7 @@ describe('permissoesDe', () => {
   it('gestor do fornecedor só acompanha os períodos do fornecedor dele', () => {
     expect(permissoesDe(['gestor_fornecedor'])).toEqual([
       'periodo:consultar_fornecedor',
+      'termo:receber',
     ]);
   });
   it('conta sem perfil não acessa nada', () => {
