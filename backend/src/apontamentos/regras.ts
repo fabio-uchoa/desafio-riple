@@ -1,7 +1,7 @@
 /** DN-11: soma máxima, em minutos, que uma pessoa lança num dia. */
 export const LIMITE_MINUTOS_DIA = 1200;
 
-/** RN-34: acima de 6 h entre entrada e saída, desconta 1 h de almoço. */
+/** RN-34: com mais de 6 h no dia, 1 h é de almoço. */
 const LIMITE_SEM_ALMOCO = 360;
 const MINUTOS_ALMOCO = 60;
 
@@ -10,16 +10,49 @@ function minutosDoDia(hora: string): number {
   return h * 60 + m;
 }
 
+/** Um lançamento do dia: horários HH:MM, a saída depois da entrada, e o almoço já descontado dele. */
+export interface Bloco {
+  entrada: string;
+  saida: string;
+  almoco: number;
+}
+
+/** Minutos entre a entrada e a saída, com o almoço dentro. */
+export const duracao = (b: Pick<Bloco, 'entrada' | 'saida'>): number =>
+  minutosDoDia(b.saida) - minutosDoDia(b.entrada);
+
 /**
- * Minutos entre entrada e saída (HH:MM, mesmo dia, saída depois da entrada), o almoço descontado
- * e o que sobra. O desconto é por lançamento (DN-24).
+ * Minutos de almoço a descontar do dia inteiro, uma vez só (DN-24). Até 6 h somadas, nenhum. Acima
+ * disso, 1 h, menos o maior intervalo que a pessoa já deixou entre dois lançamentos: com 1 h de
+ * intervalo não há o que descontar. O lançamento que sozinho passa de 6 h não teve intervalo.
+ */
+export function almocoDoDia(
+  blocos: readonly Pick<Bloco, 'entrada' | 'saida'>[],
+): number {
+  if (blocos.some((b) => duracao(b) > LIMITE_SEM_ALMOCO)) return MINUTOS_ALMOCO;
+  if (blocos.reduce((soma, b) => soma + duracao(b), 0) <= LIMITE_SEM_ALMOCO) {
+    return 0;
+  }
+  const emOrdem = [...blocos].sort((a, b) =>
+    a.entrada.localeCompare(b.entrada),
+  );
+  const intervalos = emOrdem
+    .slice(1)
+    .map((b, i) => minutosDoDia(b.entrada) - minutosDoDia(emOrdem[i].saida));
+  return Math.max(0, MINUTOS_ALMOCO - Math.max(0, ...intervalos));
+}
+
+/**
+ * Minutos entre entrada e saída, o almoço descontado e o que sobra. `outros` são os lançamentos da
+ * pessoa no mesmo dia: o que já foi descontado neles não se desconta de novo.
  */
 export function calcularJornada(
-  entrada: string,
-  saida: string,
+  novo: Pick<Bloco, 'entrada' | 'saida'>,
+  outros: readonly Bloco[] = [],
 ): { bruto: number; almoco: number; minutos: number } {
-  const bruto = minutosDoDia(saida) - minutosDoDia(entrada);
-  const almoco = bruto > LIMITE_SEM_ALMOCO ? MINUTOS_ALMOCO : 0;
+  const bruto = duracao(novo);
+  const jaDescontado = outros.reduce((soma, b) => soma + b.almoco, 0);
+  const almoco = Math.max(0, almocoDoDia([novo, ...outros]) - jaDescontado);
   return { bruto, almoco, minutos: bruto - almoco };
 }
 

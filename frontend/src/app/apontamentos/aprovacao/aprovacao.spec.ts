@@ -19,6 +19,7 @@ const PENDENTES: LancamentoDaFila[] = [
     entrada: '08:00',
     saida: '16:30',
     minutos: 450,
+    almoco: 60,
     atividade: 'Ajuste no relatório de horas',
     versao: 1,
     pessoa: { id: 'p3', nome: 'Carla Dias' },
@@ -33,6 +34,7 @@ const PENDENTES: LancamentoDaFila[] = [
     entrada: '09:00',
     saida: '18:00',
     minutos: 480,
+    almoco: 60,
     atividade: 'Correção do cadastro',
     versao: 0,
     pessoa: { id: 'p2', nome: 'Bruno Lima' },
@@ -47,6 +49,7 @@ const PENDENTES: LancamentoDaFila[] = [
     entrada: null,
     saida: null,
     minutos: 480,
+    almoco: 0,
     atividade: 'Reunião de alinhamento',
     versao: 0,
     pessoa: { id: 'p3', nome: 'Carla Dias' },
@@ -100,7 +103,7 @@ describe('Aprovacao', () => {
   });
 
   afterEach(() => {
-    http.verify();
+    verificar();
   });
 
   function pedidoDosPendentes(): TestRequest {
@@ -113,6 +116,13 @@ describe('Aprovacao', () => {
 
   function pedidoDeRecusar(id: string): TestRequest {
     return http.expectOne((r) => r.url === `/api/aprovacao/${id}/recusar` && r.method === 'POST');
+  }
+
+  /** Os horários do dia só servem à prévia da conta: quem quer conferir responde antes. */
+  const pedidosDoDia = () => http.match((r) => r.url.endsWith('/dia'));
+  function verificar(): void {
+    pedidosDoDia();
+    http.verify();
   }
 
   async function atualizar(): Promise<void> {
@@ -154,8 +164,8 @@ describe('Aprovacao', () => {
         .textContent?.replace(/\s+/g, ' ')
         .trim();
     expect(linhas().map(horario)).toEqual([
-      'Horário: 08:00 às 16:30',
-      'Horário: 09:00 às 18:00',
+      'Horário: 08:00 às 16:30 menos 1:00 de almoço',
+      'Horário: 09:00 às 18:00 menos 1:00 de almoço',
       'Horário: —',
     ]);
   });

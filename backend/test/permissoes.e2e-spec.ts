@@ -26,7 +26,15 @@ const CONSULTAR: [string, string][] = [
   ['get', '/api/ordens-servico'],
   ['get', `/api/ordens-servico/${ID}`],
 ];
-const ALOCADA = `/api/ordens-servico/${ID}/alocada`;
+const ADMINISTRAR: [string, string][] = [
+  ['get', '/api/periodos'],
+  ['post', '/api/periodos'],
+  ['put', `/api/periodos/${ID}`],
+  ['delete', `/api/periodos/${ID}`],
+  ['post', `/api/periodos/${ID}/fechar`],
+  ['post', `/api/periodos/${ID}/reabrir`],
+  ['post', `/api/fechamento/${ID}/ordens/${ID}/reabrir`],
+];
 
 describe('Permissões por perfil (e2e)', () => {
   let app: INestApplication;
@@ -43,8 +51,14 @@ describe('Permissões por perfil (e2e)', () => {
     );
     const abrir = async (perfis: Perfil[], pessoa?: string) =>
       (await abrirSessao(ds, perfis, { pessoaId: pessoa })).cookie;
-    cookies.administrador = await abrir(['administrador']);
-    cookies.gestor = await abrir(['gestor']);
+    const [{ id: gestoraId }] = await ds.query(
+      `SELECT id FROM pessoas WHERE nome = 'Ana Souza'`,
+    );
+    const [{ id: administradorId }] = await ds.query(
+      `SELECT id FROM pessoas WHERE nome = 'Administrador de Teste'`,
+    );
+    cookies.administrador = await abrir(['administrador'], administradorId);
+    cookies.gestor = await abrir(['gestor'], gestoraId);
     cookies.gestor_fornecedor = await abrir(['gestor_fornecedor']);
     cookies.ate = await abrir(['ate'], pessoaId);
     cookies.semPessoa = await abrir(['ate']);
@@ -60,7 +74,7 @@ describe('Permissões por perfil (e2e)', () => {
     return (await r.send(metodo === 'get' ? undefined : {})).status;
   };
 
-  it.each([...GERENCIAR, ...CONSULTAR, ['get', ALOCADA]])(
+  it.each([...GERENCIAR, ...CONSULTAR, ...ADMINISTRAR])(
     'sem login, %s %s responde 401',
     async (metodo, rota) => {
       expect(await chamar(metodo, rota)).toBe(401);
@@ -89,16 +103,18 @@ describe('Permissões por perfil (e2e)', () => {
     },
   );
 
-  it('a OS vista por quem está alocado é só do ATE', async () => {
-    expect(await chamar('get', ALOCADA, cookies.ate)).toBe(404);
-    expect(await chamar('get', ALOCADA, cookies.somado)).toBe(404);
+  it.each(ADMINISTRAR)('%s %s: só o administrador', async (metodo, rota) => {
     for (const c of [
-      cookies.administrador,
       cookies.gestor,
+      cookies.somado,
+      cookies.ate,
       cookies.gestor_fornecedor,
     ]) {
-      expect(await chamar('get', ALOCADA, c)).toBe(403);
+      expect(await chamar(metodo, rota, c)).toBe(403);
     }
+    expect([200, 400, 404]).toContain(
+      await chamar(metodo, rota, cookies.administrador),
+    );
   });
 
   const numeros = async (cookie: string) => {
@@ -115,13 +131,12 @@ describe('Permissões por perfil (e2e)', () => {
     }
   });
 
-  it('nem na OS em que está alocado o ATE abre o detalhe completo', async () => {
+  it('nem a OS em que está alocado o ATE abre', async () => {
     const [{ id }] = await ds.query(
       `SELECT id FROM ordens_servico WHERE numero = '3/2026'`,
     );
     const rota = `/api/ordens-servico/${id}`;
     expect(await chamar('get', rota, cookies.ate)).toBe(403);
     expect(await chamar('get', rota, cookies.gestor)).toBe(200);
-    expect(await chamar('get', `${rota}/alocada`, cookies.ate)).toBe(200);
   });
 });

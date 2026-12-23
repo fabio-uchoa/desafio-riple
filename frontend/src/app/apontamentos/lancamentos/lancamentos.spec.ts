@@ -48,13 +48,13 @@ const MES: LancamentosDoMes = {
       entrada: '08:00',
       saida: '16:30',
       minutos: 450,
+      almoco: 60,
       atividade: 'Ajuste no relatório de horas',
       situacao: 'pendente',
       motivoRecusa: null,
       alteracao: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
-      alocadoNaOs: true,
       perfil: 'Analista de Sistemas',
       periodoFechado: false,
     },
@@ -64,6 +64,7 @@ const MES: LancamentosDoMes = {
       entrada: '08:00',
       saida: '17:00',
       minutos: 480,
+      almoco: 60,
       atividade: 'Revisão do cadastro',
       situacao: 'aprovado',
       motivoRecusa: null,
@@ -74,7 +75,6 @@ const MES: LancamentosDoMes = {
       },
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
-      alocadoNaOs: true,
       perfil: 'Analista de Sistemas',
       periodoFechado: false,
     },
@@ -84,13 +84,13 @@ const MES: LancamentosDoMes = {
       entrada: null,
       saida: null,
       minutos: 480,
+      almoco: 0,
       atividade: 'Reunião',
       situacao: 'recusado',
       motivoRecusa: 'falta detalhar a atividade',
       alteracao: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
-      alocadoNaOs: true,
       perfil: 'Analista de Sistemas',
       periodoFechado: false,
     },
@@ -132,6 +132,8 @@ describe('Lancamentos', () => {
   });
 
   afterEach(() => {
+    // Os horários do dia só servem à prévia da conta: quem quer conferir responde antes.
+    pedidosDoDia();
     http.verify();
   });
 
@@ -140,6 +142,8 @@ describe('Lancamentos', () => {
       (r) => r.url === '/api/apontamentos' && r.method === 'GET' && r.params.get('mes') === mes,
     );
   }
+
+  const pedidosDoDia = () => http.match((r) => r.url === '/api/apontamentos/dia');
 
   function pedidoDosItens(): TestRequest {
     return http.expectOne((r) => r.url === '/api/apontamentos/itens' && r.method === 'GET');
@@ -192,27 +196,19 @@ describe('Lancamentos', () => {
     fixture.detectChanges();
   }
 
-  it('o número da OS em cada lançamento, em qualquer situação, abre a OS da pessoa', async () => {
+  it('o número da OS é só texto: o ATE não abre a OS', async () => {
     await montar();
-    const links = [...el.querySelectorAll<HTMLAnchorElement>('.linha-lancamento .mes__item a')];
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(
-      MES.lancamentos.map(() => '/apontamentos/os/os2'),
-    );
-    expect(links[0].textContent?.trim()).toBe('2/2026');
-    expect(links[0].getAttribute('aria-label')).toBe('Abrir a OS 2/2026');
+    expect(el.querySelector('.linha-lancamento a')).toBeNull();
     expect(el.querySelector('.mes__item')?.textContent).toContain('2/2026 · Analista de Sistemas');
   });
 
-  it('depois que a pessoa sai da OS, o número fica sem o link, que não abriria', async () => {
-    const [pendente, aprovado, recusado] = MES.lancamentos;
-    await montar(ITENS, {
-      ...MES,
-      lancamentos: [pendente, { ...aprovado, alocadoNaOs: false }, recusado],
-    });
-    const [comLink, semLink] = linhas().map((l) => l.querySelector('.mes__item'));
-    expect(comLink?.querySelector('a')).not.toBeNull();
-    expect(semLink?.querySelector('a')).toBeNull();
-    expect(semLink?.textContent?.replace(/\s+/g, ' ')).toContain('2/2026 · Analista de Sistemas');
+  it('diz o almoço que saiu das horas de cada lançamento', async () => {
+    const [pendente, aprovado] = MES.lancamentos;
+    await montar(ITENS, { ...MES, lancamentos: [pendente, { ...aprovado, almoco: 0 }] });
+    const horas = linhas().map((l) =>
+      l.querySelector('[data-rotulo="Horas"]')?.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(horas).toEqual(['7:30 menos 1:00 de almoço', '8:00']);
   });
 
   it('mostra os três lançamentos com situação e o motivo do recusado', async () => {
@@ -302,6 +298,23 @@ describe('Lancamentos', () => {
     digitar('#campo-saida', '07:00');
     await atualizar();
     expect(conta()).toBe('');
+  });
+
+  it('a conta considera os outros lançamentos do dia escolhido', async () => {
+    await montar();
+    const conta = () => campo('#conta-horas').textContent?.replace(/\s+/g, ' ').trim();
+    pedidosDoDia();
+    digitar('#campo-data', '2026-12-10');
+    const pedido = pedidosDoDia().at(-1)!;
+    expect(pedido.request.params.get('data')).toBe('2026-12-10');
+    pedido.flush([{ entrada: '08:00', saida: '12:00', almoco: 0 }]);
+    digitar('#campo-entrada', '12:00');
+    digitar('#campo-saida', '17:00');
+    await atualizar();
+    expect(conta()).toBe('5:00 menos 1:00 de almoço = 4:00');
+    digitar('#campo-entrada', '13:00');
+    await atualizar();
+    expect(conta()).toBe('4:00, sem desconto de almoço');
   });
 
   it('horário vazio, invertido ou acima de 20 h mostra o erro e nada é enviado', async () => {
@@ -490,6 +503,7 @@ describe('Lancamentos', () => {
 
   it('trocar para um gestor não faz requisição de apontamentos', async () => {
     await montar();
+    pedidosDoDia();
     TestBed.inject(Sessao).definir(GESTOR);
     await atualizar();
     http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
@@ -497,6 +511,7 @@ describe('Lancamentos', () => {
 
   it('a mesma conta lida de novo não recarrega a tela', async () => {
     await montar();
+    pedidosDoDia();
     TestBed.inject(Sessao).definir({ ...CARLA });
     await atualizar();
     http.expectNone((r) => r.url.startsWith('/api/apontamentos'));
@@ -509,6 +524,7 @@ describe('Lancamentos', () => {
     await atualizar();
     const antigo = pedidoDoMes('2026-11');
 
+    pedidosDoDia();
     TestBed.inject(Sessao).encerrarPorExpiracao();
     await atualizar();
 

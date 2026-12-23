@@ -6,6 +6,9 @@ import { EntradaESaida1766450000000 } from './1766450000000-entrada-e-saida.js';
 import { AlteracoesDeApontamento1766460000000 } from './1766460000000-alteracoes-de-apontamento.js';
 import { Fechamento1766470000000 } from './1766470000000-fechamento.js';
 import { DocumentosDoPeriodo1766480000000 } from './1766480000000-documentos-do-periodo.js';
+import { PeriodosFechados1766490000000 } from './1766490000000-periodos-fechados.js';
+import { RetiraRstEnviadoPorEngano1766500000000 } from './1766500000000-retira-rst-enviado-por-engano.js';
+import { AlmocoDoDia1766510000000 } from './1766510000000-almoco-do-dia.js';
 
 export const migrations = [
   CadeiaOrdemServico1766340000000,
@@ -16,4 +19,7 @@ export const migrations = [
   AlteracoesDeApontamento1766460000000,
   Fechamento1766470000000,
   DocumentosDoPeriodo1766480000000,
+  PeriodosFechados1766490000000,
+  RetiraRstEnviadoPorEngano1766500000000,
+  AlmocoDoDia1766510000000,
 ];

@@ -46,6 +46,7 @@ describe('Fechamento do período (e2e)', () => {
   let bruno: string;
   let carla: string;
   let diego: string;
+  let chefe: string;
   let dezembro: string;
   let novembro: string;
   let os2: string;
@@ -65,14 +66,21 @@ describe('Fechamento do período (e2e)', () => {
     await abrirSessaoDoAdmin(ds);
     const pessoa = (nome: string) =>
       um('SELECT id FROM pessoas WHERE nome = $1', [nome]);
-    [ana, bruno, carla, diego] = await Promise.all(
-      ['Ana Souza', 'Bruno Lima', 'Carla Dias', 'Diego Alves'].map(pessoa),
+    [ana, bruno, carla, diego, chefe] = await Promise.all(
+      [
+        'Ana Souza',
+        'Bruno Lima',
+        'Carla Dias',
+        'Diego Alves',
+        'Administrador de Teste',
+      ].map(pessoa),
     );
     cookies = await sessoesDasPessoas(ds, {
       [ana]: 'gestor',
       [bruno]: 'ate',
       [carla]: 'ate',
       [diego]: 'gestor',
+      [chefe]: 'administrador',
     });
     dezembro = await um(`SELECT id FROM periodos WHERE fim = '2026-12-20'`);
     novembro = await um(`SELECT id FROM periodos WHERE fim = '2026-11-20'`);
@@ -91,6 +99,10 @@ describe('Fechamento do período (e2e)', () => {
   }
   const osDe = (numero: string) =>
     um('SELECT id FROM ordens_servico WHERE numero = $1', [numero]);
+  const projetoDe = (numero: string) =>
+    um('SELECT projeto_id AS id FROM ordens_servico WHERE numero = $1', [
+      numero,
+    ]);
   const itemDe = (numero: string, perfil: string) =>
     um(
       `SELECT io.id FROM itens_os io
@@ -156,7 +168,7 @@ describe('Fechamento do período (e2e)', () => {
 
   const reabrir = (
     fechamentoId: string,
-    { justificativa = MOTIVO, quem = ana, os = os2 } = {},
+    { justificativa = MOTIVO, quem = chefe, os = os2 } = {},
   ): request.Test =>
     como(quem)
       .post(`${rota(os)}/reabrir`)
@@ -493,7 +505,7 @@ describe('Fechamento do período (e2e)', () => {
         ...CHEIO,
         fechamento: null,
         reabertura: {
-          por: 'Ana Souza',
+          por: 'Administrador de Teste',
           em: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         },
       });
@@ -517,7 +529,7 @@ describe('Fechamento do período (e2e)', () => {
         ...CHEIO,
         fechadoPor: 'Ana Souza',
         fechadoEm: data,
-        reabertoPor: 'Ana Souza',
+        reabertoPor: 'Administrador de Teste',
         reabertoEm: data,
         justificativa: MOTIVO,
         documentos: {
@@ -585,12 +597,16 @@ describe('Fechamento do período (e2e)', () => {
       expect((await linha('2/2026')).fechamento).not.toBeNull();
     });
 
-    it('recusa gestor de outra unidade, OS que não existe e corpo malformado', async () => {
+    it('só o administrador reabre; o gestor da OS recebe 403', async () => {
       const id = await fechada();
-      expect(recusa(await reabrir(id, { quem: diego }))).toEqual([
-        422,
-        'FE_FORA_DA_UNIDADE',
-      ]);
+      for (const quem of [ana, diego, carla]) {
+        await reabrir(id, { quem }).expect(403);
+      }
+      expect((await linha('2/2026')).fechamento).not.toBeNull();
+    });
+
+    it('recusa OS que não existe e corpo malformado', async () => {
+      const id = await fechada();
       await reabrir(id, { os: INEXISTENTE }).expect(404);
       await reabrir('abc').expect(400);
     });
@@ -731,8 +747,61 @@ describe('Fechamento do período (e2e)', () => {
       ]);
     });
 
-    it('o gestor de outra unidade não vê nenhuma OS', async () => {
+    it('o gestor de outra unidade não vê nenhuma OS, e o administrador vê todas', async () => {
       expect((await painel(dezembro, diego)).ordens).toEqual([]);
+      const { ordens } = await painel(dezembro, chefe);
+      expect(ordens.map((l) => l.os.numero)).toEqual([
+        '2/2026',
+        '3/2026',
+        '5/2026',
+        '6/2026',
+      ]);
+      await ds.query(
+        `UPDATE ordens_servico SET unidade_id =
+           (SELECT unidade_id FROM pessoas WHERE nome = 'Diego Alves')
+          WHERE id = $1`,
+        [os3],
+      );
+      expect((await painel(dezembro, ana)).ordens).toHaveLength(3);
+      expect((await painel(dezembro, chefe)).ordens).toHaveLength(4);
+    });
+
+    it('filtra por OS e por projeto, e o consolidado segue o filtro', async () => {
+      const filtrar = async (filtros: object) =>
+        (
+          await como(ana)
+            .get('/api/fechamento')
+            .query({ periodo: dezembro, ...filtros })
+            .expect(200)
+        ).body as Awaited<ReturnType<typeof painel>> & {
+          opcoes: { os: string[]; projetos: { id: string; nome: string }[] };
+        };
+      const numeros = (p: { ordens: LinhaOs[] }) =>
+        p.ordens.map((l) => l.os.numero);
+      const { opcoes, ordens } = await filtrar({});
+      expect(opcoes.os).toEqual(['2/2026', '3/2026', '5/2026', '6/2026']);
+      const [projeto] = opcoes.projetos;
+      const doProjeto = ordens.filter((l) => l.projeto === projeto.nome);
+      // Sem outro projeto no período, o teste não provaria o recorte.
+      expect(doProjeto.length).toBeLessThan(ordens.length);
+
+      const soUma = await filtrar({ os: '2/2026' });
+      expect(numeros(soUma)).toEqual(['2/2026']);
+      expect(soUma.consolidado.total.emAberto).toEqual({
+        minutos: 4800,
+        valor: '8000.00',
+        pendentes: 2,
+      });
+      // As opções continuam as do período inteiro.
+      expect(soUma.opcoes).toEqual(opcoes);
+
+      expect(numeros(await filtrar({ projeto: projeto.id }))).toEqual(
+        doProjeto.map((l) => l.os.numero),
+      );
+      expect(
+        numeros(await filtrar({ projeto: projeto.id, os: '99/2026' })),
+      ).toEqual([]);
+      await como(ana).get('/api/fechamento?projeto=abc').expect(400);
     });
 
     it('sem escolher, vem o último período que terminou', async () => {
@@ -763,6 +832,7 @@ describe('Fechamento do período (e2e)', () => {
         periodo: null,
         ordens: [],
         consolidado: { fornecedores: [], total: consolidado(0, 0) },
+        opcoes: { os: [], projetos: [] },
       });
     });
 
@@ -869,13 +939,31 @@ describe('Fechamento do período (e2e)', () => {
       const res = await csv().expect(200);
       expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
       expect(res.headers['content-disposition']).toBe(
-        'attachment; filename="fechamento-2026-12.csv"',
+        'attachment; filename="faturamento-2026-12.csv"',
       );
       expect(linhasDoCsv(res)).toEqual([
         expect.stringMatching(
           /^dezembro de 2026;21\/11\/2026;20\/12\/2026;OS 2\/2026;PRJ-001 Portal de Serviços;Alfa Sistemas Ltda;Analista de Sistemas;100,00;96:00;5760;9600,00;Ana Souza;\d{2}\/\d{2}\/\d{4}$/,
         ),
       ]);
+    });
+
+    it('sai com os filtros da tela', async () => {
+      await fechada();
+      await fechar(await osDe('5/2026'), ZERO).expect(201);
+      const com = async (filtros: object) =>
+        linhasDoCsv(await csv().query(filtros).expect(200)).map(
+          (l) => l.split(';')[3],
+        );
+      expect(await com({})).toEqual(['OS 2/2026', 'OS 5/2026']);
+      expect(await com({ os: '5/2026' })).toEqual(['OS 5/2026']);
+      const [{ projeto }] = await ds.query(
+        'SELECT projeto_id AS projeto FROM ordens_servico WHERE id = $1',
+        [os2],
+      );
+      expect(await com({ os: '5/2026', projeto })).toEqual(
+        (await projetoDe('5/2026')) === projeto ? ['OS 5/2026'] : [],
+      );
     });
 
     it('a OS fechada sem horas aparece com zero', async () => {
@@ -899,7 +987,7 @@ describe('Fechamento do período (e2e)', () => {
     });
   });
 
-  it('só o gestor ligado a uma pessoa entra', async () => {
+  it('só entra quem está ligado a uma pessoa', async () => {
     const chamadas = (c: ReturnType<typeof comCookie>) => [
       c.get('/api/fechamento'),
       c.get(rota(os2)),

@@ -21,6 +21,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { Subject, catchError, of, switchMap } from 'rxjs';
 import { codigoDeErro, mensagemDeErro } from '../../erro-api';
 import { formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
@@ -38,7 +39,7 @@ import {
   mensagemDoCampo,
   saidaValida,
 } from '../campos-lancamento';
-import { calcularJornada, contaDaJornada } from '../jornada';
+import { Bloco, calcularJornada, contaDaJornada } from '../jornada';
 
 type NomeCampo = CampoLancamento | 'justificativa';
 
@@ -86,6 +87,9 @@ export class EdicaoLancamento implements OnInit {
 
   protected readonly hoje = computed(() => this.relogio.hoje());
   private readonly itens = signal<readonly ItemDisponivel[]>([]);
+  /** Os outros horários da pessoa no dia escolhido. Sem resposta, a conta sai sem eles: é prévia. */
+  private readonly outrosDoDia = signal<readonly Bloco[]>([]);
+  private readonly pedidosDia = new Subject<string>();
   protected readonly erroItens = signal(false);
   protected readonly erroServidor = signal<string | null>(null);
   private readonly tentou = signal(false);
@@ -106,7 +110,7 @@ export class EdicaoLancamento implements OnInit {
 
   protected readonly conta = computed(() => {
     const { entrada, saida } = this.valores();
-    const jornada = calcularJornada(entrada ?? '', saida ?? '');
+    const jornada = calcularJornada(entrada ?? '', saida ?? '', this.outrosDoDia());
     return jornada ? contaDaJornada(jornada) : '';
   });
 
@@ -129,6 +133,17 @@ export class EdicaoLancamento implements OnInit {
     this.form.controls.entrada.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.saida.updateValueAndValidity());
+    this.pedidosDia
+      .pipe(
+        switchMap((data) =>
+          data ? this.api.dia(this.lancamento().id, data).pipe(catchError(() => of([]))) : of([]),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((blocos) => this.outrosDoDia.set(blocos));
+    this.form.controls.data.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((data) => this.pedidosDia.next(data));
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.erroServidor.set(null));
     afterNextRender(() => this.focar('#edicao-data'));
   }

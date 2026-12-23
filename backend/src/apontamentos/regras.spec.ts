@@ -1,34 +1,88 @@
 import { describe, expect, it } from 'vitest';
 import {
+  almocoDoDia,
   calcularJornada,
   formatarDataBr,
   formatarMinutos,
   LIMITE_MINUTOS_DIA,
+  type Bloco,
 } from './regras.js';
+
+const h = (entrada: string, saida: string, almoco = 0): Bloco => ({
+  entrada,
+  saida,
+  almoco,
+});
 
 describe('calcularJornada', () => {
   it('08:00 às 17:00 desconta 1 h de almoço e dá 8 h', () => {
-    expect(calcularJornada('08:00', '17:00')).toEqual({
+    expect(calcularJornada(h('08:00', '17:00'))).toEqual({
       bruto: 540,
       almoco: 60,
       minutos: 480,
     });
   });
 
-  it('6 h exatas não têm desconto', () => {
-    expect(calcularJornada('08:00', '14:00')).toEqual({
-      bruto: 360,
-      almoco: 0,
-      minutos: 360,
-    });
-  });
-
-  it('6 h 01 têm desconto', () => {
-    expect(calcularJornada('08:00', '14:01')).toEqual({
+  it('6 h exatas não têm desconto e 6 h 01 têm', () => {
+    expect(calcularJornada(h('08:00', '14:00'))).toMatchObject({ almoco: 0 });
+    expect(calcularJornada(h('08:00', '14:01'))).toEqual({
       bruto: 361,
       almoco: 60,
       minutos: 301,
     });
+  });
+
+  it('blocos seguidos que passam de 6 h: o segundo leva o desconto do dia', () => {
+    // 8h às 12h e 12h às 17h: 4 h + 4 h = 8 h.
+    expect(calcularJornada(h('12:00', '17:00'), [h('08:00', '12:00')])).toEqual(
+      { bruto: 300, almoco: 60, minutos: 240 },
+    );
+  });
+
+  it('com o intervalo já deixado, não desconta de novo', () => {
+    // 8h às 12h e 13h às 17h: 4 h + 4 h = 8 h.
+    expect(calcularJornada(h('13:00', '17:00'), [h('08:00', '12:00')])).toEqual(
+      { bruto: 240, almoco: 0, minutos: 240 },
+    );
+  });
+
+  it('o desconto é um só por dia', () => {
+    expect(
+      calcularJornada(h('18:00', '20:00'), [h('08:00', '18:00', 60)]),
+    ).toMatchObject({ almoco: 0, minutos: 120 });
+  });
+
+  it('preencher o intervalo que servia de almoço traz o desconto', () => {
+    const dia = [h('08:00', '12:00'), h('14:00', '17:00')];
+    expect(calcularJornada(h('12:00', '14:00'), dia)).toMatchObject({
+      almoco: 60,
+      minutos: 60,
+    });
+  });
+});
+
+describe('almocoDoDia', () => {
+  it('até 6 h somadas, nenhum', () => {
+    expect(almocoDoDia([])).toBe(0);
+    expect(almocoDoDia([h('08:00', '11:00'), h('11:00', '14:00')])).toBe(0);
+  });
+
+  it('com menos de 1 h de intervalo, desconta só o que falta', () => {
+    expect(almocoDoDia([h('08:00', '12:00'), h('12:40', '17:00')])).toBe(20);
+  });
+
+  it('vale o maior intervalo, em qualquer ordem', () => {
+    expect(
+      almocoDoDia([
+        h('14:00', '17:00'),
+        h('08:00', '10:00'),
+        h('10:15', '13:15'),
+      ]),
+    ).toBe(15);
+  });
+
+  it('o lançamento que sozinho passa de 6 h não teve intervalo', () => {
+    expect(almocoDoDia([h('08:00', '15:00'), h('18:00', '19:00')])).toBe(60);
   });
 });
 

@@ -13,21 +13,25 @@ const conta = (perfis: Perfil[], ligada: Partial<Usuario>): Usuario => ({
   perfis,
   ...ligada,
 });
-const fechar = (perfis: Perfil[], pessoaId: string | null = 'p') =>
-  new FechamentoPolitica().fechar(conta(perfis, { pessoaId }));
+const daPessoa =
+  (acao: 'fechar' | 'administrar') =>
+  (perfis: Perfil[], pessoaId: string | null = 'p') =>
+    new FechamentoPolitica()[acao](conta(perfis, { pessoaId }));
 const doFornecedor =
   (acao: 'acompanhar' | 'responder') =>
   (perfis: Perfil[], fornecedorId: string | null = 'f') =>
     new FechamentoPolitica()[acao](conta(perfis, { fornecedorId }));
 
 describe('FechamentoPolitica.fechar', () => {
-  it('gestor ligado a uma pessoa fecha', () => {
-    expect(fechar(['gestor'])).toBe(true);
-  });
-  it('gestor sem pessoa ligada não fecha', () => {
-    expect(fechar(['gestor'], null)).toBe(false);
-  });
-  it.each([['ate'], ['administrador'], ['gestor_fornecedor']] as const)(
+  const fechar = daPessoa('fechar');
+  it.each([['gestor'], ['administrador']] as const)(
+    '%s fecha, desde que ligado a uma pessoa',
+    (perfil) => {
+      expect(fechar([perfil])).toBe(true);
+      expect(fechar([perfil], null)).toBe(false);
+    },
+  );
+  it.each([['ate'], ['gestor_fornecedor']] as const)(
     '%s não fecha',
     (perfil) => {
       expect(fechar([perfil])).toBe(false);
@@ -35,6 +39,23 @@ describe('FechamentoPolitica.fechar', () => {
   );
   it('sem conta não fecha', () => {
     expect(new FechamentoPolitica().fechar(null)).toBe(false);
+  });
+});
+
+describe('FechamentoPolitica.administrar', () => {
+  const administrar = daPessoa('administrar');
+  it('só o administrador, ligado a uma pessoa', () => {
+    expect(administrar(['administrador'])).toBe(true);
+    expect(administrar(['administrador'], null)).toBe(false);
+  });
+  it.each([['gestor'], ['ate'], ['gestor_fornecedor']] as const)(
+    '%s não reabre nem cuida dos períodos',
+    (perfil) => {
+      expect(administrar([perfil])).toBe(false);
+    },
+  );
+  it('sem conta não pode', () => {
+    expect(new FechamentoPolitica().administrar(null)).toBe(false);
   });
 });
 

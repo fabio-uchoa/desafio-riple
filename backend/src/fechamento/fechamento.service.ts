@@ -10,8 +10,12 @@ import { exigirJustificativa } from '../erros/justificativa.js';
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 import type { SituacaoOs } from '../ordens-servico/regras.js';
 import { csvDoFechamento, type LinhaExportada } from './csv.js';
-import type { EntradaReabrir, TotaisVistos } from './dto.js';
+import type { EntradaReabrir, FiltrosPainel, TotaisVistos } from './dto.js';
 import { dia } from './instantes.js';
+import {
+  exigirPeriodoNaoFechado,
+  FECHADO_POR_INTEIRO,
+} from './periodo-aberto.js';
 import {
   consolidar,
   nomeDoPeriodo,
@@ -29,10 +33,13 @@ export interface Periodo {
   terminou: boolean;
   /** Ainda não começou: não fecha. */
   futuro: boolean;
+  /** Fechado por inteiro: nenhuma OS dele fecha nem reabre (DN-46). */
+  fechado: boolean;
 }
 
 export interface OsNoPeriodo {
   os: { id: string; numero: string; situacao: SituacaoOs };
+  projetoId: string;
   projeto: string;
   fornecedor: FornecedorDaOs;
   pendentes: number;
@@ -60,6 +67,8 @@ export interface Painel extends PeriodoEscolhido {
   ordens: OsNoPeriodo[];
   /** As mesmas `ordens`, somadas por fornecedor. */
   consolidado: ConsolidadoDoPeriodo;
+  /** O que os filtros oferecem: tudo o que há no período, filtrado ou não. */
+  opcoes: { os: string[]; projetos: { id: string; nome: string }[] };
 }
 
 export interface ItemNoPeriodo {
@@ -93,10 +102,10 @@ export interface DetalheDaOs {
 export interface Alcance {
   com: string;
   onde: string;
-  id: string;
+  id: string | null;
 }
 
-/** As OS da unidade do gestor e das abaixo dela. */
+/** As OS da unidade do gestor e das abaixo dela; as do administrador são todas. */
 const doGestor = (g: PessoaAgindo): Alcance => ({
   com: ARVORE,
   onde: 'o.unidade_id IN (SELECT id FROM arvore)',
@@ -113,7 +122,7 @@ export interface Alvo {
   fechamentoId: string | null;
 }
 
-const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+export const HOJE = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
 
 /** Lançamentos da OS `o` no período `p`; cada período fecha só o seu intervalo (DN-34). */
 const NO_PERIODO = `io.os_id = o.id AND a.data BETWEEN p.inicio AND p.fim`;
@@ -133,16 +142,16 @@ const ITENS_APROVADOS = `
         GROUP BY io.id, ic.perfil`;
 
 /** A soma dos itens: `t.minutos` e `t.valor`. */
-const TOTAIS = `(SELECT COALESCE(sum(i.minutos), 0)::int AS minutos,
+export const TOTAIS = `(SELECT COALESCE(sum(i.minutos), 0)::int AS minutos,
                  COALESCE(sum(i.valor), 0)::numeric(14,2) AS valor
             FROM (${ITENS_APROVADOS}) i)`;
 
-const PENDENTES = `(SELECT count(*)::int
+export const PENDENTES = `(SELECT count(*)::int
                 FROM apontamentos a
                 JOIN itens_os io ON io.id = a.item_os_id
                WHERE ${NO_PERIODO} AND a.situacao = 'pendente')`;
 
-const VIGENCIA_ALCANCA = `(o.vigencia_inicio <= p.fim AND o.vigencia_fim >= p.inicio)`;
+export const VIGENCIA_ALCANCA = `(o.vigencia_inicio <= p.fim AND o.vigencia_fim >= p.inicio)`;
 
 /** Segura a OS até o fim da transação: fechar, reabrir e cada passo dos documentos esperam a vez. */
 export const travarOs = (m: EntityManager, osId: string): Promise<unknown> =>
@@ -153,12 +162,32 @@ export class FechamentoService {
   constructor(private readonly ds: DataSource) {}
 
   /** As OS das unidades do gestor no período, uma a uma e somadas por fornecedor. */
-  async painel(g: PessoaAgindo, periodoId?: string): Promise<Painel> {
+  async painel(
+    g: PessoaAgindo,
+    periodoId: string | undefined,
+    filtros: FiltrosPainel,
+  ): Promise<Painel> {
     const escolha = await this.escolherPeriodo(periodoId);
-    const ordens = escolha.periodo
+    const todas = escolha.periodo
       ? await this.ordens(doGestor(g), escolha.periodo.id)
       : [];
-    return { ...escolha, ordens, consolidado: consolidar(ordens) };
+    const ordens = todas.filter(
+      (o) =>
+        (!filtros.os || o.os.numero === filtros.os) &&
+        (!filtros.projeto || o.projetoId === filtros.projeto),
+    );
+    const projetos = new Map(todas.map((o) => [o.projetoId, o.projeto]));
+    return {
+      ...escolha,
+      ordens,
+      consolidado: consolidar(ordens),
+      opcoes: {
+        os: todas.map((o) => o.os.numero),
+        projetos: [...projetos]
+          .map(([id, nome]) => ({ id, nome }))
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+      },
+    };
   }
 
   /** Sem escolher, vem o último que terminou, que é o que está para fechar. */
@@ -168,8 +197,9 @@ export class FechamentoService {
               to_char(inicio, 'YYYY-MM-DD') AS inicio,
               to_char(fim, 'YYYY-MM-DD') AS fim,
               fim < ${HOJE} AS terminou,
-              inicio > ${HOJE} AS futuro
-         FROM periodos ORDER BY periodos.fim DESC`,
+              inicio > ${HOJE} AS futuro,
+              ${FECHADO_POR_INTEIRO} AS fechado
+         FROM periodos p ORDER BY p.fim DESC`,
     );
     const periodos = linhas.map((p) => ({ ...p, nome: nomeDoPeriodo(p.fim) }));
     const periodo = periodoId
@@ -186,7 +216,7 @@ export class FechamentoService {
     return this.ds.query(
       `${alcance.com}
        SELECT json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
-              pr.codigo || ' ' || pr.nome AS projeto,
+              pr.id AS "projetoId", pr.codigo || ' ' || pr.nome AS projeto,
               json_build_object('id', fo.id, 'razaoSocial', fo.razao_social) AS fornecedor,
               ${PENDENTES} AS pendentes,
               COALESCE(f.minutos, t.minutos) AS minutos,
@@ -219,11 +249,12 @@ export class FechamentoService {
 
   /**
    * As OS fechadas do período, um item por linha, com os números da fotografia: a soma do arquivo
-   * é o valor fechado do consolidado (DN-40).
+   * é o valor fechado do consolidado (DN-40), com os mesmos filtros.
    */
   async exportar(
     g: PessoaAgindo,
     periodoId: string,
+    filtros: FiltrosPainel,
   ): Promise<{ nome: string; csv: string }> {
     const { periodo } = await this.escolherPeriodo(periodoId);
     const alcance = doGestor(g);
@@ -243,12 +274,14 @@ export class FechamentoService {
          JOIN pessoas quem ON quem.id = f.fechado_por
          LEFT JOIN fechamentos_itens i ON i.fechamento_id = f.id
         WHERE ${alcance.onde} AND f.periodo_id = $2 AND f.reaberto_em IS NULL
+          AND ($3::text IS NULL OR o.numero = $3)
+          AND ($4::uuid IS NULL OR pr.id = $4)
         ORDER BY split_part(o.numero, '/', 2), split_part(o.numero, '/', 1)::numeric,
                  i.perfil, i.item_os_id`,
-      [alcance.id, periodoId],
+      [alcance.id, periodoId, filtros.os ?? null, filtros.projeto ?? null],
     );
     return {
-      nome: `fechamento-${periodo!.fim.slice(0, 7)}.csv`,
+      nome: `faturamento-${periodo!.fim.slice(0, 7)}.csv`,
       csv: csvDoFechamento(periodo!, linhas),
     };
   }
@@ -356,6 +389,11 @@ export class FechamentoService {
           `A OS ${alvo.numero} já está fechada no período de ${nome}.`,
         );
       }
+      await exigirPeriodoNaoFechado(
+        m,
+        periodoId,
+        'para fechar a OS, o administrador precisa reabrir o período.',
+      );
       // Numa consulta só: os pendentes e a soma são do mesmo instante.
       const [t]: { pendentes: number; minutos: number; valor: string }[] =
         await m.query(
@@ -411,7 +449,8 @@ export class FechamentoService {
 
   /**
    * Reabre o período para a OS (RN-45): os lançamentos se soltam e voltam a poder mudar. O
-   * fechamento e a fotografia dele ficam como histórico, com quem reabriu e o motivo (DN-39).
+   * fechamento e a fotografia dele ficam como histórico, com quem reabriu e o motivo (DN-39). Com o
+   * período inteiro fechado, é preciso reabri-lo antes (DN-46).
    */
   reabrir(
     g: PessoaAgindo,
@@ -440,6 +479,11 @@ export class FechamentoService {
           `A OS ${alvo.numero} foi fechada de novo depois que você abriu a tela. Nada foi reaberto: confira os valores novos e tente outra vez.`,
         );
       }
+      await exigirPeriodoNaoFechado(
+        m,
+        periodoId,
+        'reabra o período antes de reabrir a OS.',
+      );
       await m.query(
         `UPDATE fechamentos
             SET reaberto_por = $2, reaberto_em = clock_timestamp(), justificativa_reabertura = $3

@@ -61,9 +61,9 @@ describe('Sessao', () => {
     expect(sessao.terminou()).toBe(false);
   });
 
-  it('ATE só consulta a OS em que está alocado', () => {
+  it('ATE lança horas e não consulta OS', () => {
     sessao.definir(ATE);
-    expect(sessao.pode('os:consultar_alocadas')).toBe(true);
+    expect(sessao.pode('apontamento:lancar')).toBe(true);
     expect(sessao.pode('os:consultar_todas', 'os:gerenciar')).toBe(false);
   });
 

@@ -327,45 +327,6 @@ export class OrdensServicoService {
     return rows[0];
   }
 
-  /**
-   * A OS para quem lança horas nela: só os itens em que a pessoa está alocada, sem valores, contrato,
-   * ESP nem outras pessoas (DN-28). Sem alocação responde 404, igual à OS que não existe (DN-20).
-   */
-  async detalharAlocada(id: string, pessoaId: string | null): Promise<unknown> {
-    const rows: unknown[] = await this.ds.query(
-      `SELECT o.id,
-              o.numero,
-              o.situacao,
-              json_build_object('codigo', p.codigo, 'nome', p.nome) AS projeto,
-              to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS "vigenciaInicio",
-              to_char(o.vigencia_fim, 'YYYY-MM-DD') AS "vigenciaFim",
-              i.itens
-         FROM ordens_servico o
-         JOIN projetos p ON p.id = o.projeto_id
-         CROSS JOIN LATERAL (
-           SELECT json_agg(
-                    json_build_object(
-                      'id', io.id,
-                      'perfil', ic.perfil,
-                      'horas', io.horas::numeric(15,6)::text,
-                      'horasConsumidas', c.horas::numeric(15,6)::text,
-                      'saldoHoras', (io.horas - c.horas)::numeric(15,6)::text
-                    ) ORDER BY ic.perfil, io.id) AS itens
-             FROM itens_os io
-             JOIN alocacoes a ON a.item_os_id = io.id AND a.pessoa_id = $2::uuid
-             JOIN itens_contrato ic ON ic.id = io.item_contrato_id
-             LEFT JOIN consumo_itens_os ci ON ci.item_os_id = io.id
-             CROSS JOIN LATERAL (SELECT COALESCE(ci.minutos, 0) / 60.0 AS horas) c
-            WHERE io.os_id = o.id
-         ) i
-        WHERE o.id = $1 AND i.itens IS NOT NULL`,
-      [id, pessoaId],
-    );
-    if (rows.length === 0)
-      throw new NotFoundException('Ordem de serviço não encontrada.');
-    return rows[0];
-  }
-
   /** RN-19: pessoas lotadas na unidade da OS ou em qualquer unidade abaixo dela. */
   async pessoasElegiveis(
     id: string,

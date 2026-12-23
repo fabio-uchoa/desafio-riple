@@ -4,6 +4,9 @@ import { abrirSessao } from './helpers/acesso.js';
 import { criarApp } from './helpers/app.js';
 import { inserirApontamento } from './helpers/apontamentos.js';
 import { PapeisDeExemplo1766440000000 } from '../src/database/migrations/1766440000000-papeis-de-exemplo.js';
+import { PeriodosFechados1766490000000 } from '../src/database/migrations/1766490000000-periodos-fechados.js';
+import { RetiraRstEnviadoPorEngano1766500000000 } from '../src/database/migrations/1766500000000-retira-rst-enviado-por-engano.js';
+import { AlmocoDoDia1766510000000 } from '../src/database/migrations/1766510000000-almoco-do-dia.js';
 import { limparBanco } from './helpers/banco.js';
 
 const TABELAS = [
@@ -188,8 +191,8 @@ describe('Migration da cadeia (e2e)', () => {
       });
 
       it.each([
-        ['minutos sem o desconto', '08:00', '17:00', 540],
-        ['desconto em 6 h exatas', '08:00', '14:00', 300],
+        ['mais de 1 h de almoço', '08:00', '17:00', 479],
+        ['minutos além do horário', '08:00', '14:00', 361],
         ['saída antes da entrada', '17:00', '08:00', 480],
         ['só a entrada', '08:00', undefined, 60],
         ['só a saída', undefined, '09:00', 60],
@@ -206,6 +209,62 @@ describe('Migration da cadeia (e2e)', () => {
           }),
         ).rejects.toMatchObject({ code: '23514' });
       });
+    });
+
+    it('o almoço gravado confere com o horário e com os minutos', async () => {
+      const c = await cenario();
+      const id = await inserirApontamento(ds, {
+        pessoaId: c.pessoa,
+        itemOsId: c.item,
+        data: '2026-03-10',
+        entrada: '08:00',
+        saida: '17:00',
+        minutos: 480,
+      });
+      await expect(
+        ds.query('UPDATE apontamentos SET almoco_minutos = 0 WHERE id = $1', [
+          id,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+    });
+
+    it('num banco já em uso, o almoço descontado antes é o que fica gravado', async () => {
+      const c = await cenario();
+      const base = { pessoaId: c.pessoa, itemOsId: c.item, data: '2026-03-10' };
+      await inserirApontamento(ds, {
+        ...base,
+        entrada: '08:00',
+        saida: '17:00',
+        minutos: 480,
+      });
+      await inserirApontamento(ds, {
+        ...base,
+        entrada: '17:00',
+        saida: '18:00',
+        minutos: 60,
+      });
+      await inserirApontamento(ds, { ...base, minutos: 90 });
+      const minutos = () =>
+        ds.query('SELECT minutos FROM apontamentos ORDER BY minutos');
+      const antes = await minutos();
+      const qr = ds.createQueryRunner();
+      const migration = new AlmocoDoDia1766510000000();
+      try {
+        await migration.down(qr);
+        await migration.up(qr);
+      } finally {
+        await qr.release();
+      }
+      expect(await minutos()).toEqual(antes);
+      expect(
+        await ds.query(
+          'SELECT minutos, almoco_minutos AS almoco FROM apontamentos ORDER BY minutos',
+        ),
+      ).toEqual([
+        { minutos: 60, almoco: 0 },
+        { minutos: 90, almoco: 0 },
+        { minutos: 480, almoco: 60 },
+      ]);
     });
 
     it('recusa recusado sem motivo', async () => {
@@ -297,6 +356,49 @@ describe('Migration da cadeia (e2e)', () => {
         await expect(periodo('2026-06-20', '2026-06-01')).rejects.toMatchObject(
           { code: '23514' },
         );
+      });
+
+      it('retira só o arquivo do fechamento marcado', async () => {
+        const { gestor } = await cenario();
+        const { usuarioId } = await abrirSessao(ds, ['gestor_fornecedor']);
+        const outro = await fechamento(
+          await periodo('2026-02-21', '2026-03-20'),
+          gestor,
+        );
+        await ds.query(
+          `INSERT INTO fechamentos (id, periodo_id, os_id, fechado_por, minutos, valor)
+           SELECT $1, $2, id, $3, 0, 0 FROM ordens_servico`,
+          [
+            'c869a173-6632-432a-98c3-5e9d894ee040',
+            await periodo('2026-03-21', '2026-04-20'),
+            gestor,
+          ],
+        );
+        await ds.query(
+          `INSERT INTO relatorios_servicos (fechamento_id, arquivo, conteudo, enviado_por)
+           SELECT id, 'original.pdf', $1, $2 FROM fechamentos`,
+          [Buffer.from('%PDF-original'), usuarioId],
+        );
+        const qr = ds.createQueryRunner();
+        try {
+          await new RetiraRstEnviadoPorEngano1766500000000().up(qr);
+        } finally {
+          await qr.release();
+        }
+        const linhas: { id: string; arquivo: string; original: boolean }[] =
+          await ds.query(
+            `SELECT fechamento_id AS id, arquivo,
+                    position('original'::bytea IN conteudo) > 0 AS original
+               FROM relatorios_servicos ORDER BY arquivo`,
+          );
+        expect(linhas).toEqual([
+          {
+            id: 'c869a173-6632-432a-98c3-5e9d894ee040',
+            arquivo: 'arquivo-retirado.pdf',
+            original: false,
+          },
+          { id: outro, arquivo: 'original.pdf', original: true },
+        ]);
       });
 
       it('um só fechamento em vigor por OS e período', async () => {
@@ -514,6 +616,31 @@ describe('Migration da cadeia (e2e)', () => {
       );
       expect(def).toContain('recusado');
     });
+  });
+
+  it('num banco já em uso, a conta de administrador sem pessoa ganha uma no topo', async () => {
+    const [{ id: topo }] = await ds.query(
+      `INSERT INTO unidades (nome, tipo) VALUES ('Diretoria Teste', 'diretoria') RETURNING id`,
+    );
+    await ds.query(
+      `INSERT INTO unidades (nome, tipo, unidade_mae_id) VALUES ('Gerência Teste', 'gerencia', $1)`,
+      [topo],
+    );
+    const qr = ds.createQueryRunner();
+    const migration = new PeriodosFechados1766490000000();
+    try {
+      await migration.down(qr);
+      await migration.up(qr);
+    } finally {
+      await qr.release();
+    }
+    // `limparBanco` deixa uma conta de administrador, criada sem pessoa.
+    expect(
+      await ds.query(
+        `SELECT p.nome, p.papel, p.unidade_id AS unidade
+           FROM usuarios u JOIN pessoas p ON p.id = u.pessoa_id`,
+      ),
+    ).toEqual([{ nome: 'Conta de teste', papel: 'gestor', unidade: topo }]);
   });
 
   describe('papéis de exemplo', () => {

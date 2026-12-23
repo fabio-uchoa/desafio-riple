@@ -20,6 +20,7 @@ export const CONTAS: readonly ContaDeTeste[] = [
     email: 'admin@exemplo.test',
     senha: 'Admin@2026',
     perfil: 'administrador',
+    pessoa: 'admin@exemplo.test',
   },
   {
     nome: 'Ana Souza',

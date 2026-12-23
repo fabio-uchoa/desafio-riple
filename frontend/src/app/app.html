@@ -35,10 +35,15 @@
       @if (fechaPeriodo()) {
         <a
           class="casco__link"
-          routerLink="/fechamento"
+          routerLink="/faturamento"
           routerLinkActive
           ariaCurrentWhenActive="page"
-          >Fechamento</a
+          >Faturamento</a
+        >
+      }
+      @if (administraPeriodos()) {
+        <a class="casco__link" routerLink="/periodos" routerLinkActive ariaCurrentWhenActive="page"
+          >Períodos</a
         >
       }
       @if (acompanhaPeriodos()) {

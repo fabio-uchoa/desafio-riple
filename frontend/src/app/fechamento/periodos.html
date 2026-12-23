@@ -1,0 +1,430 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1 id="titulo-periodos" tabindex="-1">Períodos</h1>
+    <p class="fechamento__sub">
+      Os períodos de apontamento. Com o período fechado, nenhuma OS dele fecha nem reabre
+    </p>
+  </div>
+  @if (carregou() && !criando()) {
+    <button
+      type="button"
+      class="botao botao--principal"
+      id="criar-periodo"
+      [disabled]="ocupado()"
+      (click)="abrirCriacao()"
+    >
+      Novo período
+    </button>
+  }
+</div>
+
+<!-- Sempre na página, para o leitor de tela anunciar quando o texto muda. -->
+<p class="fechamento__status" role="status">{{ status() }}</p>
+
+@if (erroAcao(); as mensagem) {
+  <div class="alerta alerta--erro fechamento__erro" role="alert" tabindex="-1">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+  </div>
+}
+
+<!-- Início e fim, iguais ao criar e ao editar. -->
+<ng-template #campos let-ajuda="ajuda">
+  <div class="periodos__datas">
+    <div class="campo">
+      <label class="campo__rotulo" for="periodo-inicio">Início</label>
+      <input
+        type="date"
+        id="periodo-inicio"
+        class="campo__controle"
+        [formControl]="datas.controls.inicio"
+        required
+        [attr.aria-invalid]="erroDaData('inicio') ? 'true' : null"
+        [attr.aria-describedby]="erroDaData('inicio') ? 'erro-inicio' : null"
+      />
+      @if (erroDaData('inicio'); as msg) {
+        <p class="campo__erro" id="erro-inicio">{{ msg }}</p>
+      }
+    </div>
+    <div class="campo">
+      <label class="campo__rotulo" for="periodo-fim">Fim</label>
+      <input
+        type="date"
+        id="periodo-fim"
+        class="campo__controle"
+        [formControl]="datas.controls.fim"
+        required
+        [attr.aria-invalid]="erroDaData('fim') ? 'true' : null"
+        [attr.aria-describedby]="'ajuda-datas' + (erroDaData('fim') ? ' erro-fim' : '')"
+      />
+      @if (erroDaData('fim'); as msg) {
+        <p class="campo__erro" id="erro-fim">{{ msg }}</p>
+      }
+    </div>
+  </div>
+  <p class="campo__ajuda" id="ajuda-datas">{{ ajuda }}</p>
+</ng-template>
+
+@if (criando()) {
+  <form
+    class="confirmacao reabertura periodos__novo"
+    aria-label="Novo período"
+    novalidate
+    (submit)="$event.preventDefault(); salvarDatas(null)"
+  >
+    <p>Novo período</p>
+    <ng-container
+      *ngTemplateOutlet="
+        campos;
+        context: {
+          ajuda:
+            'As datas são livres e valem os dois dias da ponta. O período leva o nome do mês em que termina.',
+        }
+      "
+    />
+    <div class="confirmacao__acoes">
+      <button
+        type="submit"
+        class="botao botao--principal"
+        [disabled]="ocupado()"
+        [attr.aria-busy]="enviando() ? 'true' : null"
+      >
+        Criar período
+      </button>
+      <button type="button" class="botao" [disabled]="enviando()" (click)="desistir()">
+        Voltar
+      </button>
+    </div>
+  </form>
+}
+
+@if (erroCarga(); as mensagem) {
+  <div class="alerta alerta--erro" role="alert">
+    <p class="alerta__texto"><svg appIcone="alerta"></svg>{{ mensagem }}</p>
+    <button type="button" class="botao" (click)="recarregar()">Tentar de novo</button>
+  </div>
+} @else if (!carregou()) {
+  <div class="esqueleto" aria-busy="true">
+    <span class="visualmente-oculto">Carregando...</span>
+    @for (n of [1, 2, 3]; track n) {
+      <div class="esqueleto__linha"></div>
+    }
+  </div>
+} @else if (linhas().length === 0) {
+  <div class="vazio">
+    <p class="vazio__frase">Nenhum período cadastrado.</p>
+  </div>
+} @else {
+  <section class="folha" aria-labelledby="titulo-periodos">
+    <table class="tabela tabela--empilhada-cedo fechamento__tabela" role="table">
+      <caption class="visualmente-oculto">
+        Períodos com as datas, as OS fechadas, as que faltam fechar e a situação
+      </caption>
+      <colgroup>
+        <col class="periodos__col-nome" />
+        <col class="periodos__col-fechadas" />
+        <col class="periodos__col-falta" />
+        <col class="periodos__col-situacao" />
+        <col class="periodos__col-acoes" />
+      </colgroup>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">Período</th>
+          <th role="columnheader" scope="col">OS fechadas</th>
+          <th role="columnheader" scope="col">OS com horas a fechar</th>
+          <th role="columnheader" scope="col">Situação</th>
+          <th role="columnheader" scope="col"><span class="visualmente-oculto">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        @for (l of linhas(); track l.p.id) {
+          <tr class="linha-os" [class.linha-os--aberta]="aberta()?.id === l.p.id" role="row">
+            <td role="cell" data-rotulo="Período">
+              <span
+                ><span class="periodos__nome">{{ l.p.nome }}</span
+                >&ngsp;<small>{{ l.datas }}</small></span
+              >
+            </td>
+            <td role="cell" data-rotulo="OS fechadas">
+              <span
+                >{{ l.p.fechadas }}
+                @if (l.semTermo; as semTermo) {
+                  &ngsp;<small>{{ semTermo }}</small>
+                }
+              </span>
+            </td>
+            <td role="cell" data-rotulo="OS com horas a fechar">
+              <span>
+                @if (l.falta; as falta) {
+                  <a routerLink="/faturamento" [queryParams]="{ periodo: l.p.id }">{{ falta }}</a>
+                } @else {
+                  Nenhuma
+                }
+              </span>
+            </td>
+            <td role="cell" data-rotulo="Situação">
+              <span>
+                <span
+                  class="situacao"
+                  [class.situacao--concluida]="l.p.fechamento"
+                  [class.situacao--ativa]="!l.p.fechamento"
+                  >{{ l.situacao }}</span
+                >
+                @if (l.detalhe; as detalhe) {
+                  &ngsp;<small>{{ detalhe }}</small>
+                }
+              </span>
+            </td>
+            <!-- Sem data-rotulo: no celular os botões dizem o que fazem. -->
+            <td role="cell" class="fechamento__acoes">
+              <div class="fechamento__botoes periodos__botoes">
+                @if (l.historico.length > 0) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'historico-' + l.p.id"
+                    [attr.aria-expanded]="estaAberta(l.p.id, 'historico')"
+                    [disabled]="ocupado()"
+                    (click)="abrir(l.p, 'historico')"
+                  >
+                    Histórico<span class="visualmente-oculto"> de {{ l.p.nome }}</span>
+                  </button>
+                }
+                @if (l.podeMudar) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'editar-' + l.p.id"
+                    [attr.aria-expanded]="estaAberta(l.p.id, 'editar')"
+                    [disabled]="ocupado()"
+                    (click)="abrir(l.p, 'editar')"
+                  >
+                    Editar<span class="visualmente-oculto"> {{ l.p.nome }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="botao botao--compacto botao--perigo"
+                    [id]="'excluir-' + l.p.id"
+                    [attr.aria-expanded]="estaAberta(l.p.id, 'excluir')"
+                    [disabled]="ocupado()"
+                    (click)="abrir(l.p, 'excluir')"
+                  >
+                    Excluir<span class="visualmente-oculto"> {{ l.p.nome }}</span>
+                  </button>
+                }
+                @if (l.p.fechamento) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'reabrir-' + l.p.id"
+                    [attr.aria-expanded]="estaAberta(l.p.id, 'reabrir')"
+                    [disabled]="ocupado()"
+                    (click)="abrir(l.p, 'reabrir')"
+                  >
+                    Reabrir<span class="visualmente-oculto"> {{ l.p.nome }}</span>
+                  </button>
+                } @else if (l.podeFechar) {
+                  <button
+                    type="button"
+                    class="botao botao--compacto"
+                    [id]="'fechar-' + l.p.id"
+                    [attr.aria-expanded]="estaAberta(l.p.id, 'fechar')"
+                    [disabled]="ocupado()"
+                    (click)="abrir(l.p, 'fechar')"
+                  >
+                    Fechar<span class="visualmente-oculto"> {{ l.p.nome }}</span>
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+          @if (aberta(); as a) {
+            @if (a.id === l.p.id) {
+              <tr class="linha-confirmacao" role="row">
+                <td colspan="5" role="cell">
+                  @switch (a.acao) {
+                    @case ('editar') {
+                      <form
+                        class="confirmacao reabertura"
+                        [attr.aria-label]="'Editar ' + l.p.nome"
+                        novalidate
+                        (submit)="$event.preventDefault(); salvarDatas(l.p)"
+                      >
+                        <ng-container
+                          *ngTemplateOutlet="
+                            campos;
+                            context: {
+                              ajuda:
+                                'Dá para mudar enquanto nenhuma OS fechou neste período. Os lançamentos não mudam de data.',
+                            }
+                          "
+                        />
+                        <div class="confirmacao__acoes">
+                          <button
+                            type="submit"
+                            class="botao botao--principal"
+                            [disabled]="ocupado()"
+                            [attr.aria-busy]="enviando() ? 'true' : null"
+                          >
+                            Salvar datas
+                          </button>
+                          <button
+                            type="button"
+                            class="botao"
+                            [disabled]="enviando()"
+                            (click)="desistir()"
+                          >
+                            Voltar
+                          </button>
+                        </div>
+                      </form>
+                    }
+                    @case ('excluir') {
+                      <div
+                        class="confirmacao confirmacao--perigo"
+                        role="group"
+                        aria-labelledby="pergunta-excluir"
+                        tabindex="-1"
+                      >
+                        <div class="fechamento__pergunta">
+                          <p id="pergunta-excluir">Excluir o período de {{ l.p.nome }}?</p>
+                          <p class="fechamento__aviso">
+                            Os lançamentos continuam, mas ficam sem período para fechar até outro
+                            cobrir estas datas.
+                          </p>
+                        </div>
+                        <div class="confirmacao__acoes">
+                          <button
+                            type="button"
+                            class="botao botao--perigo-cheio"
+                            [disabled]="ocupado()"
+                            [attr.aria-busy]="enviando() ? 'true' : null"
+                            (click)="excluir(l.p)"
+                          >
+                            Sim, excluir
+                          </button>
+                          <button
+                            type="button"
+                            class="botao"
+                            [disabled]="enviando()"
+                            (click)="desistir()"
+                          >
+                            Voltar
+                          </button>
+                        </div>
+                      </div>
+                    }
+                    @case ('fechar') {
+                      <div
+                        class="confirmacao"
+                        role="group"
+                        aria-labelledby="pergunta-fechar"
+                        tabindex="-1"
+                      >
+                        <div class="fechamento__pergunta">
+                          <p id="pergunta-fechar">Fechar o período de {{ l.p.nome }}?</p>
+                          <p class="fechamento__aviso">
+                            Ninguém mais lança horas de {{ l.datas }}, em nenhuma OS. Para reabrir
+                            uma OS, será preciso reabrir o período antes.
+                            @if (l.semTermo) {
+                              Das {{ l.p.fechadas }} OS fechadas, {{ l.semTermo }}: os documentos
+                              podem continuar depois.
+                            }
+                          </p>
+                        </div>
+                        <div class="confirmacao__acoes">
+                          <button
+                            type="button"
+                            class="botao botao--principal"
+                            [disabled]="ocupado()"
+                            [attr.aria-busy]="enviando() ? 'true' : null"
+                            (click)="fechar(l.p)"
+                          >
+                            Sim, fechar
+                          </button>
+                          <button
+                            type="button"
+                            class="botao"
+                            [disabled]="enviando()"
+                            (click)="desistir()"
+                          >
+                            Voltar
+                          </button>
+                        </div>
+                      </div>
+                    }
+                    @case ('reabrir') {
+                      <form
+                        class="confirmacao reabertura"
+                        aria-labelledby="pergunta-reabrir"
+                        novalidate
+                        (submit)="$event.preventDefault(); reabrir(l.p)"
+                      >
+                        <div class="fechamento__pergunta">
+                          <p id="pergunta-reabrir">Reabrir o período de {{ l.p.nome }}?</p>
+                          <p id="aviso-reabrir" class="fechamento__aviso">
+                            As OS fechadas continuam fechadas. Depois, cada uma pode ser reaberta no
+                            Faturamento.
+                          </p>
+                        </div>
+                        <div class="campo reabertura__campo">
+                          <label class="campo__rotulo" for="justificativa"
+                            >Justificativa da reabertura</label
+                          >
+                          <textarea
+                            rows="2"
+                            id="justificativa"
+                            class="campo__controle"
+                            [formControl]="justificativa"
+                            required
+                            [attr.aria-invalid]="erroDaJustificativa() ? 'true' : null"
+                            [attr.aria-describedby]="
+                              'aviso-reabrir ajuda-justificativa' +
+                              (erroDaJustificativa() ? ' erro-justificativa' : '')
+                            "
+                          ></textarea>
+                          <p class="campo__ajuda" id="ajuda-justificativa">
+                            {{ digitados() }} de {{ minimo }} caracteres no mínimo. Fica no
+                            histórico do período.
+                          </p>
+                          @if (erroDaJustificativa(); as msg) {
+                            <p class="campo__erro" id="erro-justificativa">{{ msg }}</p>
+                          }
+                        </div>
+                        <div class="confirmacao__acoes">
+                          <button
+                            type="submit"
+                            class="botao botao--principal"
+                            [disabled]="ocupado()"
+                            [attr.aria-busy]="enviando() ? 'true' : null"
+                          >
+                            Confirmar reabertura
+                          </button>
+                          <button
+                            type="button"
+                            class="botao"
+                            [disabled]="enviando()"
+                            (click)="desistir()"
+                          >
+                            Voltar
+                          </button>
+                        </div>
+                      </form>
+                    }
+                    @case ('historico') {
+                      <p class="historico__titulo" id="titulo-historico">Fechamentos reabertos</p>
+                      <ul class="historico__lista" aria-labelledby="titulo-historico">
+                        @for (h of l.historico; track h.id) {
+                          <li class="historico__item">{{ h.texto }}</li>
+                        }
+                      </ul>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </section>
+}

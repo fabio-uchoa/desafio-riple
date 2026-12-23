@@ -19,6 +19,7 @@ import { AprovacaoPolitica } from './aprovacao.politica.js';
 import { AprovacaoService } from './aprovacao.service.js';
 import {
   aprovarSchema,
+  dataSchema,
   edicaoGestorSchema,
   filtrosFilaSchema,
   recusarSchema,
@@ -29,7 +30,8 @@ import {
 } from './dto.js';
 import { pessoaDaConta } from './pessoa-agindo.js';
 
-// Só o gestor decide e edita, e só sobre a própria unidade e as abaixo dela (RN-28).
+// Decidem e editam o gestor, só sobre a própria unidade e as abaixo dela (RN-28), e o administrador,
+// sobre todas.
 @Can(AprovacaoPolitica, 'aprovar')
 @Controller('aprovacao')
 export class AprovacaoController {
@@ -82,6 +84,20 @@ export class AprovacaoController {
     return this.apontamentos.itensParaEditar(
       await pessoaDaConta(this.ds, usuario),
       id,
+    );
+  }
+
+  /** Os outros horários da pessoa no dia, para a conta do almoço na edição (RN-34). */
+  @Get(':id/dia')
+  async dia(
+    @CurrentUser() usuario: Usuario,
+    @Param('id', uuidNaRota('id')) id: string,
+    @Query('data', { schema: dataSchema }) data: string,
+  ) {
+    return this.apontamentos.diaParaEditar(
+      await pessoaDaConta(this.ds, usuario),
+      id,
+      data,
     );
   }
 

@@ -233,22 +233,18 @@
                 <td role="cell" data-rotulo="Data" class="mes__dia">{{ linha.dia }}</td>
                 <td role="cell" data-rotulo="OS e perfil" class="mes__item">
                   <span>
-                    @if (linha.l.alocadoNaOs) {
-                      <a
-                        [routerLink]="['/apontamentos/os', linha.l.os.id]"
-                        [attr.aria-label]="'Abrir a OS ' + linha.l.os.numero"
-                        >{{ linha.l.os.numero }}</a
-                      >
-                    } @else {
-                      {{ linha.l.os.numero }}
-                    }
-                    · {{ linha.l.perfil
+                    {{ linha.l.os.numero }} · {{ linha.l.perfil
                     }}<small class="mes__atividade">{{ linha.l.atividade }}</small></span
                   >
                 </td>
                 <td role="cell" data-rotulo="Horário" class="mes__horario">{{ linha.horario }}</td>
                 <td role="cell" data-rotulo="Horas" class="numero">
-                  <span class="numero-estreito mes__horas">{{ linha.horas }}</span>
+                  <span>
+                    <span class="numero-estreito mes__horas">{{ linha.horas }}</span>
+                    @if (linha.almoco; as almoco) {
+                      &ngsp;<small class="mes__almoco">{{ almoco }}</small>
+                    }
+                  </span>
                 </td>
                 <td role="cell" data-rotulo="Situação" class="mes__situacao">
                   <span [class]="'situacao situacao--' + linha.l.situacao">{{

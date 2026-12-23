@@ -22,6 +22,7 @@ export class App {
   protected readonly lancaHoras = computed(() => this.sessao.pode('apontamento:lancar'));
   protected readonly aprovaHoras = computed(() => this.sessao.pode('apontamento:aprovar'));
   protected readonly fechaPeriodo = computed(() => this.sessao.pode('periodo:fechar'));
+  protected readonly administraPeriodos = computed(() => this.sessao.pode('periodo:administrar'));
   protected readonly acompanhaPeriodos = computed(() =>
     this.sessao.pode('periodo:consultar_fornecedor'),
   );

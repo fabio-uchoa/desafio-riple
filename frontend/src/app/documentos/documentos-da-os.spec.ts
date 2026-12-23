@@ -82,12 +82,12 @@ describe('DocumentosDaOs', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([{ path: 'fechamento/:periodoId/os/:osId', component: DocumentosDaOs }]),
+        provideRouter([{ path: 'faturamento/:periodoId/os/:osId', component: DocumentosDaOs }]),
       ],
     });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/fechamento/p-12/os/os-2');
+    await harness.navigateByUrl('/faturamento/p-12/os/os-2');
     el = harness.routeNativeElement as HTMLElement;
   });
   afterEach(() => {
@@ -157,7 +157,7 @@ describe('DocumentosDaOs', () => {
       ['Horas e valor fechados', '96:00 h R$ 9.600,00'],
       ['Fechada por', 'Ana Souza 22/12/2026 às 10:15'],
     ]);
-    expect(el.querySelector('.voltar')?.getAttribute('href')).toBe('/fechamento?periodo=p-12');
+    expect(el.querySelector('.voltar')?.getAttribute('href')).toBe('/faturamento?periodo=p-12');
   });
 
   it('baixa o relatório de horas com o nome que a API manda', async () => {
@@ -310,7 +310,9 @@ describe('DocumentosDaOs', () => {
     expect(relatorio).toContain(
       'Conta do Fornecedor rejeitou em 23/12/2026 às 15:00: “Faltam 8 horas.”',
     );
-    expect(relatorio).toContain('Se as horas estiverem erradas, reabra a OS no Fechamento');
+    expect(relatorio).toContain(
+      'Se as horas estiverem erradas, peça ao administrador para reabrir a OS no Faturamento',
+    );
     const frase = secao('Relatório de horas')!.querySelector('.secao-cabecalho + p')!;
     expect(getComputedStyle(frase).whiteSpace).toBe('pre-line');
     await clicar('Disponibilizar de novo');

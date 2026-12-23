@@ -43,7 +43,7 @@ describe('Logins de teste (e2e)', () => {
         email: 'admin@exemplo.test',
         ativo: true,
         perfil: 'administrador',
-        pessoa: null,
+        pessoa: 'Administrador de Teste',
         fornecedor: null,
       },
       {

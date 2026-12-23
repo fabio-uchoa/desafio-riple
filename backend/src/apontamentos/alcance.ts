@@ -1,8 +1,11 @@
 import { ErroRegra } from '../ordens-servico/erro-regra.js';
 
-/** Unidade do gestor e todas as abaixo dela (RN-28), como `arvore`. O $1 é a unidade do gestor. */
+/**
+ * Unidade do gestor e todas as abaixo dela (RN-28), como `arvore`. O $1 é a unidade do gestor; nulo,
+ * que é o do administrador, são todas (RN-37).
+ */
 export const ARVORE = `WITH RECURSIVE arvore AS (
-       SELECT $1::uuid AS id
+       SELECT id FROM unidades WHERE $1::uuid IS NULL OR id = $1
        UNION
        SELECT u.id FROM unidades u JOIN arvore a ON u.unidade_mae_id = a.id
      )`;

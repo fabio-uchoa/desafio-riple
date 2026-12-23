@@ -75,15 +75,16 @@ describe('Autenticação (e2e)', () => {
       nome: 'Carla Dias',
       email: 'carla@exemplo.test',
       perfis: ['ate'],
-      permissoes: ['apontamento:lancar', 'os:consultar_alocadas'],
+      permissoes: ['apontamento:lancar'],
       unidade: { id, nome: 'Coordenadoria de Apoio' },
     };
     expect(res.body).toEqual(conta);
     expect((await eu(cookieDe(res)).expect(200)).body).toEqual(conta);
   });
 
-  it('conta sem pessoa ligada (administrador) traz unidade nula', async () => {
-    const res = await entrar('admin@exemplo.test', 'Admin@2026').expect(200);
+  it('conta sem pessoa ligada (fornecedor) traz unidade nula', async () => {
+    const res = await entrar('fornecedor@exemplo.test', 'Fornecedor@2026');
+    expect(res.status).toBe(200);
     expect(res.body.unidade).toBeNull();
     expect((await eu(cookieDe(res)).expect(200)).body.unidade).toBeNull();
   });

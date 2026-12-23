@@ -29,24 +29,26 @@ export const routes: Routes = [
     canActivate: [exigePermissao('apontamento:lancar')],
   },
   {
-    path: 'apontamentos/os/:id',
-    loadComponent: () => import('./apontamentos/os-alocada/os-alocada').then((m) => m.OsAlocada),
-    canActivate: [exigePermissao('os:consultar_alocadas')],
-  },
-  {
     path: 'aprovacao',
     component: Aprovacao,
     canActivate: [exigePermissao('apontamento:aprovar')],
   },
   {
-    path: 'fechamento',
+    path: 'faturamento',
     loadComponent: () => import('./fechamento/fechamento').then((m) => m.Fechamento),
     canActivate: fechaPeriodo,
   },
   {
-    path: 'fechamento/:periodoId/os/:osId',
+    path: 'faturamento/:periodoId/os/:osId',
     loadComponent: () => import('./documentos/documentos-da-os').then((m) => m.DocumentosDaOs),
     canActivate: fechaPeriodo,
+  },
+  // O nome antigo da tela: quem guardou o endereço continua chegando nela.
+  { path: 'fechamento', redirectTo: 'faturamento' },
+  {
+    path: 'periodos',
+    loadComponent: () => import('./fechamento/periodos').then((m) => m.Periodos),
+    canActivate: [exigePermissao('periodo:administrar')],
   },
   {
     path: 'fornecedor',

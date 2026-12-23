@@ -15,6 +15,7 @@ const LANCAMENTO: LancamentoDaFila = {
   entrada: '08:00',
   saida: '16:30',
   minutos: 450,
+  almoco: 60,
   atividade: 'Ajuste no relatório de horas',
   versao: 1,
   pessoa: { id: 'p3', nome: 'Carla Dias' },
@@ -57,11 +58,18 @@ describe('EdicaoLancamento', () => {
     cancelados = 0;
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => verificar());
 
   const pedidoDosItens = (): TestRequest => http.expectOne('/api/aprovacao/a1/itens');
   const pedidoDeSalvar = (): TestRequest =>
     http.expectOne((r) => r.url === '/api/aprovacao/a1' && r.method === 'PUT');
+
+  /** Os horários do dia só servem à prévia da conta: quem quer conferir responde antes. */
+  const pedidosDoDia = () => http.match((r) => r.url.endsWith('/dia'));
+  function verificar(): void {
+    pedidosDoDia();
+    http.verify();
+  }
 
   async function atualizar(): Promise<void> {
     fixture.detectChanges();
@@ -120,6 +128,22 @@ describe('EdicaoLancamento', () => {
     expect(campo('#edicao-justificativa').value).toBe('');
     expect(texto(el)).toContain('8:30 menos 1:00 de almoço = 7:30');
     expect(document.activeElement).toBe(campo('#edicao-data'));
+  });
+
+  it('a conta considera os outros horários da pessoa no dia, e segue a data', async () => {
+    await montar();
+    const [doDia] = pedidosDoDia();
+    expect(doDia.request.url).toBe('/api/aprovacao/a1/dia');
+    expect(doDia.request.params.get('data')).toBe('2026-12-22');
+    doDia.flush([{ entrada: '16:30', saida: '18:00', almoco: 60 }]);
+    await atualizar();
+    expect(texto(el)).toContain('8:30, sem desconto de almoço');
+    preencher('#edicao-data', '2026-12-21');
+    const [outroDia] = pedidosDoDia();
+    expect(outroDia.request.params.get('data')).toBe('2026-12-21');
+    outroDia.flush([]);
+    await atualizar();
+    expect(texto(el)).toContain('8:30 menos 1:00 de almoço = 7:30');
   });
 
   it('o próprio lançamento volta ao saldo do item dele; no outro item, não', async () => {

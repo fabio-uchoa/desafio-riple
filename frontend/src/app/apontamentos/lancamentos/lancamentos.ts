@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
@@ -34,7 +33,7 @@ import {
   mensagemDoCampo,
   saidaValida,
 } from '../campos-lancamento';
-import { calcularJornada, contaDaJornada, formatarHorario } from '../jornada';
+import { Bloco, calcularJornada, contaDaJornada, formatarHorario, fraseDoAlmoco } from '../jornada';
 
 const MESES = [
   'janeiro',
@@ -75,6 +74,7 @@ interface LinhaLancamento {
   dia: string;
   horario: string;
   horas: string;
+  almoco: string | null;
   rotuloSituacao: string;
   /** Complemento do nome dos botões: "o lançamento de 7:30 h em 22/12, 2/2026". */
   descricao: string;
@@ -97,7 +97,7 @@ type Formulario = FormGroup<{
  */
 @Component({
   selector: 'app-lancamentos',
-  imports: [ReactiveFormsModule, RouterLink, Icone],
+  imports: [ReactiveFormsModule, Icone],
   templateUrl: './lancamentos.html',
   styleUrl: './lancamentos.scss',
 })
@@ -149,6 +149,10 @@ export class Lancamentos {
   /** `false` e `null` só cancelam o pedido no ar (a conta saiu). */
   private readonly pedidosItens = new Subject<boolean>();
   private readonly pedidosMes = new Subject<string | null>();
+  /** Pede os horários do dia no formulário; texto vazio só cancela o pedido no ar. */
+  private readonly pedidosDia = new Subject<string>();
+  /** Sem resposta, a conta sai só com este lançamento: é prévia, e quem desconta é o servidor. */
+  private readonly outrosDoDia = signal<readonly Bloco[]>([]);
 
   private readonly itemEscolhido = toSignal(this.form.controls.itemOsId.valueChanges, {
     initialValue: '',
@@ -163,7 +167,7 @@ export class Lancamentos {
 
   /** A conta das horas à vista enquanto a pessoa preenche; vazia sem um horário válido. */
   protected readonly conta = computed(() => {
-    const jornada = calcularJornada(this.entrada(), this.saida());
+    const jornada = calcularJornada(this.entrada(), this.saida(), this.outrosDoDia());
     return jornada ? contaDaJornada(jornada) : '';
   });
 
@@ -208,6 +212,7 @@ export class Lancamentos {
         dia,
         horario: formatarHorario(l),
         horas: formatarMinutos(l.minutos),
+        almoco: fraseDoAlmoco(l.almoco),
         rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
         descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${dia}, ${l.os.numero}`,
         alterado: l.alteracao
@@ -253,6 +258,16 @@ export class Lancamentos {
         this.erroMes.set(erro);
         this.dadosMes.set(dados);
       });
+
+    this.pedidosDia
+      .pipe(
+        switchMap((data) => (data ? this.api.dia(data).pipe(catchError(() => of([]))) : of([]))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((blocos) => this.outrosDoDia.set(blocos));
+    this.form.controls.data.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.pedirDia());
 
     // O erro da saída depende da entrada: mudou uma, a outra é conferida de novo.
     this.form.controls.entrada.valueChanges
@@ -314,6 +329,10 @@ export class Lancamentos {
     if (!itens.some((i) => i.itemOsId === item.value)) {
       item.setValue(itens.length === 1 ? itens[0].itemOsId : '');
     }
+  }
+
+  private pedirDia(): void {
+    this.pedidosDia.next(this.contaId ? this.form.controls.data.value : '');
   }
 
   protected recarregarItens(): void {

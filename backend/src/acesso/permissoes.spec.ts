@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { permissoesDe } from './permissoes.js';
 
 describe('permissoesDe', () => {
-  it('administrador consulta todas as OS e gerencia, sem lançar nem aprovar horas', () => {
+  it('administrador faz o que o gestor faz e administra os períodos, sem lançar horas', () => {
     expect(permissoesDe(['administrador'])).toEqual([
+      'apontamento:aprovar',
       'os:consultar_todas',
       'os:gerenciar',
+      'periodo:administrar',
+      'periodo:fechar',
     ]);
   });
-  it('gestor consulta todas as OS, gerencia, aprova horas e fecha o período', () => {
+  it('gestor consulta todas as OS, gerencia, aprova horas e fecha as OS do período, sem reabrir', () => {
     expect(permissoesDe(['gestor'])).toEqual([
       'apontamento:aprovar',
       'os:consultar_todas',
@@ -16,11 +19,8 @@ describe('permissoesDe', () => {
       'periodo:fechar',
     ]);
   });
-  it('ATE consulta as OS em que está alocado e lança horas', () => {
-    expect(permissoesDe(['ate'])).toEqual([
-      'apontamento:lancar',
-      'os:consultar_alocadas',
-    ]);
+  it('ATE só lança as próprias horas', () => {
+    expect(permissoesDe(['ate'])).toEqual(['apontamento:lancar']);
   });
   it('gestor do fornecedor acompanha os períodos e responde pelos documentos', () => {
     expect(permissoesDe(['gestor_fornecedor'])).toEqual([
@@ -35,9 +35,9 @@ describe('permissoesDe', () => {
     expect(permissoesDe(['ate', 'gestor', 'administrador'])).toEqual([
       'apontamento:aprovar',
       'apontamento:lancar',
-      'os:consultar_alocadas',
       'os:consultar_todas',
       'os:gerenciar',
+      'periodo:administrar',
       'periodo:fechar',
     ]);
   });

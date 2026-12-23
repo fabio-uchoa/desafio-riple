@@ -21,6 +21,7 @@ const JANEIRO: Periodo = {
   fim: '2027-01-20',
   terminou: false,
   futuro: false,
+  fechado: false,
 };
 const DEZEMBRO: Periodo = {
   id: id(2),
@@ -29,6 +30,7 @@ const DEZEMBRO: Periodo = {
   fim: '2026-12-20',
   terminou: true,
   futuro: false,
+  fechado: false,
 };
 
 const FECHADA: OsDoFornecedor = {

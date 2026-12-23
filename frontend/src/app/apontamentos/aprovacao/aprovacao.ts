@@ -22,7 +22,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
-import { formatarHorario } from '../jornada';
+import { formatarHorario, fraseDoAlmoco } from '../jornada';
 import { Icone } from '../../icone';
 import { Sessao } from '../../acesso/sessao';
 import { ROTULOS_SITUACAO } from '../../ordens-servico/situacao-os';
@@ -61,6 +61,7 @@ interface LinhaFila {
   item: string;
   horario: string;
   horas: string;
+  almoco: string | null;
   /** Complemento do nome dos botões: "o lançamento de Carla Dias, 7:30 h em 22/12, 2/2026". */
   descricao: string;
   /** Por que não dá para editar; null se dá. */
@@ -75,7 +76,8 @@ function avisoDe({ periodoFechado, os }: LancamentoDaFila): string | null {
 }
 
 /**
- * Tela "Aprovação" do gestor: os lançamentos das OS da unidade dele e das unidades abaixo. Na aba
+ * Tela "Aprovação" do gestor: os lançamentos das OS da unidade dele e das unidades abaixo, ou de
+ * todas, para o administrador. Na aba
  * Pendentes ele aprova um, vários de uma vez, recusa com motivo ou corrige com justificativa; na
  * Aprovados, só corrige. A aba e os filtros moram no endereço, e quem filtra e decide o que pode é
  * o servidor: depois de cada ação, ou de cada filtro, a fila é pedida de novo.
@@ -164,7 +166,13 @@ export class Aprovacao {
 
   // ---- derivados ----
 
-  protected readonly unidade = computed(() => this.sessao.usuario()?.unidade?.nome ?? null);
+  protected readonly alcance = computed(() => {
+    const unidade = this.sessao.usuario()?.unidade;
+    if (!unidade) return null;
+    return this.sessao.emTodasAsUnidades()
+      ? 'Lançamentos das OS de todas as unidades'
+      : `Lançamentos das OS da unidade ${unidade.nome} e das abaixo dela`;
+  });
 
   /** Uma ação ou uma recarga no ar: os botões esperam para não agir sobre uma fila velha. */
   protected readonly ocupado = computed(
@@ -193,7 +201,8 @@ export class Aprovacao {
 
   protected readonly fraseVazia = computed(() => {
     const quais = `Nenhum lançamento ${this.filtros().situacao}`;
-    return this.temFiltro() ? `${quais} com esses filtros.` : `${quais} nas OS das suas unidades.`;
+    if (this.temFiltro()) return `${quais} com esses filtros.`;
+    return this.sessao.emTodasAsUnidades() ? `${quais}.` : `${quais} nas OS das suas unidades.`;
   });
 
   protected readonly linhas = computed<LinhaFila[]>(() =>
@@ -206,6 +215,7 @@ export class Aprovacao {
         item: `${p.os.numero} · ${p.perfil}`,
         horario: formatarHorario(p),
         horas,
+        almoco: fraseDoAlmoco(p.almoco),
         descricao: `o lançamento de ${p.pessoa.nome}, ${horas} h em ${dia}, ${p.os.numero}`,
         aviso: avisoDe(p),
       };

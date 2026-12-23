@@ -218,13 +218,13 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
           entrada: '08:00',
           saida: '16:30',
           minutos: 450,
+          almoco: 60,
           atividade: 'Levantamento de requisitos',
           situacao: 'pendente',
           motivoRecusa: null,
           alteracao: null,
           itemOsId: itemA,
           os: { id: osId, numero: '1/2026', situacao: 'ativa' },
-          alocadoNaOs: true,
           perfil: 'Analista de Sistemas',
           periodoFechado: false,
         },
@@ -297,31 +297,22 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
     expect(nov.body.totais.minutos).toBe(60);
   });
 
-  it('quem saiu da OS continua vendo as horas dela, marcadas como de OS que não abre mais', async () => {
+  it('quem saiu da OS continua vendo as horas dela', async () => {
     const { body } = await lancar(entrada()).expect(201);
     await ds.query(
       `UPDATE apontamentos SET situacao = 'aprovado', decidido_por = $2, decidido_em = now()
         WHERE id = $1`,
       [body.id, ids['Ana Souza']],
     );
-    const sair = (item: string) =>
-      http()
+    for (const item of [itemA, itemD]) {
+      await http()
         .delete(`/api/ordens-servico/${osId}/itens/${item}/alocacoes/${carla}`)
         .expect(204);
-    const alocadoNaOs = async () =>
-      (await doMes('2026-12').expect(200)).body.lancamentos.map(
-        (l: { alocadoNaOs: boolean }) => l.alocadoNaOs,
-      );
-    const abrirOs = () =>
-      comoPessoa(carla).get(`/api/ordens-servico/${osId}/alocada`);
-
-    await sair(itemA);
-    // Ainda está no outro item da mesma OS.
-    expect(await alocadoNaOs()).toEqual([true]);
-    await abrirOs().expect(200);
-    await sair(itemD);
-    expect(await alocadoNaOs()).toEqual([false]);
-    await abrirOs().expect(404);
+    }
+    const dez = await doMes('2026-12').expect(200);
+    expect(dez.body.lancamentos).toMatchObject([
+      { id: body.id, os: { numero: '1/2026' } },
+    ]);
   });
 
   it('/itens não traz item de OS suspensa nem item sem alocação', async () => {

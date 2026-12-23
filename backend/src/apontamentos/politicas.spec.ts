@@ -42,13 +42,14 @@ describe('ApontamentosPolitica.lancar', () => {
 describe('AprovacaoPolitica.aprovar', () => {
   const aprovar = (u: Usuario | null) => new AprovacaoPolitica().aprovar(u);
 
-  it('gestor ligado a uma pessoa aprova', () => {
-    expect(aprovar(conta(['gestor']))).toBe(true);
-  });
-  it('gestor sem pessoa ligada não aprova', () => {
-    expect(aprovar(conta(['gestor'], null))).toBe(false);
-  });
-  it.each([['ate'], ['administrador'], ['gestor_fornecedor']] as const)(
+  it.each([['gestor'], ['administrador']] as const)(
+    '%s aprova, desde que ligado a uma pessoa',
+    (perfil) => {
+      expect(aprovar(conta([perfil]))).toBe(true);
+      expect(aprovar(conta([perfil], null))).toBe(false);
+    },
+  );
+  it.each([['ate'], ['gestor_fornecedor']] as const)(
     '%s não aprova',
     (perfil) => {
       expect(aprovar(conta([perfil]))).toBe(false);

@@ -16,6 +16,22 @@
   color: var(--cor-texto-2);
 }
 
+.fechamento__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+}
+
+// O nome do projeto pode ser longo; o seletor não empurra a página.
+.fechamento__projeto {
+  max-width: 14rem;
+}
+
+.fechamento__trancado {
+  margin-bottom: var(--esp-4);
+}
+
 .fechamento__periodo {
   display: inline-flex;
   align-items: center;
@@ -221,6 +237,10 @@
 }
 
 @media (max-width: 48rem) {
+  .fechamento__filtros {
+    width: 100%;
+  }
+
   .fechamento__periodo {
     display: grid;
     gap: var(--esp-1);
@@ -228,6 +248,7 @@
 
     .seletor {
       width: 100%;
+      max-width: none;
       min-width: 0;
     }
   }

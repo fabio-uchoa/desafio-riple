@@ -113,6 +113,7 @@ describe('Dados de exemplo (e2e)', () => {
       `SELECT nome, papel FROM pessoas ORDER BY nome`,
     );
     expect(linhas).toEqual([
+      { nome: 'Administrador de Teste', papel: 'gestor' },
       { nome: 'Ana Souza', papel: 'gestor' },
       { nome: 'Bruno Lima', papel: 'alocada' },
       { nome: 'Carla Dias', papel: 'alocada' },
