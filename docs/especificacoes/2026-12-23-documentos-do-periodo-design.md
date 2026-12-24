@@ -1,5 +1,7 @@
 # Documentos do período: design
 
+> **Mudou depois deste design:** só o administrador reabre uma OS, em qualquer etapa; ele também responde pelo fornecedor (`documento:responder`); e a tela Fechamento se chama Faturamento. Vale o que está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md) (DN-39 e DN-47).
+
 Relatório de horas, RST e termo de aceite de uma OS fechada. Em 23/12/2026 o Fabio escolheu começar pelos dois PDFs e, no mesmo dia, pediu para seguir o caminho que o Riple tem hoje em OS por horas. Não há envio ao SEI: a assinatura é simulada.
 
 ## O caminho
