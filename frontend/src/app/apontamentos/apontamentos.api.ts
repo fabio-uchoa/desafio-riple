@@ -35,6 +35,8 @@ export interface Lancamento {
   motivoRecusa: string | null;
   /** A última edição feita pelo gestor; `em` é `YYYY-MM-DD`. */
   alteracao: { por: string; em: string; justificativa: string } | null;
+  /** Quem lançou, se não foi a própria pessoa. */
+  lancadoPor: string | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
@@ -68,32 +70,42 @@ export interface EntradaEdicao extends EntradaLancamento {
   versao: number;
 }
 
+/**
+ * Os lançamentos da conta ou, com `pessoa`, os da pessoa que o administrador escolheu (DN-47).
+ */
 @Injectable({ providedIn: 'root' })
 export class ApontamentosApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/apontamentos';
 
-  itensDisponiveis(): Observable<ItemDisponivel[]> {
-    return this.http.get<ItemDisponivel[]>(`${this.base}/itens`);
+  /** Quem o administrador pode escolher. */
+  pessoas(): Observable<{ id: string; nome: string }[]> {
+    return this.http.get<{ id: string; nome: string }[]>(`${this.base}/pessoas`);
   }
 
-  doMes(mes: string): Observable<LancamentosDoMes> {
-    return this.http.get<LancamentosDoMes>(this.base, { params: { mes } });
+  itensDisponiveis(pessoa: string | null = null): Observable<ItemDisponivel[]> {
+    return this.http.get<ItemDisponivel[]>(`${this.base}/itens`, { params: de(pessoa) });
+  }
+
+  doMes(mes: string, pessoa: string | null = null): Observable<LancamentosDoMes> {
+    return this.http.get<LancamentosDoMes>(this.base, { params: { mes, ...de(pessoa) } });
   }
 
   /** Os horários que a pessoa já ocupou no dia, para a prévia do almoço. */
-  dia(data: string): Observable<Bloco[]> {
-    return this.http.get<Bloco[]>(`${this.base}/dia`, { params: { data } });
+  dia(data: string, pessoa: string | null = null): Observable<Bloco[]> {
+    return this.http.get<Bloco[]>(`${this.base}/dia`, { params: { data, ...de(pessoa) } });
   }
 
-  lancar(e: EntradaLancamento): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(this.base, e);
+  lancar(e: EntradaLancamento, pessoa: string | null = null): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(this.base, e, { params: de(pessoa) });
   }
 
-  excluir(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.base}/${id}`);
+  excluir(id: string, pessoa: string | null = null): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}`, { params: de(pessoa) });
   }
 }
+
+const de = (pessoa: string | null): Record<string, string> => (pessoa ? { pessoa } : {});
 
 /** Lançamento na tela do gestor: das OS da unidade dele e das unidades abaixo. */
 export interface LancamentoDaFila {

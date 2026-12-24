@@ -223,6 +223,7 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
           situacao: 'pendente',
           motivoRecusa: null,
           alteracao: null,
+          lancadoPor: null,
           itemOsId: itemA,
           os: { id: osId, numero: '1/2026', situacao: 'ativa' },
           perfil: 'Analista de Sistemas',
@@ -386,6 +387,130 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
       expect((await r.expect(403)).body).toEqual(NEGADO);
     }
     expect(await contar()).toBe(antes);
+  });
+
+  describe('o administrador, por outra pessoa (DN-47)', () => {
+    let chefe: string;
+    beforeEach(async () => {
+      const pessoaId = await um(
+        `SELECT id FROM pessoas WHERE nome = 'Administrador de Teste'`,
+      );
+      chefe = (await abrirSessao(ds, ['administrador'], { pessoaId })).cookie;
+    });
+    const admin = () => comCookie(app, chefe);
+
+    it('escolhe entre quem está alocado ou já lançou', async () => {
+      const nomes = async () =>
+        (await admin().get('/api/apontamentos/pessoas').expect(200)).body.map(
+          (p: { nome: string }) => p.nome,
+        );
+      expect(await nomes()).toEqual(['Carla Dias']);
+      await inserirApontamento(ds, {
+        pessoaId: ids['Bruno Lima'],
+        itemOsId: itemA,
+        data: '2026-12-01',
+        minutos: 60,
+      });
+      expect(await nomes()).toEqual(['Bruno Lima', 'Carla Dias']);
+    });
+
+    it('vê e lança as horas da pessoa, com as regras dela, e fica escrito quem lançou', async () => {
+      const pessoa = carla;
+      const meus = (await itens().expect(200)).body;
+      const { body: dela } = await admin()
+        .get('/api/apontamentos/itens')
+        .query({ pessoa })
+        .expect(200);
+      expect(dela).toEqual(meus);
+
+      await lancar(entrada({ entrada: '08:00', saida: '10:00' })).expect(201);
+      const dia = await admin()
+        .get('/api/apontamentos/dia')
+        .query({ pessoa, data: '2026-12-01' })
+        .expect(200);
+      expect(dia.body).toHaveLength(1);
+      const porEla = (corpo: object) =>
+        admin().post('/api/apontamentos').query({ pessoa }).send(corpo);
+      const sobreposto = await porEla(
+        entrada({ entrada: '09:00', saida: '11:00' }),
+      ).expect(422);
+      expect(sobreposto.body.codigo).toBe('AP_HORARIO_SOBREPOSTO');
+      await porEla(entrada({ entrada: '10:00', saida: '12:00' })).expect(201);
+
+      const { body: mes } = await doMes('2026-12').expect(200);
+      expect(
+        mes.lancamentos.map((l: { entrada: string; lancadoPor: string }) => [
+          l.entrada,
+          l.lancadoPor,
+        ]),
+      ).toEqual([
+        ['10:00', 'Administrador de Teste'],
+        ['08:00', null],
+      ]);
+      const doChefe = await admin()
+        .get('/api/apontamentos')
+        .query({ mes: '2026-12', pessoa })
+        .expect(200);
+      expect(doChefe.body).toEqual(mes);
+    });
+
+    it('exclui só o recusado, e fica escrito quem excluiu', async () => {
+      const base = { pessoaId: carla, itemOsId: itemA, minutos: 60 };
+      const pendente = await inserirApontamento(ds, {
+        ...base,
+        data: '2026-12-01',
+      });
+      const recusado = await inserirApontamento(ds, {
+        ...base,
+        data: '2026-12-02',
+        situacao: 'recusado',
+        decididoPor: ids['Ana Souza'],
+      });
+      const excluir = (id: string, pessoa?: string) =>
+        admin()
+          .delete(`/api/apontamentos/${id}`)
+          .query(pessoa ? { pessoa } : {});
+      await excluir(recusado).expect(404);
+      await excluir(recusado, ids['Bruno Lima']).expect(404);
+      const res = await excluir(pendente, carla).expect(422);
+      expect(res.body.codigo).toBe('AP_NAO_EXCLUIVEL');
+      await excluir(recusado, carla).expect(204);
+      expect(
+        await ds.query(
+          `SELECT p.nome FROM apontamentos a JOIN pessoas p ON p.id = a.excluido_por`,
+        ),
+      ).toEqual([{ nome: 'Administrador de Teste' }]);
+    });
+
+    it('pessoa que não existe responde 404, e fora do formato, 400', async () => {
+      const pedir = (pessoa: string) =>
+        admin().get('/api/apontamentos/itens').query({ pessoa });
+      await pedir(INEXISTENTE).expect(404);
+      await pedir('abc').expect(400);
+    });
+
+    it('o ATE não vê nem age por outra pessoa; o próprio id vale', async () => {
+      const bruno = () => comoPessoa(ids['Bruno Lima']);
+      await bruno().get('/api/apontamentos/pessoas').expect(403);
+      const pessoa = carla;
+      const antes = await contar();
+      for (const r of [
+        bruno().get('/api/apontamentos/itens').query({ pessoa }),
+        bruno()
+          .get('/api/apontamentos/dia')
+          .query({ pessoa, data: '2026-12-01' }),
+        bruno().get('/api/apontamentos').query({ pessoa, mes: '2026-12' }),
+        bruno().post('/api/apontamentos').query({ pessoa }).send(entrada()),
+        bruno().delete(`/api/apontamentos/${INEXISTENTE}`).query({ pessoa }),
+      ]) {
+        expect((await r.expect(403)).body).toEqual(NEGADO);
+      }
+      expect(await contar()).toBe(antes);
+      await comoPessoa(carla)
+        .get('/api/apontamentos/itens')
+        .query({ pessoa })
+        .expect(200);
+    });
   });
 
   it('conta ATE sem pessoa ligada recebe 403', async () => {

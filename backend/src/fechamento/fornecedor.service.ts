@@ -21,6 +21,8 @@ import { consolidar } from './regras.js';
 export interface OsDoFornecedor {
   os: { id: string; numero: string; situacao: SituacaoOs };
   projeto: string;
+  /** A razão social. */
+  fornecedor: string;
   /** Lançamentos que o gestor ainda vai aprovar ou recusar. */
   pendentes: number;
   /** Só os aprovados. */
@@ -35,8 +37,10 @@ export interface OsDoFornecedor {
 }
 
 export interface PainelDoFornecedor extends PeriodoEscolhido {
-  /** A razão social. */
-  fornecedor: string;
+  /** A razão social; nulo quando o administrador vê todos. */
+  fornecedor: string | null;
+  /** Os que o administrador pode escolher; vazio para a conta do fornecedor. */
+  fornecedores: { id: string; nome: string }[];
   ordens: OsDoFornecedor[];
   total: {
     ordens: number;
@@ -54,15 +58,17 @@ export interface DetalheDoFornecedor {
   })[];
 }
 
-const doFornecedor = (id: string): Alcance => ({
+/** Nulo alcança as OS de todos os fornecedores: só o administrador. */
+const doFornecedor = (id: string | null): Alcance => ({
   com: '',
-  onde: 'c.fornecedor_id = $1',
+  onde: '($1::uuid IS NULL OR c.fornecedor_id = $1)',
   id,
 });
 
 /**
- * O que o gestor do fornecedor acompanha: as OS dos contratos do fornecedor dele. O que ele faz com
- * os documentos fica em `documentos/`.
+ * O que o gestor do fornecedor acompanha: as OS dos contratos do fornecedor dele. O administrador
+ * acompanha as de todos, ou as de um que ele escolhe. O que se faz com os documentos fica em
+ * `documentos/`.
  * As respostas são montadas campo a campo: quem reabriu e a justificativa são assunto do gestor.
  */
 @Injectable()
@@ -73,14 +79,23 @@ export class FornecedorService {
   ) {}
 
   async painel(
-    fornecedorId: string,
+    daConta: string | null,
     periodoId?: string,
+    escolhido?: string,
   ): Promise<PainelDoFornecedor> {
-    const [fornecedor]: { nome: string }[] = await this.ds.query(
-      'SELECT razao_social AS nome FROM fornecedores WHERE id = $1',
-      [fornecedorId],
+    const fornecedores: { id: string; nome: string }[] = await this.ds.query(
+      `SELECT id, razao_social AS nome FROM fornecedores
+        WHERE $1::uuid IS NULL OR id = $1
+        ORDER BY razao_social`,
+      [daConta],
     );
-    if (!fornecedor) throw new ForbiddenException();
+    // A escolha só vale para quem alcança todos: a conta do fornecedor fica no dela.
+    const fornecedorId = daConta ?? escolhido ?? null;
+    const fornecedor = fornecedores.find(({ id }) => id === fornecedorId);
+    if (daConta && !fornecedor) throw new ForbiddenException();
+    if (fornecedorId && !fornecedor) {
+      throw new NotFoundException('Fornecedor não encontrado.');
+    }
     const { periodos, periodo } =
       await this.fechamento.escolherPeriodo(periodoId);
     if (periodo?.futuro) throw new NotFoundException('Período não encontrado.');
@@ -89,7 +104,8 @@ export class FornecedorService {
       : [];
     const { total } = consolidar(ordens);
     return {
-      fornecedor: fornecedor.nome,
+      fornecedor: fornecedor?.nome ?? null,
+      fornecedores: daConta ? [] : fornecedores,
       periodos: periodos.filter((p) => !p.futuro),
       periodo,
       ordens: ordens.map(paraFornecedor),
@@ -108,7 +124,7 @@ export class FornecedorService {
 
   /** Só acha o que está na lista: a OS de outro fornecedor responde como a que não existe. */
   async ordem(
-    fornecedorId: string,
+    fornecedorId: string | null,
     periodoId: string,
     osId: string,
   ): Promise<OsNoPeriodo> {
@@ -126,7 +142,7 @@ export class FornecedorService {
   }
 
   async detalhe(
-    fornecedorId: string,
+    fornecedorId: string | null,
     periodoId: string,
     osId: string,
   ): Promise<DetalheDoFornecedor> {
@@ -153,6 +169,7 @@ function paraFornecedor(o: OsNoPeriodo): OsDoFornecedor {
   return {
     os: o.os,
     projeto: o.projeto,
+    fornecedor: o.fornecedor.razaoSocial,
     pendentes: o.pendentes,
     minutos: o.minutos,
     valor: o.fechamento ? o.valor : null,

@@ -38,6 +38,9 @@ export const mesSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use o formato AAAA-MM');
 
+/** De quem são os lançamentos, quando o administrador age por outra pessoa. */
+export const pessoaSchema = z.uuid().optional();
+
 /** Filtros da fila do gestor; as datas são inclusivas. */
 export const filtrosFilaSchema = z.object({
   situacao: z.enum(['pendente', 'aprovado']),

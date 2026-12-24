@@ -9,6 +9,8 @@ import { ItemDoPeriodo } from './itens-do-periodo';
 export interface OsDoFornecedor {
   os: { id: string; numero: string; situacao: SituacaoOs };
   projeto: string;
+  /** A razão social. */
+  fornecedor: string;
   /** Lançamentos que o gestor ainda vai aprovar ou recusar. */
   pendentes: number;
   /** Só os aprovados. */
@@ -23,8 +25,10 @@ export interface OsDoFornecedor {
 }
 
 export interface PainelDoFornecedor {
-  /** A razão social. */
-  fornecedor: string;
+  /** A razão social; nulo quando o administrador vê todos. */
+  fornecedor: string | null;
+  /** Os que o administrador pode escolher; vazio para a conta do fornecedor. */
+  fornecedores: { id: string; nome: string }[];
   /** Do mais recente ao mais antigo, sem os que ainda não começaram. */
   periodos: Periodo[];
   periodo: Periodo | null;
@@ -43,9 +47,16 @@ export class FornecedorApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/fornecedor/periodos';
 
-  painel(periodoId: string | null): Observable<PainelDoFornecedor> {
+  /** `fornecedorId` só vale para o administrador. */
+  painel(
+    periodoId: string | null,
+    fornecedorId: string | null = null,
+  ): Observable<PainelDoFornecedor> {
     return this.http.get<PainelDoFornecedor>(this.base, {
-      params: periodoId ? { periodo: periodoId } : {},
+      params: {
+        ...(periodoId ? { periodo: periodoId } : {}),
+        ...(fornecedorId ? { fornecedor: fornecedorId } : {}),
+      },
     });
   }
 

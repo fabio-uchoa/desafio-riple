@@ -1028,7 +1028,38 @@ describe('Documentos do período (e2e)', () => {
       }
     });
 
-    it('cada rota é de um perfil só', async () => {
+    it('o administrador faz a parte dos dois lados, e o nome dele fica nas respostas', async () => {
+      const [{ usuarioId }]: { usuarioId: string }[] = await ds.query(
+        `SELECT usuario_id AS "usuarioId" FROM usuarios_perfis up
+           JOIN usuarios u ON u.id = up.usuario_id
+          WHERE up.perfil = 'administrador' AND u.pessoa_id IS NOT NULL`,
+      );
+      await ds.query(
+        `UPDATE usuarios SET nome = 'Administrador' WHERE id = $1`,
+        [usuarioId],
+      );
+      const id = await fechar();
+      await disponibilizar(id, null, chefe).expect(204);
+      const { relatorio } = await paraFornecedor();
+      await responderRelatorio(relatorio!.id, APROVADO, chefe).expect(204);
+      await enviarRst({ quem: chefe }).expect(204);
+      const { rst } = await paraFornecedor();
+      await responderRst(rst!.id, APROVADO, chefe).expect(204);
+      await emitir(id, {}, chefe).expect(200);
+      await assinar(1, chefe).expect(204);
+
+      const fim = await paraFornecedor();
+      expect(fim).toMatchObject({
+        etapa: 'concluido',
+        relatorio: { resposta: { por: 'Administrador' } },
+        rst: { por: 'Administrador' },
+      });
+      for (const rota of ['relatorio-de-horas', 'rst', 'termo']) {
+        await get(doFornecedor(rota), chefe).expect(200);
+      }
+    });
+
+    it('fora o administrador, cada rota é de um perfil só', async () => {
       await ate('concluido');
       await abrirSessaoDoAdmin(ds);
       const gestor = [

@@ -24,6 +24,23 @@
   --situacao-texto: var(--cor-critico-texto);
 }
 
+// ---- só para o administrador: de quem são as horas ----
+
+.lancamentos__sub {
+  margin-top: var(--esp-1);
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
+.lancamentos__pessoa {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-width: 0;
+  font-size: var(--fonte-md);
+  color: var(--cor-texto-2);
+}
+
 // ---- seções: abertas por um fio fino, sem caixa ----
 
 .lancar,

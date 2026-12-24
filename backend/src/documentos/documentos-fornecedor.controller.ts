@@ -32,7 +32,8 @@ import {
 import { PassosService } from './passos.service.js';
 import { TAMANHO_DO_RST, type ArquivoRecebido } from './rst.js';
 
-// A parte do fornecedor no caminho dos documentos, só nas OS do fornecedor ligado à conta.
+// A parte do fornecedor no caminho dos documentos, nas OS do fornecedor ligado à conta. O
+// administrador responde por qualquer um, e o nome dele fica na resposta (DN-47).
 @Controller('fornecedor/periodos/:periodoId/ordens/:osId')
 export class DocumentosFornecedorController {
   constructor(

@@ -3,11 +3,10 @@ import { Signal, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
+import { EscolhaNoEndereco, UUID, escolhaNoEndereco } from '../endereco';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData } from '../formatacao';
 import { FiltrosDoPainel, Periodo } from './fechamento.api';
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** O que se pede ao servidor, ou a mensagem do erro. */
 export interface Resposta<T> {
@@ -22,29 +21,8 @@ export function comErro<T>(pedido: Observable<T>): Observable<Resposta<T>> {
   );
 }
 
-/** O período mora no endereço. Chamar na criação da tela. */
-export function periodoNoEndereco(): {
-  /** Nulo sem período, ou com um que não faz sentido: a API escolhe. */
-  pedido: Signal<string | null>;
-  escolher: (evento: Event) => void;
-} {
-  const rota = inject(ActivatedRoute);
-  const router = inject(Router);
-  const parametros = toSignal(rota.queryParamMap, { requireSync: true });
-  return {
-    pedido: computed(() => {
-      const id = parametros().get('periodo') ?? '';
-      return UUID.test(id) ? id : null;
-    }),
-    escolher: (evento) =>
-      void router.navigate([], {
-        relativeTo: rota,
-        queryParams: { periodo: (evento.target as HTMLSelectElement).value },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      }),
-  };
-}
+/** O período mora no endereço; sem ele, a API escolhe. Chamar na criação da tela. */
+export const periodoNoEndereco = (): EscolhaNoEndereco => escolhaNoEndereco('periodo');
 
 /** Os filtros da tela do gestor, também no endereço; texto vazio não filtra. */
 export function filtrosNoEndereco(): {

@@ -5,10 +5,10 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { fixarHoje } from '../../ordens-servico/situacao-os';
 import { Conta, Sessao } from '../../acesso/sessao';
-import { ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
+import { ADMIN, ATE, comSessao, GESTOR } from '../../acesso/sessao-de-teste';
 import { SituacaoOs } from '../../ordens-servico/ordens-servico.api';
 import { ItemDisponivel, LancamentosDoMes } from '../apontamentos.api';
 import { Lancamentos } from './lancamentos';
@@ -53,6 +53,7 @@ const MES: LancamentosDoMes = {
       situacao: 'pendente',
       motivoRecusa: null,
       alteracao: null,
+      lancadoPor: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
@@ -73,6 +74,7 @@ const MES: LancamentosDoMes = {
         em: '2026-12-22',
         justificativa: 'Saída corrigida conforme a portaria',
       },
+      lancadoPor: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
@@ -89,6 +91,7 @@ const MES: LancamentosDoMes = {
       situacao: 'recusado',
       motivoRecusa: 'falta detalhar a atividade',
       alteracao: null,
+      lancadoPor: null,
       itemOsId: 'i1',
       os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
       perfil: 'Analista de Sistemas',
@@ -649,5 +652,119 @@ describe('Lancamentos', () => {
     pedidoDoMes('2026-12').flush(MES);
     await atualizar();
     expect(linhas().length).toBe(3);
+  });
+
+  describe('administrador (DN-47)', () => {
+    const CARLA_ID = '00000000-0000-4000-8000-000000000003';
+    const BRUNO_ID = '00000000-0000-4000-8000-000000000004';
+    const PESSOAS = [
+      { id: BRUNO_ID, nome: 'Bruno Lima' },
+      { id: CARLA_ID, nome: 'Carla Dias' },
+    ];
+    const daPessoa = (req: TestRequest) => req.request.params.get('pessoa');
+
+    async function abrir(): Promise<void> {
+      TestBed.inject(Sessao).definir(ADMIN);
+      fixture = TestBed.createComponent(Lancamentos);
+      el = fixture.nativeElement as HTMLElement;
+      await atualizar();
+      http.expectOne('/api/apontamentos/pessoas').flush(PESSOAS);
+      await atualizar();
+    }
+
+    async function escolherPessoa(id: string): Promise<void> {
+      escolher('#pessoa', id);
+      await atualizar();
+    }
+
+    it('escolhe a pessoa antes de tudo, e a escolha fica no endereço', async () => {
+      await abrir();
+      expect(el.querySelector('.vazio__frase')?.textContent).toContain('Escolha a pessoa');
+      expect(el.querySelector('form')).toBeNull();
+      expect(el.querySelector('#titulo-mes')).toBeNull();
+
+      await escolherPessoa(CARLA_ID);
+      expect(TestBed.inject(Router).url).toContain(`pessoa=${CARLA_ID}`);
+      const itens = pedidoDosItens();
+      const mes = pedidoDoMes('2026-12');
+      expect([daPessoa(itens), daPessoa(mes)]).toEqual([CARLA_ID, CARLA_ID]);
+      itens.flush(ITENS);
+      mes.flush(MES);
+      await atualizar();
+      expect(linhas().length).toBe(3);
+    });
+
+    it('lança e exclui pela pessoa escolhida, e trocar de pessoa recarrega', async () => {
+      await abrir();
+      await escolherPessoa(CARLA_ID);
+      pedidoDosItens().flush(ITENS);
+      pedidoDoMes('2026-12').flush(MES);
+      await atualizar();
+
+      escolher('#campo-item', 'i1');
+      digitar('#campo-entrada', '08:00');
+      digitar('#campo-saida', '10:00');
+      digitar('#campo-atividade', 'Reunião');
+      await atualizar();
+      botao('Lançar').click();
+      await atualizar();
+      expect(campo<HTMLSelectElement>('#pessoa').disabled).toBe(true);
+      const lancar = http.expectOne((r) => r.method === 'POST');
+      expect(daPessoa(lancar)).toBe(CARLA_ID);
+      lancar.flush({ id: 'novo' });
+      await atualizar();
+      pedidoDosItens().flush(ITENS);
+      pedidoDoMes('2026-12').flush(MES);
+      await atualizar();
+
+      botao('Excluir').click();
+      await atualizar();
+      botao('Sim, excluir').click();
+      const excluir = http.expectOne((r) => r.method === 'DELETE');
+      expect(daPessoa(excluir)).toBe(CARLA_ID);
+      excluir.flush(null);
+      await atualizar();
+      pedidoDosItens().flush(ITENS);
+      pedidoDoMes('2026-12').flush(MES);
+
+      await escolherPessoa(BRUNO_ID);
+      expect(linhas().length).toBe(0);
+      const itens = pedidoDosItens();
+      expect(daPessoa(itens)).toBe(BRUNO_ID);
+      itens.flush([]);
+      pedidoDoMes('2026-12').flush(MES_VAZIO('2026-12'));
+      await atualizar();
+      expect(el.textContent).toContain('Esta pessoa não está alocada em nenhum item');
+    });
+
+    it('sem a lista de pessoas, mostra o erro e tenta de novo', async () => {
+      TestBed.inject(Sessao).definir(ADMIN);
+      fixture = TestBed.createComponent(Lancamentos);
+      el = fixture.nativeElement as HTMLElement;
+      await atualizar();
+      http
+        .expectOne('/api/apontamentos/pessoas')
+        .flush({ codigo: 'X', mensagem: 'Falhou.' }, { status: 500, statusText: 'x' });
+      await atualizar();
+      expect(el.querySelector('[role=alert]')).toBeTruthy();
+      botao('Tentar de novo').click();
+      http.expectOne('/api/apontamentos/pessoas').flush(PESSOAS);
+      await atualizar();
+      expect(el.querySelector('[role=alert]')).toBeNull();
+      expect(el.querySelector('#pessoa')).toBeTruthy();
+    });
+  });
+
+  it('o ATE vê quem lançou no lugar dele, e não tem o seletor de pessoa', async () => {
+    const [primeiro, ...resto] = MES.lancamentos;
+    await montar(ITENS, {
+      ...MES,
+      lancamentos: [{ ...primeiro, lancadoPor: 'Administrador de Teste' }, ...resto],
+    });
+    expect(el.querySelector('#pessoa')).toBeNull();
+    expect(linhas()[0].querySelector('.mes__lancado')?.textContent).toBe(
+      'Lançado por Administrador de Teste',
+    );
+    expect(linhas()[1].querySelector('.mes__lancado')).toBeNull();
   });
 });

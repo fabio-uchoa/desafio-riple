@@ -7,6 +7,7 @@ import { PapeisDeExemplo1766440000000 } from '../src/database/migrations/1766440
 import { PeriodosFechados1766490000000 } from '../src/database/migrations/1766490000000-periodos-fechados.js';
 import { RetiraRstEnviadoPorEngano1766500000000 } from '../src/database/migrations/1766500000000-retira-rst-enviado-por-engano.js';
 import { SaidaNoDiaSeguinte1766520000000 } from '../src/database/migrations/1766520000000-saida-no-dia-seguinte.js';
+import { LancadoPorOutraPessoa1766530000000 } from '../src/database/migrations/1766530000000-lancado-por-outra-pessoa.js';
 import { AlmocoDoDia1766510000000 } from '../src/database/migrations/1766510000000-almoco-do-dia.js';
 import { limparBanco } from './helpers/banco.js';
 
@@ -303,6 +304,37 @@ describe('Migration da cadeia (e2e)', () => {
         await migration.up(qr);
         await qr.release();
       }
+    });
+
+    it('desfazer e refazer o registro de quem lançou mantém os lançamentos', async () => {
+      const c = await cenario();
+      const id = await inserirApontamento(ds, {
+        pessoaId: c.pessoa,
+        itemOsId: c.item,
+        data: '2026-03-10',
+        minutos: 90,
+      });
+      const lancadoPor = (quem: string) =>
+        ds.query('UPDATE apontamentos SET lancado_por = $1 WHERE id = $2', [
+          quem,
+          id,
+        ]);
+      await lancadoPor(c.gestor);
+      const qr = ds.createQueryRunner();
+      const migration = new LancadoPorOutraPessoa1766530000000();
+      try {
+        await migration.down(qr);
+      } finally {
+        await migration.up(qr);
+        await qr.release();
+      }
+      expect(
+        await ds.query('SELECT id, minutos, lancado_por FROM apontamentos'),
+      ).toEqual([{ id, minutos: 90, lancado_por: null }]);
+      // Voltou com a trava: a própria pessoa fica nula, e não com o nome dela.
+      await expect(lancadoPor(c.pessoa)).rejects.toThrow(
+        /apontamentos_lancado_por_outra_pessoa/,
+      );
     });
 
     it('recusa recusado sem motivo', async () => {

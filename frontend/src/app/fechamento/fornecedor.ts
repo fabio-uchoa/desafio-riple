@@ -22,6 +22,7 @@ import {
 } from '../documentos/documentos.api';
 import { DocumentosDoFornecedor } from '../documentos/documentos-do-fornecedor';
 import { paraOFornecedor } from '../documentos/etapas';
+import { escolhaNoEndereco } from '../endereco';
 import { mensagemDeErro } from '../erro-api';
 import { formatarData, formatarMinutos, formatarReais } from '../formatacao';
 import { Icone } from '../icone';
@@ -33,6 +34,8 @@ import { ItemDoPeriodo, ItensDoPeriodo } from './itens-do-periodo';
  * Tela "Períodos" do gestor do fornecedor: as OS dos contratos do fornecedor dele no período, com
  * o que falta o gestor decidir, as horas aprovadas e, depois de fechada, o valor e os documentos.
  * O que ele faz aqui é a parte dele nos documentos: valida o relatório de horas e envia o RST.
+ * O administrador abre a mesma tela, como "Visão do fornecedor", com as OS de todos ou de um que ele
+ * escolhe, e faz a mesma parte no lugar do fornecedor (DN-47).
  */
 @Component({
   selector: 'app-periodos-do-fornecedor',
@@ -48,6 +51,9 @@ export class PeriodosDoFornecedor {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly endereco = periodoNoEndereco();
+  protected readonly doFornecedor = escolhaNoEndereco('fornecedor');
+  /** O administrador, que vê os fornecedores todos. */
+  protected readonly deTodos = this.sessao.emTodasAsUnidades;
 
   /** A última resposta: o seletor fica na tela enquanto o outro período carrega. */
   protected readonly painel = signal<PainelDoFornecedor | null>(null);
@@ -76,12 +82,15 @@ export class PeriodosDoFornecedor {
 
   protected readonly opcoes = computed(() => (this.painel()?.periodos ?? []).map(opcaoDePeriodo));
 
+  protected readonly fornecedores = computed(() => this.painel()?.fornecedores ?? []);
+
   protected readonly linhas = computed(() => {
     const { ordens = [], periodo = null } = this.painel() ?? {};
     return ordens.map((o) => ({
       id: o.os.id,
       numero: o.os.numero,
       projeto: o.projeto,
+      fornecedor: this.deTodos() ? o.fornecedor : null,
       pendentes: o.pendentes,
       horas: formatarMinutos(o.minutos),
       valor: o.valor === null ? null : formatarReais(o.valor),
@@ -116,13 +125,14 @@ export class PeriodosDoFornecedor {
 
   protected readonly fraseVazia = computed(() => {
     const periodo = this.painel()?.periodo;
-    return periodo ? `Nenhuma OS sua em ${periodo.nome}.` : 'Nenhum período cadastrado.';
+    if (!periodo) return 'Nenhum período cadastrado.';
+    return `Nenhuma OS ${this.deTodos() ? '' : 'sua '}em ${periodo.nome}.`;
   });
 
   constructor() {
     this.cargas
       .pipe(
-        switchMap((periodo) => comErro(this.api.painel(periodo))),
+        switchMap((periodo) => comErro(this.api.painel(periodo, this.doFornecedor.pedido()))),
         takeUntilDestroyed(),
       )
       .subscribe(({ dados, erro }) => {
@@ -144,11 +154,12 @@ export class PeriodosDoFornecedor {
       )
       .subscribe((resposta) => this.detalhe.set(resposta));
 
-    // A tela segue a conta e o período do endereço: mudou um deles, tudo é pedido de novo.
+    // A tela segue a conta, o período e o fornecedor do endereço: mudou um, tudo é pedido de novo.
     let contaAnterior: string | undefined;
     effect(() => {
       const conta = this.sessao.usuario()?.id;
       this.endereco.pedido();
+      this.doFornecedor.pedido();
       untracked(() => {
         if (conta !== contaAnterior) this.painel.set(null);
         contaAnterior = conta;

@@ -45,6 +45,23 @@ describe('ApontamentosApi', () => {
     expect(req.request.body).toEqual(entrada);
   });
 
+  it('com a pessoa escolhida pelo administrador, toda chamada leva o id dela', () => {
+    api.itensDisponiveis('p3').subscribe();
+    api.doMes('2026-12', 'p3').subscribe();
+    api.dia('2026-12-22', 'p3').subscribe();
+    api.lancar(entrada, 'p3').subscribe();
+    api.excluir('a1', 'p3').subscribe();
+    const pedidos = http.match(() => true).map((p) => p.request);
+    expect(pedidos.map((p) => `${p.method} ${p.url}`)).toEqual([
+      'GET /api/apontamentos/itens',
+      'GET /api/apontamentos',
+      'GET /api/apontamentos/dia',
+      'POST /api/apontamentos',
+      'DELETE /api/apontamentos/a1',
+    ]);
+    expect(pedidos.map((p) => p.params.get('pessoa'))).toEqual(Array(5).fill('p3'));
+  });
+
   it('excluir: DELETE /api/apontamentos/:id', () => {
     api.excluir('a1').subscribe();
     expect(http.expectOne('/api/apontamentos/a1').request.method).toBe('DELETE');
