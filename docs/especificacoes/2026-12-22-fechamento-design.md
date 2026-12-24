@@ -1,5 +1,7 @@
 # Fechamento: design
 
+> **Mudou depois deste design:** a tela se chama Faturamento, só o administrador reabre uma OS, e há a tela Períodos para fechar o período inteiro. Vale o que está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md) (DN-39 e DN-46).
+
 Conversa 4 do [plano de acompanhamento 1](../planos/2026-12-22-acompanhamento-1.md), aprovado pelo Fabio em 22/12/2026. Este documento detalha os quatro itens: fechar com as travas, consolidado por fornecedor, reabertura com justificativa e tela do gestor do fornecedor.
 
 ## O que o gestor faz

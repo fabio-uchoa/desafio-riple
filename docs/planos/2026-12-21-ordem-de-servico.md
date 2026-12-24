@@ -1,5 +1,7 @@
 # Ordem de Serviço: plano de implementação
 
+> **Histórico:** plano já executado. As caixas não foram marcadas durante a execução. O comportamento atual está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md).
+
 > **Para agentes que executam:** use a skill `subagent-driven-development` ou `executing-plans` para seguir este plano tarefa por tarefa. Os passos usam caixas (`- [ ]`) para acompanhar o progresso.
 
 **Objetivo:** banco da cadeia inteira com dados fictícios, e a Ordem de Serviço completa (API e tela) com itens, alocação de pessoas, saldo de horas e trava pelo saldo da ESP.

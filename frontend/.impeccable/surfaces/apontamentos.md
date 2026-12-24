@@ -1,6 +1,6 @@
 # Superfície: Apontamentos e Aprovação
 
-Rotas: `/apontamentos` (pessoa alocada) e `/aprovacao` (gestor). Modo **Operate**. Público, produto e tokens: `frontend/PRODUCT.md` e `frontend/DESIGN.md` (não repetidos aqui). Quem age é a conta que entrou pelo login: o ATE lança e o gestor aprova, pelas permissões do perfil (`apontamento:lancar` e `apontamento:aprovar`). Conta sem pessoa ligada, ou sem a permissão da tela, vê um alerta curto no lugar do esqueleto.
+Rotas: `/apontamentos` (pessoa alocada) e `/aprovacao` (gestor). Modo **Operate**. Público, produto e tokens: `frontend/PRODUCT.md` e `frontend/DESIGN.md` (não repetidos aqui). Quem age é a conta que entrou pelo login: o ATE lança, o gestor aprova e o administrador faz os dois (lança escolhendo a pessoa, DN-47), pelas permissões do perfil (`apontamento:lancar` e `apontamento:aprovar`). Conta sem pessoa ligada, ou sem a permissão da tela, vê um alerta curto no lugar do esqueleto.
 
 Trabalho: a pessoa alocada lança as horas do dia num item de OS, confere o mês e vê o que o gestor alterou. O gestor aprova em lote, recusa com motivo ou corrige com justificativa os lançamentos das OS da unidade dele e das abaixo. Frequência: todo dia para quem lança, algumas vezes por semana para quem aprova. Estados importantes: carregando, vazio, erro de rede com "Tentar de novo", recusa de regra (422) com a mensagem do servidor junto do botão, pessoa sem item para lançar, fila que mudou em outra aba.
 
