@@ -142,10 +142,19 @@
   font-size: var(--fonte-xl);
 }
 
+// O horário e o almoço em linhas próprias, e o texto quebra: numa linha só, a coluna empurrava os
+// botões para fora da tabela.
 .tabela small.aprovacao__horario {
   display: block;
+  min-width: 8.25rem;
+  max-width: 9.5rem;
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+.aprovacao__almoco {
+  display: block;
 }
 
 // A atividade em tom de apoio, cortada em duas linhas.
@@ -232,19 +241,14 @@
   }
 }
 
-@container (max-width: 45rem) {
+@container (max-width: 50rem) {
   .tabela tr:not(.linha-recusa, .linha-edicao) > :is(th, td) {
     padding-right: var(--esp-2);
     padding-left: var(--esp-2);
   }
 }
 
-// No cartão (tabela empilhada): "Selecionar" ao lado da caixa e os dois botões em partes iguais.
 @media (max-width: 48rem) {
-  .aprovacao__selecionar-texto {
-    display: inline;
-  }
-
   // Os filtros em grade: cada campo com o rótulo em cima e a largura da coluna.
   .aprovacao__filtros {
     padding-bottom: var(--esp-3);
@@ -269,9 +273,21 @@
       min-width: 0;
     }
   }
+}
+
+// No cartão (tabela empilhada): "Selecionar" ao lado da caixa e os dois botões em partes iguais.
+@media (max-width: 67rem) {
+  .aprovacao__selecionar-texto {
+    display: inline;
+  }
 
   .tabela td.aprovacao__marca {
     width: auto;
+  }
+
+  .tabela small.aprovacao__horario {
+    max-width: none;
+    margin-left: 0;
   }
 
   .tabela tr:not(.linha-recusa, .linha-edicao) > td {
@@ -280,7 +296,7 @@
   }
 
   // O formulário não é o título do cartão: sem o tamanho e o peso da primeira célula.
-  .tabela.tabela--empilhada :is(.linha-recusa, .linha-edicao) td:first-child {
+  .tabela.tabela--empilhada-cedo :is(.linha-recusa, .linha-edicao) td:first-child {
     font-size: var(--fonte-md);
     font-weight: 400;
   }

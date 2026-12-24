@@ -55,6 +55,11 @@
   gap: var(--esp-4) var(--esp-5);
 }
 
+// Sob os campos de hora, de que ela depende.
+.lancar__dia-seguinte {
+  grid-column: 3 / -1;
+}
+
 // A conta fica sob os campos de hora.
 .lancar__conta {
   grid-column: 1 / -1;
@@ -185,6 +190,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .lancar__dia-seguinte {
+    grid-column: 1;
+  }
+
   .lancar__conta {
     text-align: left;
   }
@@ -195,7 +204,7 @@
 }
 
 // No cartão (tabela empilhada), os botões dividem a linha em partes iguais.
-@media (max-width: 48rem) {
+@media (max-width: 67rem) {
   .tabela td.mes__acoes {
     display: flex;
     gap: var(--esp-2);

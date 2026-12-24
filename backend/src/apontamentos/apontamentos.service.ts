@@ -25,6 +25,7 @@ import type { EdicaoGestor, EntradaApontamento } from './dto.js';
 import {
   calcularJornada,
   formatarDataBr,
+  formatarHorario,
   formatarMinutos,
   LIMITE_MINUTOS_DIA,
   type Bloco,
@@ -221,7 +222,7 @@ export class ApontamentosService {
 
   /**
    * Lança horas num item de OS. Trava a OS, depois a pessoa, e confere na ordem:
-   * alocação, OS ativa, data futura, vigência, período aberto (RN-44), saída depois da entrada (DN-25), saída futura
+   * alocação, OS ativa, data futura, vigência, período aberto (RN-44), saída depois da entrada ou no dia seguinte (DN-25), saída futura
    * (RN-39), sobreposição (RN-38), limite do dia (DN-11) e saldo (DN-14).
    */
   lancar(p: PessoaAgindo, e: EntradaApontamento): Promise<{ id: string }> {
@@ -455,13 +456,13 @@ export class ApontamentosService {
               to_char(o.vigencia_inicio, 'YYYY-MM-DD') AS inicio,
               to_char(o.vigencia_fim, 'YYYY-MM-DD') AS fim,
               $2::date > ${HOJE} AS futura,
-              $2::date + $3::time > ${AGORA} AS "saidaFutura",
+              $2::date + $4::int + $3::time > ${AGORA} AS "saidaFutura",
               $2::date NOT BETWEEN o.vigencia_inicio AND o.vigencia_fim AS fora
          FROM itens_os io
          JOIN ordens_servico o ON o.id = io.os_id
         WHERE io.id = $1
           FOR UPDATE OF o`,
-      [e.itemOsId, e.data, e.saida],
+      [e.itemOsId, e.data, e.saida, e.saidaNoDiaSeguinte ? 1 : 0],
     );
     if (oss.length === 0) {
       throw new ErroRegra(
@@ -513,11 +514,18 @@ export class ApontamentosService {
     // 7. RN-44
     await exigirPeriodoAberto(m, os.id, e.data);
 
-    // 8. DN-25: no formato HH:MM, a ordem do texto é a do relógio.
-    if (e.saida <= e.entrada) {
+    // 8. DN-25: a virada do dia é dita por quem lança e precisa bater com os horários.
+    if (e.saidaNoDiaSeguinte) {
+      if (e.saida >= e.entrada) {
+        throw new ErroRegra(
+          'AP_MAIS_DE_24H',
+          'Com a saída no dia seguinte, a hora dela precisa ser antes da entrada: um lançamento não chega a 24 horas.',
+        );
+      }
+    } else if (e.saida <= e.entrada) {
       throw new ErroRegra(
         'AP_SAIDA_ANTES_DA_ENTRADA',
-        'A saída precisa ser depois da entrada, no mesmo dia.',
+        'A saída precisa ser depois da entrada. Se foi depois da meia-noite, marque "Saída no dia seguinte".',
       );
     }
     // 9. RN-39
@@ -529,22 +537,35 @@ export class ApontamentosService {
     }
 
     // 10. RN-38: encostar pode; recusados e lançamentos sem horário não ocupam o dia.
-    const sobrepostos: { entrada: string; saida: string }[] = await m.query(
-      `SELECT to_char(hora_entrada, 'HH24:MI') AS entrada,
-              to_char(hora_saida, 'HH24:MI') AS saida
-         FROM apontamentos
-        WHERE pessoa_id = $1 AND data = $2 AND situacao IN ('pendente','aprovado')
-          AND id IS DISTINCT FROM $3
-          AND hora_entrada < $5::time AND hora_saida > $4::time
-        ORDER BY hora_entrada
-        LIMIT 1`,
-      [pessoaId, e.data, proprio?.id ?? null, e.entrada, e.saida],
-    );
+    // Quem vira a noite ocupa também o dia seguinte, então os dias vizinhos entram na busca.
+    const sobrepostos: { data: string; entrada: string; saida: string }[] =
+      await m.query(
+        `SELECT to_char(a.data, 'YYYY-MM-DD') AS data,
+                to_char(a.hora_entrada, 'HH24:MI') AS entrada,
+                to_char(a.hora_saida, 'HH24:MI') AS saida
+           FROM apontamentos a
+          WHERE a.pessoa_id = $1 AND a.situacao IN ('pendente','aprovado')
+            AND a.data BETWEEN $2::date - 1 AND $2::date + 1
+            AND a.id IS DISTINCT FROM $3
+            AND a.data + a.hora_entrada < $2::date + $6::int + $5::time
+            AND a.data + (a.hora_saida < a.hora_entrada)::int + a.hora_saida
+                > $2::date + $4::time
+          ORDER BY a.data, a.hora_entrada
+          LIMIT 1`,
+        [
+          pessoaId,
+          e.data,
+          proprio?.id ?? null,
+          e.entrada,
+          e.saida,
+          e.saidaNoDiaSeguinte ? 1 : 0,
+        ],
+      );
     if (sobrepostos.length > 0) {
       const [outro] = sobrepostos;
       throw new ErroRegra(
         'AP_HORARIO_SOBREPOSTO',
-        `O horário se sobrepõe a outro lançamento ${proprio ? 'da pessoa' : 'seu'} em ${formatarDataBr(e.data)}: ${outro.entrada} às ${outro.saida}.`,
+        `O horário se sobrepõe a outro lançamento ${proprio ? 'da pessoa' : 'seu'} em ${formatarDataBr(outro.data)}: ${formatarHorario(outro)}.`,
       );
     }
 

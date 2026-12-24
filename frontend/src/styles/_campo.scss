@@ -158,3 +158,30 @@ textarea.campo__controle {
   height: var(--altura-controle-compacto);
   font-size: 0.84375rem;
 }
+
+// Caixa de marcar com o texto ao lado; a linha inteira recebe o clique.
+.campo-marcar {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 1.5rem;
+  font-size: var(--fonte-md);
+  cursor: pointer;
+
+  input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--cor-acao);
+  }
+
+  input:focus-visible {
+    outline: 2px solid var(--cor-acao);
+    outline-offset: 2px;
+  }
+
+  &:has(input:disabled) {
+    color: var(--cor-texto-2);
+    cursor: default;
+  }
+}

@@ -143,7 +143,7 @@
 .linha-fornecedor--total td {
   border-top: 2px solid var(--cor-texto-3);
 
-  @media (max-width: 64rem) {
+  @media (max-width: 67rem) {
     border-top: 0;
   }
 }
@@ -256,7 +256,7 @@
 
 // ---- Celular e tablet: cada OS vira um cartão (.tabela--empilhada-cedo) ----
 
-@media (max-width: 64rem) {
+@media (max-width: 67rem) {
   .fechamento__tabela colgroup {
     display: none;
   }

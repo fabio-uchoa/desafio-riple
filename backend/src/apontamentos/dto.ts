@@ -15,6 +15,8 @@ export const entradaApontamentoSchema = z.object({
   data: dataSchema,
   entrada: horaSchema,
   saida: horaSchema,
+  /** Dito por quem lança: sem isso, a saída antes da entrada é erro de digitação (DN-25). */
+  saidaNoDiaSeguinte: z.boolean().optional(),
   atividade: z.string().trim().min(1).max(1000),
 });
 

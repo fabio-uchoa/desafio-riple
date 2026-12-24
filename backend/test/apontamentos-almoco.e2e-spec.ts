@@ -103,6 +103,15 @@ describe('Almoço do dia (e2e)', () => {
     ]);
   });
 
+  it('o gestor corrige a saída para o dia seguinte, e o almoço entra', async () => {
+    const id = await lancado('18:00', '23:00');
+    await editar(
+      id,
+      corpo('18:00', '03:00', { saidaNoDiaSeguinte: true }),
+    ).expect(200);
+    expect(await dia()).toEqual([['18:00', 480, 60]]);
+  });
+
   it('8h às 12h e 13h às 17h também dão 8 h, sem descontar de novo', async () => {
     await lancado('08:00', '12:00');
     await lancado('13:00', '17:00');

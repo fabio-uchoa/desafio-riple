@@ -559,8 +559,86 @@ describe('Lançar horas e consultar o mês (e2e)', () => {
       'AP_SAIDA_ANTES_DA_ENTRADA',
     );
     expect(mensagem).toBe(
-      'A saída precisa ser depois da entrada, no mesmo dia.',
+      'A saída precisa ser depois da entrada. Se foi depois da meia-noite, marque "Saída no dia seguinte".',
     );
+  });
+
+  describe('saída no dia seguinte (DN-25)', () => {
+    const noite = (extra: object = {}) =>
+      entrada({
+        entrada: '22:00',
+        saida: '02:00',
+        saidaNoDiaSeguinte: true,
+        ...extra,
+      });
+
+    it.each([
+      ['22:00', '02:00', 240],
+      ['18:00', '00:00', 360],
+      ['20:00', '05:00', 480],
+    ])('%s às %s grava %i minutos no dia da entrada', async (de, ate, min) => {
+      const { body } = await lancar(noite({ entrada: de, saida: ate })).expect(
+        201,
+      );
+      expect(await minutosDe(body.id)).toBe(min);
+      const mes = await doMes('2026-12').expect(200);
+      expect(mes.body.lancamentos).toMatchObject([
+        { data: '2026-12-01', entrada: de, saida: ate, minutos: min },
+      ]);
+    });
+
+    it.each(['22:00', '23:00'])(
+      'AP_MAIS_DE_24H: entrada 22:00 e saída %s',
+      async (saida) => {
+        await esperarErro(noite({ saida }), 'AP_MAIS_DE_24H');
+      },
+    );
+
+    it('a madrugada fica ocupada no dia seguinte, e a véspera também conta', async () => {
+      await lancar(noite()).expect(201);
+      const mensagem = await esperarErro(
+        entrada({ data: '2026-12-02', entrada: '01:00', saida: '03:00' }),
+        'AP_HORARIO_SOBREPOSTO',
+      );
+      expect(mensagem).toBe(
+        'O horário se sobrepõe a outro lançamento seu em 01/12/2026: 22:00 às 02:00 do dia seguinte.',
+      );
+      await esperarErro(
+        entrada({ entrada: '23:00', saida: '23:30' }),
+        'AP_HORARIO_SOBREPOSTO',
+      );
+      // Encostar pode, dos dois lados.
+      await lancar(
+        entrada({ data: '2026-12-02', entrada: '02:00', saida: '03:00' }),
+      ).expect(201);
+      await lancar(entrada({ entrada: '21:00', saida: '22:00' })).expect(201);
+    });
+
+    it('o que já está na madrugada seguinte impede a virada', async () => {
+      await lancar(
+        entrada({ data: '2026-12-02', entrada: '01:00', saida: '03:00' }),
+      ).expect(201);
+      await esperarErro(noite(), 'AP_HORARIO_SOBREPOSTO');
+      await lancar(noite({ saida: '01:00' })).expect(201);
+    });
+
+    it('AP_SAIDA_FUTURA: hoje, com a saída amanhã', async () => {
+      const [{ hoje }] = await ds.query(
+        `SELECT to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS hoje`,
+      );
+      await ds.query(
+        `UPDATE ordens_servico SET vigencia_fim = '2099-12-31' WHERE id = $1`,
+        [osId],
+      );
+      await esperarErro(
+        noite({ data: hoje, entrada: '00:02', saida: '00:01' }),
+        'AP_SAIDA_FUTURA',
+      );
+    });
+
+    it('400 quando não é verdadeiro ou falso', async () => {
+      await lancar(noite({ saidaNoDiaSeguinte: 'sim' })).expect(400);
+    });
   });
 
   describe('AP_HORARIO_SOBREPOSTO', () => {

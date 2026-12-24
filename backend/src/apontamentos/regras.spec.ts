@@ -3,6 +3,7 @@ import {
   almocoDoDia,
   calcularJornada,
   formatarDataBr,
+  formatarHorario,
   formatarMinutos,
   LIMITE_MINUTOS_DIA,
   type Bloco,
@@ -30,6 +31,25 @@ describe('calcularJornada', () => {
       almoco: 60,
       minutos: 301,
     });
+  });
+
+  it('a saída menor que a entrada é no dia seguinte', () => {
+    expect(calcularJornada(h('22:00', '02:00'))).toEqual({
+      bruto: 240,
+      almoco: 0,
+      minutos: 240,
+    });
+    expect(calcularJornada(h('20:00', '05:00'))).toMatchObject({
+      almoco: 60,
+      minutos: 480,
+    });
+    // 18h às 21h e 22h às 02h: 7 h no dia, com 1 h de intervalo.
+    expect(
+      calcularJornada(h('18:00', '21:00'), [h('22:00', '02:00')]),
+    ).toMatchObject({ almoco: 0 });
+    expect(
+      calcularJornada(h('22:00', '02:00'), [h('18:00', '22:00')]),
+    ).toMatchObject({ almoco: 60 });
   });
 
   it('blocos seguidos que passam de 6 h: o segundo leva o desconto do dia', () => {
@@ -99,5 +119,14 @@ describe('formatarDataBr', () => {
   it('formata AAAA-MM-DD como dd/mm/aaaa', () => {
     expect(formatarDataBr('2026-02-01')).toBe('01/02/2026');
     expect(formatarDataBr('2026-12-31')).toBe('31/12/2026');
+  });
+});
+
+describe('formatarHorario', () => {
+  it('diz quando a saída é no dia seguinte', () => {
+    expect(formatarHorario(h('08:00', '17:00'))).toBe('08:00 às 17:00');
+    expect(formatarHorario(h('22:00', '02:00'))).toBe(
+      '22:00 às 02:00 do dia seguinte',
+    );
   });
 });

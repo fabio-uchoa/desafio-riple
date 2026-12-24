@@ -106,6 +106,10 @@
             <p class="campo__erro" id="erro-saida">{{ msg }}</p>
           }
         </div>
+        <label class="campo-marcar lancar__dia-seguinte">
+          <input type="checkbox" formControlName="saidaNoDiaSeguinte" />
+          Saída no dia seguinte
+        </label>
         <!-- Sempre na página, para o leitor de tela anunciar quando a conta muda. -->
         <p class="lancar__conta" id="conta-horas" role="status">{{ conta() }}</p>
         <div class="campo lancar__atividade">
@@ -207,7 +211,7 @@
   } @else {
     <div class="folha">
       <div class="tabela-rolagem" role="region" aria-labelledby="titulo-mes" tabindex="0">
-        <table class="tabela tabela--empilhada" role="table">
+        <table class="tabela tabela--empilhada-cedo" role="table">
           <caption class="visualmente-oculto">
             Lançamentos de
             {{

@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, map, merge, of, switchMap } from 'rxjs';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
@@ -87,6 +87,7 @@ type Formulario = FormGroup<{
   itemOsId: FormControl<string>;
   entrada: FormControl<string>;
   saida: FormControl<string>;
+  saidaNoDiaSeguinte: FormControl<boolean>;
   atividade: FormControl<string>;
 }>;
 
@@ -115,6 +116,7 @@ export class Lancamentos {
     itemOsId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     entrada: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     saida: new FormControl('', { nonNullable: true, validators: [saidaValida] }),
+    saidaNoDiaSeguinte: new FormControl(false, { nonNullable: true }),
     atividade: new FormControl('', { nonNullable: true, validators: [atividadeValida] }),
   });
 
@@ -162,12 +164,20 @@ export class Lancamentos {
     initialValue: '',
   });
   private readonly saida = toSignal(this.form.controls.saida.valueChanges, { initialValue: '' });
+  private readonly noDiaSeguinte = toSignal(this.form.controls.saidaNoDiaSeguinte.valueChanges, {
+    initialValue: false,
+  });
 
   // ---- derivados ----
 
   /** A conta das horas à vista enquanto a pessoa preenche; vazia sem um horário válido. */
   protected readonly conta = computed(() => {
-    const jornada = calcularJornada(this.entrada(), this.saida(), this.outrosDoDia());
+    const jornada = calcularJornada(
+      this.entrada(),
+      this.saida(),
+      this.outrosDoDia(),
+      this.noDiaSeguinte(),
+    );
     return jornada ? contaDaJornada(jornada) : '';
   });
 
@@ -269,8 +279,11 @@ export class Lancamentos {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.pedirDia());
 
-    // O erro da saída depende da entrada: mudou uma, a outra é conferida de novo.
-    this.form.controls.entrada.valueChanges
+    // O erro da saída depende da entrada e do dia: mudou um deles, ela é conferida de novo.
+    merge(
+      this.form.controls.entrada.valueChanges,
+      this.form.controls.saidaNoDiaSeguinte.valueChanges,
+    )
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.saida.updateValueAndValidity());
     this.form.disable({ emitEvent: false });
@@ -364,7 +377,14 @@ export class Lancamentos {
 
   /** Formulário pronto para um lançamento novo: a data de hoje, o item dado, o resto vazio. */
   private limparFormulario(item: string): void {
-    this.form.reset({ data: this.hoje(), itemOsId: item, entrada: '', saida: '', atividade: '' });
+    this.form.reset({
+      data: this.hoje(),
+      itemOsId: item,
+      entrada: '',
+      saida: '',
+      saidaNoDiaSeguinte: false,
+      atividade: '',
+    });
     this.tentou.set(false);
   }
 
@@ -400,6 +420,7 @@ export class Lancamentos {
       data: v.data,
       entrada: v.entrada,
       saida: v.saida,
+      saidaNoDiaSeguinte: v.saidaNoDiaSeguinte,
       atividade: v.atividade.trim(),
     };
     const geracao = this.geracao;

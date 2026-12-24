@@ -66,6 +66,10 @@
         <p class="campo__erro" id="erro-edicao-saida">{{ msg }}</p>
       }
     </div>
+    <label class="campo-marcar edicao__dia-seguinte">
+      <input type="checkbox" formControlName="saidaNoDiaSeguinte" />
+      Saída no dia seguinte
+    </label>
     <div class="edicao__contas">
       @if (cabem(); as saldo) {
         <p id="ajuda-edicao-cabem">Cabem {{ saldo }} h neste item</p>

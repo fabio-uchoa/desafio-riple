@@ -49,7 +49,7 @@
 }
 
 // Até três botões: no celular quebram de linha em vez de espremer.
-@media (max-width: 64rem) {
+@media (max-width: 67rem) {
   .periodos__botoes {
     flex-wrap: wrap;
   }

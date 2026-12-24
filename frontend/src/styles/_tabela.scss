@@ -293,7 +293,7 @@
 
 // Seis colunas e botões não cabem ao lado do casco numa tela de tablet: vira cartões antes.
 .tabela.tabela--empilhada-cedo {
-  @media (max-width: 64rem) {
+  @media (max-width: 67rem) {
     @include empilhada;
   }
 }

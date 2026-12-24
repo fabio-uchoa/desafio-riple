@@ -1,4 +1,4 @@
-import { calcularJornada, contaDaJornada, fraseDoAlmoco } from './jornada';
+import { calcularJornada, contaDaJornada, formatarHorario, fraseDoAlmoco } from './jornada';
 
 describe('calcularJornada', () => {
   it('acima de 6 h desconta 1 h de almoço', () => {
@@ -36,6 +36,21 @@ describe('calcularJornada', () => {
     expect(calcularJornada('12:00', '12:30', dia)).toEqual({ bruto: 30, almoco: 60, minutos: 0 });
   });
 
+  it('com a saída no dia seguinte, conta até depois da meia-noite', () => {
+    expect(calcularJornada('22:00', '02:00', [], true)).toEqual({
+      bruto: 240,
+      almoco: 0,
+      minutos: 240,
+    });
+    expect(calcularJornada('20:00', '05:00', [], true)).toMatchObject({ almoco: 60, minutos: 480 });
+    // O outro bloco do dia também pode virar a noite.
+    const noite = [{ entrada: '22:00', saida: '02:00', almoco: 0 }];
+    expect(calcularJornada('18:00', '22:00', noite)).toMatchObject({ almoco: 60, minutos: 180 });
+    // 24 h ou mais não é um lançamento.
+    expect(calcularJornada('08:00', '08:00', [], true)).toBeNull();
+    expect(calcularJornada('08:00', '17:00', [], true)).toBeNull();
+  });
+
   it('dá null sem os dois horários ou com a saída até a entrada', () => {
     expect(calcularJornada('', '17:00')).toBeNull();
     expect(calcularJornada('08:00', '')).toBeNull();
@@ -63,5 +78,15 @@ describe('fraseDoAlmoco', () => {
     expect(fraseDoAlmoco(60)).toBe('menos 1:00 de almoço');
     expect(fraseDoAlmoco(20)).toBe('menos 0:20 de almoço');
     expect(fraseDoAlmoco(0)).toBeNull();
+  });
+});
+
+describe('formatarHorario', () => {
+  it('diz quando a saída é no dia seguinte, e "—" sem horário', () => {
+    expect(formatarHorario({ entrada: '08:00', saida: '17:00' })).toBe('08:00 às 17:00');
+    expect(formatarHorario({ entrada: '22:00', saida: '02:00' })).toBe(
+      '22:00 às 02:00 do dia seguinte',
+    );
+    expect(formatarHorario({ entrada: null, saida: null })).toBe('—');
   });
 });
