@@ -10,6 +10,7 @@ O código do Riple original serve apenas como referência para entender as regra
 - **Rodar na sua máquina:** [Como subir](#como-subir) e, depois, o [roteiro de demonstração](#roteiro-de-demonstração-com-os-dados-de-exemplo).
 - **O que entrou e o que ficou de fora:** [Prioridades](docs/PRIORIDADES.md). O fluxo vai da OS aos documentos do faturamento. Ficaram de fora as telas de cadastro e as cotas de esforço.
 - **As regras e de onde vieram:** [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md), com as [dúvidas em aberto](docs/REGRAS_DE_NEGOCIO.md#dúvidas-em-aberto) no fim.
+- **Como o código e o banco se organizam:** [Arquitetura](docs/ARQUITETURA.md).
 - **Como o agente foi usado:** [Uso do agente](docs/USO_DO_AGENTE.md).
 
 ## Stack
@@ -245,11 +246,11 @@ Toda rota começa com `/api`. Horas e valores vão e voltam como texto decimal (
 | `PUT /api/fechamento/:periodoId/ordens/:osId/termo` | Emite ou corrige o termo, com o `fechamentoId` e a `versao` que a tela mostrou (0 quando ainda não há termo). Responde `FE_ALTERADO_AGORA` ou `TA_ALTERADO_AGORA` se algum mudou, `TA_TEXTO_CURTO` se o objeto ou as entregas têm menos de 20 caracteres e `TA_SIMBOLO` se algum texto tem um símbolo que o PDF não mostra (`periodo:fechar`) |
 | `POST /api/fechamento/:periodoId/ordens/:osId/termo/assinar` | Assina a `{ versao }` que a tela mostrou, no lugar da assinatura no SEI. Depois disso o termo não muda mais (`periodo:fechar`) |
 | `GET /api/periodos` | Os períodos com as datas, quantas OS fecharam, quantas estão sem termo assinado, quais têm horas a fechar, se ainda dá para editar e o histórico (`periodo:administrar`) |
-| `POST /api/periodos` | Cria um período, com `{ inicio, fim }`. Se bate com outro, responde `PE_SOBREPOSTO` (`periodo:administrar`) |
+| `POST /api/periodos` | Cria um período, com `{ inicio, fim }`. Se bate com outro, responde `PE_SOBREPOSTO`; com o fim antes do início, `PE_DATAS_INVERTIDAS` (`periodo:administrar`) |
 | `PUT /api/periodos/:id` | Muda as datas. Se o período já teve fechamento, responde `PE_EM_USO` (`periodo:administrar`) |
 | `DELETE /api/periodos/:id` | Exclui o período que nunca teve fechamento (`periodo:administrar`) |
-| `POST /api/periodos/:id/fechar` | Fecha o período inteiro. Antes do fim dele, responde `PE_NAO_TERMINOU`; com OS por fechar, `PE_COM_OS_ABERTA`, com os números delas (`periodo:administrar`) |
-| `POST /api/periodos/:id/reabrir` | Reabre o período, com `{ fechamentoId, justificativa }` de pelo menos 20 caracteres (`periodo:administrar`) |
+| `POST /api/periodos/:id/fechar` | Fecha o período inteiro. Antes do fim dele, responde `PE_NAO_TERMINOU`; com OS por fechar, `PE_COM_OS_ABERTA`, com os números delas; se já está fechado, `PE_JA_FECHADO` (`periodo:administrar`) |
+| `POST /api/periodos/:id/reabrir` | Reabre o período, com `{ fechamentoId, justificativa }`. Com menos de 20 caracteres, responde `PE_JUSTIFICATIVA_CURTA`; se não está fechado, `PE_NAO_FECHADO`; se já é outro fechamento, `PE_ALTERADO_AGORA` (`periodo:administrar`) |
 | `GET /api/fornecedor/periodos?periodo=<id>` | Os períodos que já começaram e as OS dos contratos do fornecedor da conta (para o administrador, as de todos, ou de um só com `fornecedor=<id>`), com pendentes e minutos aprovados. `valor` é nulo até a OS fechar (`periodo:consultar_fornecedor`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId` | Horas por item e por pessoa e, depois de fechada, o valor. OS de outro fornecedor responde 404 (`periodo:consultar_fornecedor`) |
 | `GET /api/fornecedor/periodos/:periodoId/ordens/:osId/relatorio-de-horas` | O mesmo PDF do gestor, depois de disponibilizado. Antes disso e depois de rejeitado, responde `RH_NAO_DISPONIVEL` (`periodo:consultar_fornecedor`) |
@@ -262,7 +263,7 @@ Cada passo dos documentos só vale na etapa dele. Fora dela, a API responde `DO_
 
 Nas rotas de `/api/apontamentos`, o administrador informa de quem são as horas em `?pessoa=<id>`. Para o ATE, informar outra pessoa responde 403.
 
-As rotas de consulta de OS, de apontamento, de aprovação, de fechamento e dos documentos pedem a permissão entre parênteses. `os:consultar_todas` é do administrador e do gestor. `apontamento:aprovar` e `periodo:fechar` são dos dois: o administrador em todas as unidades, o gestor na dele e nas abaixo. `periodo:administrar` é só do administrador. `apontamento:lancar` é do ATE, para as horas dele, e do administrador, no lugar de outra pessoa. `periodo:consultar_fornecedor` e `documento:responder` são do gestor do fornecedor, para as OS dele, e do administrador, para as de todos. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
+As rotas de consulta de OS, de apontamento, de aprovação, de fechamento e dos documentos pedem a permissão entre parênteses. Criar e mudar OS, alocar pessoas e consultar contratos, projetos, unidades e pessoas pedem `os:gerenciar`. `os:consultar_todas` e `os:gerenciar` são do administrador e do gestor. `apontamento:aprovar` e `periodo:fechar` são dos dois: o administrador em todas as unidades, o gestor na dele e nas abaixo. `periodo:administrar` é só do administrador. `apontamento:lancar` é do ATE, para as horas dele, e do administrador, no lugar de outra pessoa. `periodo:consultar_fornecedor` e `documento:responder` são do gestor do fornecedor, para as OS dele, e do administrador, para as de todos. Quem age é a pessoa ligada à conta do login, e a conta sem pessoa também recebe 403. `GET /api/auth/eu` e `POST /api/auth/entrar` devolvem a unidade dessa pessoa (`unidade: { id, nome }`, ou `null`), que a tela de Aprovação mostra no subtítulo.
 
 Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de negócio quebrada responde 422 (por exemplo `OS_ESP_SEM_SALDO`), entrada malformada responde 400, sem login responde 401, sem permissão responde 403 e registro inexistente responde 404. Com o banco fora do ar, a API [espera ele voltar](#quando-o-banco-desliga) e, se não der, responde 503.
 
@@ -287,7 +288,10 @@ Erros seguem um formato só: `{ "codigo": "...", "mensagem": "..." }`. Regra de 
 
 - [Prioridades](docs/PRIORIDADES.md): o que entrou, o que ficou de fora e por quê.
 - [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md): as regras descobertas e onde cada uma foi encontrada.
+- [Arquitetura](docs/ARQUITETURA.md): as pastas, o caminho de um pedido, as travas e o desenho do banco.
 - [Uso do agente](docs/USO_DO_AGENTE.md): o que foi pedido ao agente, o que foi ajustado e o que funcionou.
+- [Produto](frontend/PRODUCT.md) e [guia visual](frontend/DESIGN.md): para quem são as telas e como elas se desenham.
+- [Especificações](docs/especificacoes/) e [planos](docs/planos/): o registro de como cada módulo foi pensado. São de antes de cada construção; um aviso no topo diz o que mudou depois.
 
 ## Simplificações
 

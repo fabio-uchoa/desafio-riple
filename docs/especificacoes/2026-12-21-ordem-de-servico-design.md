@@ -1,5 +1,7 @@
 # Módulo de Ordem de Serviço: design
 
+> **Mudou depois deste design:** o login e o apontamento foram feitos, então a API exige login e o consumo de horas é real; o alerta de consumo entrou, só na tela; as telas de cadastro ficaram de fora; e os valores fictícios em reais foram confirmados. Vale o que está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md) (RN-20, RN-22, RN-35 a RN-37) e em [Prioridades](../PRIORIDADES.md).
+
 Data: 21/12/2026. Situação: aprovado por Fabio em 21/12/2026, com as decisões provisórias registradas em `docs/REGRAS_DE_NEGOCIO.md`.
 
 ## Intenção

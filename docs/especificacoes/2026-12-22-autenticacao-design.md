@@ -1,5 +1,7 @@
 # Autenticação e perfis: design
 
+> **Mudou depois deste design:** o ATE não consulta OS nenhuma e recebe 403, o administrador abre todas as telas, e na aprovação e no faturamento o gestor só alcança a unidade dele e as abaixo. Vale o que está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md) (RN-28, RN-37, DN-27, DN-28 e DN-47).
+
 Data: 22/12/2026. Situação: aprovado por Fabio em 22/12/2026. Plano de execução: `docs/planos/2026-12-22-autenticacao.md`, que traz a tabela de perfis, os logins de teste e o esboço da tela.
 
 ## Intenção
