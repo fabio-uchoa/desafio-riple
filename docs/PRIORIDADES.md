@@ -6,7 +6,7 @@ O escopo do desafio é maior que a semana. Este arquivo registra o que entra, em
 
 | Módulo | O que o usuário faz | Decisão | Ordem | Motivo |
 | --- | --- | --- | --- | --- |
-| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Pronto na `main` em 22/12: login por e-mail e senha e quatro perfis, valendo na OS, no apontamento (o ATE lança) e na aprovação (o gestor aprova). Desde 23/12, o administrador também aprova, fecha e cuida dos períodos. Sem cadastro de conta |
+| Acesso e perfis | Entra no sistema e vê só o que o perfil dele permite | Entra simplificado | 2 | Pronto na `main` em 22/12: login por e-mail e senha e quatro perfis, valendo na OS, no apontamento (o ATE lança) e na aprovação (o gestor aprova). Desde 23/12, o administrador abre todas as telas: aprova, fecha, cuida dos períodos, lança por outra pessoa e responde pelo fornecedor. Sem cadastro de conta |
 | Cadastros | Mantém fornecedores, contratos, perfis profissionais, pessoas | Fica de fora | | Os cadastros existem só pelos dados de exemplo. As telas são parecidas entre si e mostram menos do Riple que a cadeia de apontamento |
 | Ordem de serviço | Cadastra a OS, os itens e o saldo disponível | Entra simplificado | 1 | Só OS por horas. Pronta: API e telas na `main` desde 22/12 |
 | Apontamento de horas | Registra as horas trabalhadas por pessoa e por OS | Entra simplificado | 2 | Pronto (simplificado) na `main` desde 22/12. O ATE lança as horas do dia num item da OS em que está alocado. A pessoa informa entrada e saída, e o almoço do dia é descontado, também em blocos. A saída pode ser no dia seguinte. Sem horas extras e banco de horas, sem divisão automática quando falta saldo |
@@ -24,8 +24,9 @@ Uma linha por decisão de corte ou mudança de escopo, mais recente primeiro.
 
 | Data | Decisão | Motivo |
 | --- | --- | --- |
+| 23/12/2026 | O administrador abre todas as telas, inclusive Apontamentos, por outra pessoa, e a visão do fornecedor (DN-47). As telas de cadastro ficam fora. Fora também: mostrar na Aprovação quem lançou | Decisão do Fabio: os cadastros não entram, e tudo o que foi pedido no acompanhamento de 23/12 entra |
 | 23/12/2026 | Entra a saída no dia seguinte, no lançamento e na correção do gestor (DN-25). As horas ficam todas no dia da entrada. Fora: dividir o lançamento à meia-noite | O Riple já faz assim. Era o primeiro item da lista "se der tempo"; as telas de cadastro seguem fora |
-| 23/12/2026 | O administrador aprova, corrige e fecha em todas as unidades, e só ele reabre uma OS (DN-39). Fora, por enquanto: as telas do gestor do fornecedor para o administrador | Pedido do acompanhamento de 23/12, que pôs as telas do fornecedor com menos prioridade |
+| 23/12/2026 | O administrador aprova, corrige e fecha em todas as unidades, e só ele reabre uma OS (DN-39). As telas do gestor do fornecedor vieram depois: ver a linha da DN-47 | Pedido do acompanhamento de 23/12, que pôs as telas do fornecedor com menos prioridade |
 | 23/12/2026 | Tela Períodos, só do administrador: criar, editar, excluir, fechar o período inteiro e reabrir com justificativa (DN-46). Fora: criar vários de uma vez e fechar todas as OS do período num clique | Pedido do acompanhamento de 23/12: um a um basta |
 | 23/12/2026 | O almoço olha o dia inteiro, também em blocos (DN-24). Fora: recalcular os lançamentos antigos | Pedido do acompanhamento, com a regra confirmada pelo Victor. Recalcular mudaria horas já aprovadas e fechadas |
 | 23/12/2026 | "Fechamento" passa a se chamar "Faturamento", com filtros por OS e projeto que valem também para o CSV. O endereço antigo leva ao novo | Pedido do acompanhamento de 23/12 |

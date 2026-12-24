@@ -20,12 +20,13 @@ import {
   dataSchema,
   entradaApontamentoSchema,
   mesSchema,
+  pessoaSchema,
   type EntradaApontamento,
 } from './dto.js';
-import { pessoaDaConta } from './pessoa-agindo.js';
+import { lancadorDaConta, type Lancador } from './pessoa-agindo.js';
 
-// Só o ATE ligado a uma pessoa lança e consulta as próprias horas. Quem edita é o gestor, em
-// `/aprovacao/:id` (RN-40).
+// O ATE ligado a uma pessoa lança e consulta as próprias horas; o administrador, com `?pessoa=`, as
+// de quem ele escolher (DN-47). Quem edita é o gestor, em `/aprovacao/:id` (RN-40).
 @Can(ApontamentosPolitica, 'lancar')
 @Controller('apontamentos')
 export class ApontamentosController {
@@ -34,11 +35,20 @@ export class ApontamentosController {
     @InjectDataSource() private readonly ds: DataSource,
   ) {}
 
+  /** As pessoas que o administrador pode escolher. */
+  @Can(ApontamentosPolitica, 'lancarPorOutra')
+  @Get('pessoas')
+  pessoas() {
+    return this.apontamentos.pessoas();
+  }
+
   @Get('itens')
-  async itens(@CurrentUser() usuario: Usuario) {
-    return this.apontamentos.itensDisponiveis(
-      await pessoaDaConta(this.ds, usuario),
-    );
+  async itens(
+    @CurrentUser() usuario: Usuario,
+    @Query('pessoa', { schema: pessoaSchema }) pessoa?: string,
+  ) {
+    const { dono } = await this.lancador(usuario, pessoa);
+    return this.apontamentos.itensDisponiveis(dono);
   }
 
   /** Os horários da pessoa no dia, para a conta do almoço na tela (RN-34). */
@@ -46,25 +56,30 @@ export class ApontamentosController {
   async dia(
     @CurrentUser() usuario: Usuario,
     @Query('data', { schema: dataSchema }) data: string,
+    @Query('pessoa', { schema: pessoaSchema }) pessoa?: string,
   ) {
-    return this.apontamentos.dia(await pessoaDaConta(this.ds, usuario), data);
+    const { dono } = await this.lancador(usuario, pessoa);
+    return this.apontamentos.dia(dono, data);
   }
 
   @Get()
   async doMes(
     @CurrentUser() usuario: Usuario,
     @Query('mes', { schema: mesSchema }) mes: string,
+    @Query('pessoa', { schema: pessoaSchema }) pessoa?: string,
   ) {
-    return this.apontamentos.doMes(await pessoaDaConta(this.ds, usuario), mes);
+    const { dono } = await this.lancador(usuario, pessoa);
+    return this.apontamentos.doMes(dono, mes);
   }
 
   @Post()
   async lancar(
     @CurrentUser() usuario: Usuario,
     @Body({ schema: entradaApontamentoSchema }) entrada: EntradaApontamento,
+    @Query('pessoa', { schema: pessoaSchema }) pessoa?: string,
   ) {
     return this.apontamentos.lancar(
-      await pessoaDaConta(this.ds, usuario),
+      await this.lancador(usuario, pessoa),
       entrada,
     );
   }
@@ -74,7 +89,12 @@ export class ApontamentosController {
   async excluir(
     @CurrentUser() usuario: Usuario,
     @Param('id', uuidNaRota('id')) id: string,
+    @Query('pessoa', { schema: pessoaSchema }) pessoa?: string,
   ): Promise<void> {
-    await this.apontamentos.excluir(await pessoaDaConta(this.ds, usuario), id);
+    await this.apontamentos.excluir(await this.lancador(usuario, pessoa), id);
+  }
+
+  private lancador(usuario: Usuario, pessoa?: string): Promise<Lancador> {
+    return lancadorDaConta(this.ds, usuario, pessoa);
   }
 }

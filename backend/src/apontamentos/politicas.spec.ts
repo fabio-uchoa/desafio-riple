@@ -28,7 +28,7 @@ describe('ApontamentosPolitica.lancar', () => {
   it('ATE sem pessoa ligada não lança', () => {
     expect(lancar(conta(['ate'], null))).toBe(false);
   });
-  it.each([['gestor'], ['administrador'], ['gestor_fornecedor']] as const)(
+  it.each([['gestor'], ['gestor_fornecedor']] as const)(
     '%s não lança',
     (perfil) => {
       expect(lancar(conta([perfil]))).toBe(false);
@@ -36,6 +36,15 @@ describe('ApontamentosPolitica.lancar', () => {
   );
   it('sem conta não lança', () => {
     expect(lancar(null)).toBe(false);
+  });
+  it('só o administrador ligado a uma pessoa lança por outra', () => {
+    const porOutra = (u: Usuario | null) =>
+      new ApontamentosPolitica().lancarPorOutra(u);
+    expect(lancar(conta(['administrador']))).toBe(true);
+    expect(porOutra(conta(['administrador']))).toBe(true);
+    expect(porOutra(conta(['administrador'], null))).toBe(false);
+    expect(porOutra(conta(['ate', 'gestor']))).toBe(false);
+    expect(porOutra(null)).toBe(false);
   });
 });
 

@@ -14,6 +14,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EMPTY, Subject, catchError, map, merge, of, switchMap } from 'rxjs';
+import { escolhaNoEndereco } from '../../endereco';
 import { mensagemDeErro } from '../../erro-api';
 import { formatarData, formatarMinutos } from '../../formatacao';
 import { Icone } from '../../icone';
@@ -78,6 +79,8 @@ interface LinhaLancamento {
   rotuloSituacao: string;
   /** Complemento do nome dos botões: "o lançamento de 7:30 h em 22/12, 2/2026". */
   descricao: string;
+  /** Só quando o administrador lançou no lugar da pessoa. */
+  lancado: string | null;
   /** "Alterado por Ana Souza em 22/12"; null se o gestor nunca editou. */
   alterado: string | null;
 }
@@ -94,7 +97,8 @@ type Formulario = FormGroup<{
 /**
  * Tela "Apontamentos" da pessoa alocada: lança as horas do dia num item de OS, exclui o que foi
  * recusado e vê o mês com o resumo por situação. Depois de enviado, quem corrige é o gestor. Saldo, limite do dia, vigência e
- * situação quem decide é o servidor; a tela só confere o formato antes de enviar.
+ * situação quem decide é o servidor; a tela só confere o formato antes de enviar. O administrador
+ * escolhe de quem são as horas e faz o mesmo no lugar da pessoa (DN-47).
  */
 @Component({
   selector: 'app-lancamentos',
@@ -122,7 +126,18 @@ export class Lancamentos {
 
   // ---- estado ----
 
-  /** Conta para a qual os dados na tela foram pedidos. */
+  /** O administrador, que escolhe de quem são as horas; a escolha mora no endereço. */
+  protected readonly escolhePessoa = this.sessao.emTodasAsUnidades;
+  protected readonly daPessoa = escolhaNoEndereco('pessoa');
+  protected readonly pessoas = signal<readonly { id: string; nome: string }[] | null>(null);
+  protected readonly erroPessoas = signal<string | null>(null);
+  /** Falta escolher: nada é pedido até lá. */
+  protected readonly faltaEscolher = signal(false);
+  private readonly pedidosPessoas = new Subject<boolean>();
+  /** A pessoa escolhida para a qual os dados na tela foram pedidos; nula na conta do ATE. */
+  private pessoaId: string | null = null;
+
+  /** Conta, e pessoa escolhida, para a qual os dados na tela foram pedidos. */
   private contaId: string | null = null;
   /** Muda a cada troca de conta: respostas de lançar e excluir da anterior são ignoradas. */
   private geracao = 0;
@@ -225,6 +240,7 @@ export class Lancamentos {
         almoco: fraseDoAlmoco(l.almoco),
         rotuloSituacao: ROTULOS_SITUACAO[l.situacao],
         descricao: `o lançamento de ${formatarMinutos(l.minutos)} h em ${dia}, ${l.os.numero}`,
+        lancado: l.lancadoPor && `Lançado por ${l.lancadoPor}`,
         alterado: l.alteracao
           ? `Alterado por ${l.alteracao.por} em ${formatarData(l.alteracao.em).slice(0, 5)}`
           : null,
@@ -235,12 +251,29 @@ export class Lancamentos {
   constructor() {
     // Uma carga por vez: o pedido novo cancela o anterior (troca de conta, de mês, recarga),
     // então a resposta atrasada da conta anterior nunca chega à tela.
+    this.pedidosPessoas
+      .pipe(
+        switchMap((pedir) =>
+          !pedir
+            ? EMPTY
+            : this.api.pessoas().pipe(
+                map((pessoas) => ({ pessoas, erro: null })),
+                catchError((e: unknown) => of({ pessoas: null, erro: mensagemDeErro(e) })),
+              ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ pessoas, erro }) => {
+        this.erroPessoas.set(erro);
+        this.pessoas.set(pessoas);
+      });
+
     this.pedidosItens
       .pipe(
         switchMap((pedir) =>
           !pedir
             ? EMPTY
-            : this.api.itensDisponiveis().pipe(
+            : this.api.itensDisponiveis(this.pessoaId).pipe(
                 map((itens) => ({ itens, erro: null })),
                 catchError((e: unknown) => of({ itens: null, erro: mensagemDeErro(e) })),
               ),
@@ -257,7 +290,7 @@ export class Lancamentos {
         switchMap((mes) =>
           mes === null
             ? EMPTY
-            : this.api.doMes(mes).pipe(
+            : this.api.doMes(mes, this.pessoaId).pipe(
                 map((dados) => ({ dados, erro: null })),
                 catchError((e: unknown) => of({ dados: null, erro: mensagemDeErro(e) })),
               ),
@@ -271,7 +304,9 @@ export class Lancamentos {
 
     this.pedidosDia
       .pipe(
-        switchMap((data) => (data ? this.api.dia(data).pipe(catchError(() => of([]))) : of([]))),
+        switchMap((data) =>
+          data ? this.api.dia(data, this.pessoaId).pipe(catchError(() => of([]))) : of([]),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe((blocos) => this.outrosDoDia.set(blocos));
@@ -289,12 +324,23 @@ export class Lancamentos {
     this.form.disable({ emitEvent: false });
     // A tela segue a conta: outra conta recarrega tudo, e sem conta (sessão encerrada) o estado
     // some. Sem a permissão, nada é pedido (seria 403): a guarda já leva a pessoa para outra tela.
+    let administradorAnterior: string | null = null;
     effect(() => {
       const conta = this.sessao.usuario();
       const ligada = conta !== null && conta.unidade !== null;
       const id = ligada && conta.permissoes.includes('apontamento:lancar') ? conta.id : null;
+      const administrador = id && this.escolhePessoa() ? id : null;
+      const pessoa = administrador && this.daPessoa.pedido();
       untracked(() => {
-        this.trocarConta(id);
+        if (administrador !== administradorAnterior) {
+          administradorAnterior = administrador;
+          this.pessoas.set(null);
+          this.erroPessoas.set(null);
+          this.pedidosPessoas.next(administrador !== null);
+        }
+        this.faltaEscolher.set(administrador !== null && !pessoa);
+        this.pessoaId = pessoa;
+        this.trocarConta(administrador ? pessoa && `${administrador} ${pessoa}` : id);
         this.semPessoa.set(conta !== null && !ligada);
         this.semPermissao.set(ligada && id === null);
       });
@@ -346,6 +392,11 @@ export class Lancamentos {
 
   private pedirDia(): void {
     this.pedidosDia.next(this.contaId ? this.form.controls.data.value : '');
+  }
+
+  protected recarregarPessoas(): void {
+    this.erroPessoas.set(null);
+    this.pedidosPessoas.next(true);
   }
 
   protected recarregarItens(): void {
@@ -426,7 +477,7 @@ export class Lancamentos {
     const geracao = this.geracao;
     this.salvando.set(true);
     this.api
-      .lancar(entrada)
+      .lancar(entrada, this.pessoaId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -476,7 +527,7 @@ export class Lancamentos {
     this.erroExclusao.set(null);
     this.excluindo.set(true);
     this.api
-      .excluir(l.id)
+      .excluir(l.id, this.pessoaId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

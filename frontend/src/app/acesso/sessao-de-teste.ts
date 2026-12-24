@@ -9,9 +9,12 @@ export const ADMIN: Conta = {
   perfis: ['administrador'],
   permissoes: [
     'apontamento:aprovar',
+    'apontamento:lancar',
+    'documento:responder',
     'os:consultar_todas',
     'os:gerenciar',
     'periodo:administrar',
+    'periodo:consultar_fornecedor',
     'periodo:fechar',
   ],
   unidade: { id: 'un-ti', nome: 'Diretoria de Tecnologia' },

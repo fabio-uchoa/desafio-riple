@@ -75,7 +75,7 @@ export class DocumentosService {
   }
 
   async fechamentoDoFornecedor(
-    fornecedorId: string,
+    fornecedorId: string | null,
     periodoId: string,
     osId: string,
   ): Promise<FechamentoDoFornecedor> {

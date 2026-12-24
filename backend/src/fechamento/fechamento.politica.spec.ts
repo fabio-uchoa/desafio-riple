@@ -69,12 +69,15 @@ describe.each(['acompanhar', 'responder'] as const)(
     it('sem fornecedor ligado não pode', () => {
       expect(pode(['gestor_fornecedor'], null)).toBe(false);
     });
-    it.each([['ate'], ['administrador'], ['gestor']] as const)(
-      '%s não pode',
-      (perfil) => {
-        expect(pode([perfil])).toBe(false);
-      },
-    );
+    it('administrador pode sem fornecedor, desde que ligado a uma pessoa', () => {
+      const politica = new FechamentoPolitica();
+      const perfis: Perfil[] = ['administrador'];
+      expect(politica[acao](conta(perfis, { pessoaId: 'p' }))).toBe(true);
+      expect(politica[acao](conta(perfis, {}))).toBe(false);
+    });
+    it.each([['ate'], ['gestor']] as const)('%s não pode', (perfil) => {
+      expect(pode([perfil])).toBe(false);
+    });
     it('sem conta não pode', () => {
       expect(new FechamentoPolitica()[acao](null)).toBe(false);
     });

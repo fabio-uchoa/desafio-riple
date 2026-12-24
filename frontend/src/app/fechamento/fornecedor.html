@@ -1,26 +1,51 @@
 <div class="cabecalho-pagina">
   <div>
-    <h1 id="titulo-periodos">Períodos</h1>
+    <h1 id="titulo-periodos">{{ deTodos() ? 'Visão do fornecedor' : 'Períodos' }}</h1>
     @if (painel(); as p) {
-      <p class="fechamento__sub">OS dos contratos de {{ p.fornecedor }}</p>
+      <p class="fechamento__sub">
+        OS dos contratos de {{ p.fornecedor ?? 'todos os fornecedores' }}
+      </p>
     }
   </div>
   @if (opcoes().length > 0) {
-    <label class="fechamento__periodo">
-      <span>Período</span>
-      <select
-        id="periodo"
-        class="seletor"
-        [disabled]="enviando()"
-        (change)="endereco.escolher($event)"
-      >
-        @for (p of opcoes(); track p.id) {
-          <option [value]="p.id" [selected]="p.id === (endereco.pedido() ?? painel()?.periodo?.id)">
-            {{ p.rotulo }}
-          </option>
-        }
-      </select>
-    </label>
+    <div class="fechamento__filtros" role="group" aria-label="Período e fornecedor">
+      @if (deTodos()) {
+        <label class="fechamento__periodo">
+          <span>Fornecedor</span>
+          <select
+            id="filtro-fornecedor"
+            class="seletor fechamento__projeto"
+            [disabled]="enviando()"
+            (change)="doFornecedor.escolher($event)"
+          >
+            <option value="" [selected]="doFornecedor.pedido() === null">Todos</option>
+            @for (f of fornecedores(); track f.id) {
+              <option [value]="f.id" [selected]="f.id === doFornecedor.pedido()">
+                {{ f.nome }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      <label class="fechamento__periodo">
+        <span>Período</span>
+        <select
+          id="periodo"
+          class="seletor"
+          [disabled]="enviando()"
+          (change)="endereco.escolher($event)"
+        >
+          @for (p of opcoes(); track p.id) {
+            <option
+              [value]="p.id"
+              [selected]="p.id === (endereco.pedido() ?? painel()?.periodo?.id)"
+            >
+              {{ p.rotulo }}
+            </option>
+          }
+        </select>
+      </label>
+    </div>
   }
 </div>
 
@@ -94,6 +119,9 @@
                 <span class="numero-estreito fechamento__numero">{{
                   l.numero
                 }}</span>&ngsp;<small>{{ l.projeto }}</small>
+                @if (l.fornecedor) {
+                  &ngsp;<small>{{ l.fornecedor }}</small>
+                }
               </span>
             </td>
             <td role="cell" data-rotulo="Aguardando decisão" class="numero">

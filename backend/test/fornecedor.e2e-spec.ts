@@ -82,8 +82,9 @@ describe('Períodos do fornecedor (e2e)', () => {
     fecharOs2(app, { gestor: ana, periodo: dezembro, os: os2 });
 
   it('abre no último período que terminou, só com as OS dos contratos do fornecedor', async () => {
-    const { fornecedor, periodo, ordens, total } = await painel();
+    const { fornecedor, fornecedores, periodo, ordens, total } = await painel();
     expect(fornecedor).toBe('Alfa Sistemas Ltda');
+    expect(fornecedores).toEqual([]);
     expect(periodo).toMatchObject({ id: dezembro, nome: 'dezembro de 2026' });
     expect(ordens.map((o: { os: { numero: string } }) => o.os.numero)).toEqual([
       '2/2026',
@@ -110,6 +111,7 @@ describe('Períodos do fornecedor (e2e)', () => {
     expect(ordens[0]).toEqual({
       os: { id: os2, numero: '2/2026', situacao: 'ativa' },
       projeto: 'PRJ-001 Portal de Serviços',
+      fornecedor: 'Alfa Sistemas Ltda',
       pendentes: 2,
       minutos: 4800,
       valor: null,
@@ -200,7 +202,41 @@ describe('Períodos do fornecedor (e2e)', () => {
     await comCookie(app, alfa).get(rota('abc')).expect(400);
   });
 
-  it('só entra o gestor do fornecedor ligado a um fornecedor, e ele não fecha nem reabre', async () => {
+  it('o administrador vê as OS de todos e escolhe um fornecedor', async () => {
+    const numeros = (p: { ordens: { os: { numero: string } }[] }) =>
+      p.ordens.map((o) => o.os.numero);
+    const todos = await painel(chefe);
+    expect(todos.fornecedor).toBeNull();
+    expect(numeros(todos)).toEqual(['2/2026', '3/2026', '5/2026', '6/2026']);
+    expect(
+      todos.ordens.map((o: { fornecedor: string }) => o.fornecedor),
+    ).toEqual([
+      'Alfa Sistemas Ltda',
+      'Gama Tecnologia Ltda',
+      'Alfa Sistemas Ltda',
+      'Gama Tecnologia Ltda',
+    ]);
+    const daGama = todos.fornecedores.find(
+      (f: { nome: string }) => f.nome === 'Gama Tecnologia Ltda',
+    );
+    const pedir = (quem: string, fornecedor: string) =>
+      comCookie(app, quem)
+        .get('/api/fornecedor/periodos')
+        .query({ fornecedor });
+    const { body } = await pedir(chefe, daGama.id).expect(200);
+    expect(body.fornecedor).toBe('Gama Tecnologia Ltda');
+    expect(numeros(body)).toEqual(['3/2026', '6/2026']);
+    await pedir(chefe, INEXISTENTE).expect(404);
+    await detalhe(os2, chefe).expect(200);
+    await detalhe(os3, chefe).expect(200);
+
+    // Pedir outro fornecedor não abre nada para a conta de um.
+    const daAlfa = (await pedir(alfa, daGama.id).expect(200)).body;
+    expect(daAlfa.fornecedor).toBe('Alfa Sistemas Ltda');
+    expect(numeros(daAlfa)).toEqual(['2/2026', '5/2026']);
+  });
+
+  it('conta sem fornecedor não entra, e o gestor do fornecedor não fecha nem reabre', async () => {
     const semFornecedor = (await abrirSessao(ds, ['gestor_fornecedor'])).cookie;
     const outros = [
       ana,

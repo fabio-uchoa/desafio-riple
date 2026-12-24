@@ -51,7 +51,10 @@ export class Sessao {
     (this.conta()?.perfis ?? []).map((p) => ROTULOS_PERFIL[p]).join(', '),
   );
 
-  /** O gestor age na unidade dele e nas abaixo; o administrador, em todas (RN-28). */
+  /**
+   * O gestor age na unidade dele e nas abaixo; o administrador, em todas (RN-28). Ele também age por
+   * qualquer pessoa e por qualquer fornecedor (DN-47).
+   */
   readonly emTodasAsUnidades = computed(
     () => this.conta()?.perfis.includes('administrador') ?? false,
   );

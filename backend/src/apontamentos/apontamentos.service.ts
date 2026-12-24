@@ -20,7 +20,7 @@ import {
   travarPessoa,
 } from './almoco.js';
 import { PERIODO_FECHADO, exigirPeriodoAberto } from './periodo-fechado.js';
-import type { PessoaAgindo } from './pessoa-agindo.js';
+import type { Lancador, PessoaAgindo } from './pessoa-agindo.js';
 import type { EdicaoGestor, EntradaApontamento } from './dto.js';
 import {
   calcularJornada,
@@ -59,6 +59,8 @@ export interface Lancamento {
   motivoRecusa: string | null;
   /** A última edição do gestor (RN-41); `em` é a data em São Paulo, AAAA-MM-DD. */
   alteracao: { por: string; em: string; justificativa: string } | null;
+  /** Quem lançou, se não foi a própria pessoa (DN-47). */
+  lancadoPor: string | null;
   itemOsId: string;
   os: { id: string; numero: string; situacao: SituacaoOs };
   perfil: string;
@@ -104,9 +106,24 @@ interface LancamentoDoGestor {
 const AGORA = `(now() AT TIME ZONE 'America/Sao_Paulo')`;
 const HOJE = `${AGORA}::date`;
 
+/** Quem agiu, só quando não é a dona dos lançamentos. */
+const outraPessoa = ({ dono, quem }: Lancador): string | null =>
+  quem.id === dono.id ? null : quem.id;
+
 @Injectable()
 export class ApontamentosService {
   constructor(private readonly ds: DataSource) {}
+
+  /** Quem está alocado num item ou já lançou horas. */
+  pessoas(): Promise<{ id: string; nome: string }[]> {
+    return this.ds.query(
+      `SELECT p.id, p.nome FROM pessoas p
+        WHERE EXISTS (SELECT 1 FROM alocacoes al WHERE al.pessoa_id = p.id)
+           OR EXISTS (SELECT 1 FROM apontamentos a
+                       WHERE a.pessoa_id = p.id AND a.excluido_em IS NULL)
+        ORDER BY p.nome, p.id`,
+    );
+  }
 
   /** Itens onde a pessoa está alocada, em OS ativa, com o saldo de cada um. */
   itensDisponiveis(p: PessoaAgindo): Promise<ItemDisponivel[]> {
@@ -194,6 +211,7 @@ export class ApontamentosService {
               a.situacao,
               a.motivo_recusa AS "motivoRecusa",
               alt.alteracao,
+              lp.nome AS "lancadoPor",
               a.item_os_id AS "itemOsId",
               json_build_object('id', o.id, 'numero', o.numero, 'situacao', o.situacao) AS os,
               ic.perfil,
@@ -202,6 +220,7 @@ export class ApontamentosService {
          JOIN itens_os io ON io.id = a.item_os_id
          JOIN ordens_servico o ON o.id = io.os_id
          JOIN itens_contrato ic ON ic.id = io.item_contrato_id
+         LEFT JOIN pessoas lp ON lp.id = a.lancado_por
          LEFT JOIN LATERAL (
            SELECT json_build_object(
                     'por', g.nome,
@@ -225,15 +244,18 @@ export class ApontamentosService {
    * alocação, OS ativa, data futura, vigência, período aberto (RN-44), saída depois da entrada ou no dia seguinte (DN-25), saída futura
    * (RN-39), sobreposição (RN-38), limite do dia (DN-11) e saldo (DN-14).
    */
-  lancar(p: PessoaAgindo, e: EntradaApontamento): Promise<{ id: string }> {
+  lancar(
+    { dono, quem }: Lancador,
+    e: EntradaApontamento,
+  ): Promise<{ id: string }> {
     return this.ds.transaction(async (m) => {
-      const { minutos, almoco } = await this.conferir(m, p.id, e, null);
+      const { minutos, almoco } = await this.conferir(m, dono.id, e, null);
       const [{ id }]: { id: string }[] = await m.query(
         `INSERT INTO apontamentos (pessoa_id, item_os_id, data, hora_entrada, hora_saida, minutos,
-                                   almoco_minutos, atividade)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+                                   almoco_minutos, atividade, lancado_por)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         [
-          p.id,
+          dono.id,
           e.itemOsId,
           e.data,
           e.entrada,
@@ -241,6 +263,7 @@ export class ApontamentosService {
           minutos,
           almoco,
           e.atividade,
+          outraPessoa({ dono, quem }),
         ],
       );
       return { id };
@@ -348,11 +371,11 @@ export class ApontamentosService {
   }
 
   /**
-   * A pessoa exclui só o próprio lançamento recusado, em qualquer situação da OS (DN-30). Ele sai
+   * A pessoa, ou o administrador por ela, exclui só o lançamento recusado dela, em qualquer situação da OS (DN-30). Ele sai
    * das telas, mas fica no banco com o motivo da recusa e as alterações (DN-32). Num período
    * fechado, nem ele sai (RN-44).
    */
-  excluir(p: PessoaAgindo, id: string): Promise<void> {
+  excluir({ dono, quem }: Lancador, id: string): Promise<void> {
     return this.ds.transaction(async (m) => {
       const linhas: {
         situacao: SituacaoApontamento;
@@ -363,7 +386,7 @@ export class ApontamentosService {
            FROM apontamentos a JOIN itens_os io ON io.id = a.item_os_id
           WHERE a.id = $1 AND a.pessoa_id = $2 AND a.excluido_em IS NULL
             FOR UPDATE OF a`,
-        [id, p.id],
+        [id, dono.id],
       );
       if (linhas.length === 0) throw this.naoEncontrado();
       const { situacao, data, osId } = linhas[0];
@@ -375,8 +398,8 @@ export class ApontamentosService {
       }
       await exigirPeriodoAberto(m, osId, data);
       await m.query(
-        'UPDATE apontamentos SET excluido_em = now() WHERE id = $1',
-        [id],
+        'UPDATE apontamentos SET excluido_em = now(), excluido_por = $2 WHERE id = $1',
+        [id, outraPessoa({ dono, quem })],
       );
     });
   }

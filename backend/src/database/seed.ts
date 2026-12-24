@@ -5,6 +5,7 @@ import { ApontamentosService } from '../apontamentos/apontamentos.service.js';
 import { AprovacaoService } from '../apontamentos/aprovacao.service.js';
 import {
   lerPessoaAgindo,
+  type Lancador,
   type PessoaAgindo,
 } from '../apontamentos/pessoa-agindo.js';
 import { semearPeriodos } from './periodos.js';
@@ -369,6 +370,9 @@ async function itemDaOs(
   return linhas[0].id;
 }
 
+/** Cada pessoa dos exemplos lança as próprias horas. */
+const propria = (p: PessoaAgindo): Lancador => ({ dono: p, quem: p });
+
 const nuncaAlterado = (id: string) => ({ id, versao: 0 });
 
 // Lançamentos de exemplo nas três situações, pelos mesmos serviços da API.
@@ -397,7 +401,7 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
   ];
   const idsCarla: string[] = [];
   for (const [i, data] of dias.entries()) {
-    const { id } = await lancamentos.lancar(carla, {
+    const { id } = await lancamentos.lancar(propria(carla), {
       itemOsId: analista,
       data,
       entrada: '08:00',
@@ -407,7 +411,7 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
     idsCarla.push(id);
   }
   await aprovacao.aprovar(ana, idsCarla.slice(0, 10).map(nuncaAlterado));
-  const recusado = await lancamentos.lancar(carla, {
+  const recusado = await lancamentos.lancar(propria(carla), {
     itemOsId: analista,
     data: '2026-12-16',
     entrada: '08:00',
@@ -422,7 +426,7 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
   // Bruno: um aprovado e três pendentes, em duas OS.
   const dev3 = await itemDaOs(ds, '3/2026', 'Desenvolvedor');
   const dev6 = await itemDaOs(ds, '6/2026', 'Desenvolvedor');
-  const aprovado = await lancamentos.lancar(bruno, {
+  const aprovado = await lancamentos.lancar(propria(bruno), {
     itemOsId: dev3,
     data: '2026-12-14',
     entrada: '09:00',
@@ -430,21 +434,21 @@ async function semearApontamentos(ds: DataSource): Promise<void> {
     atividade: 'Implementação da consulta de protocolos',
   });
   await aprovacao.aprovar(ana, [nuncaAlterado(aprovado.id)]);
-  await lancamentos.lancar(bruno, {
+  await lancamentos.lancar(propria(bruno), {
     itemOsId: dev3,
     data: '2026-12-15',
     entrada: '09:00',
     saida: '18:00',
     atividade: 'Correção de erro na busca por número',
   });
-  await lancamentos.lancar(bruno, {
+  await lancamentos.lancar(propria(bruno), {
     itemOsId: dev3,
     data: '2026-12-16',
     entrada: '08:00',
     saida: '15:30',
     atividade: 'Testes automatizados do cadastro',
   });
-  await lancamentos.lancar(bruno, {
+  await lancamentos.lancar(propria(bruno), {
     itemOsId: dev6,
     data: '2026-12-17',
     entrada: '08:00',

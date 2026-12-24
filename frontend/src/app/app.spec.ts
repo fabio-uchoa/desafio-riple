@@ -58,16 +58,20 @@ describe('App', () => {
     const links = [...el.querySelectorAll('.casco__nav a.casco__link')];
     expect(links.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Ordens de serviço',
+      'Apontamentos',
       'Aprovação',
       'Faturamento',
       'Períodos',
+      'Visão do fornecedor',
       'Situação dos serviços',
     ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/ordens-servico',
+      '/apontamentos',
       '/aprovacao',
       '/faturamento',
       '/periodos',
+      '/fornecedor',
       '/',
     ]);
   });
@@ -111,16 +115,18 @@ describe('App', () => {
     ]);
   });
 
-  it('só o administrador vê Períodos', async () => {
+  it('o administrador vê todas as telas', async () => {
     await configurar([comSessao(ADMIN)]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(textos(el)).toEqual([
       'Ordens de serviço',
+      'Apontamentos',
       'Aprovação',
       'Faturamento',
       'Períodos',
+      'Visão do fornecedor',
       'Situação dos serviços',
     ]);
     expect(el.querySelector('.casco__nav a[href="/periodos"]')).not.toBeNull();

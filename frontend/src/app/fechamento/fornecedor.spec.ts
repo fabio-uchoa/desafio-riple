@@ -6,7 +6,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
-import { comSessao, FORNECEDOR } from '../acesso/sessao-de-teste';
+import { ADMIN, comSessao, FORNECEDOR } from '../acesso/sessao-de-teste';
 import { SituacaoDosDocumentos } from '../documentos/documentos.api';
 import { HORAS_REJEITADAS, NA_ETAPA } from '../documentos/documentos-de-teste';
 import { Periodo } from './fechamento.api';
@@ -36,6 +36,7 @@ const DEZEMBRO: Periodo = {
 const FECHADA: OsDoFornecedor = {
   os: { id: 'os2', numero: '2/2026', situacao: 'ativa' },
   projeto: 'PRJ-001 Portal de Serviços',
+  fornecedor: 'Alfa Sistemas Ltda',
   pendentes: 0,
   minutos: 5760,
   valor: '9600.00',
@@ -46,6 +47,7 @@ const FECHADA: OsDoFornecedor = {
 const ABERTA: OsDoFornecedor = {
   os: { id: 'os5', numero: '5/2026', situacao: 'ativa' },
   projeto: 'PRJ-001 Portal de Serviços',
+  fornecedor: 'Alfa Sistemas Ltda',
   pendentes: 1,
   minutos: 480,
   valor: null,
@@ -55,6 +57,7 @@ const ABERTA: OsDoFornecedor = {
 };
 const PAINEL: PainelDoFornecedor = {
   fornecedor: 'Alfa Sistemas Ltda',
+  fornecedores: [],
   periodos: [JANEIRO, DEZEMBRO],
   periodo: DEZEMBRO,
   ordens: [FECHADA, ABERTA],
@@ -81,13 +84,13 @@ describe('PeriodosDoFornecedor', () => {
     fixture.detectChanges();
   }
 
-  async function criar(): Promise<void> {
+  async function criar(conta = FORNECEDOR): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        comSessao(FORNECEDOR),
+        comSessao(conta),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -96,8 +99,8 @@ describe('PeriodosDoFornecedor', () => {
     await atualizar();
   }
 
-  async function montar(dados = PAINEL): Promise<void> {
-    await criar();
+  async function montar(dados = PAINEL, conta = FORNECEDOR): Promise<void> {
+    await criar(conta);
     pedido().flush(dados);
     await atualizar();
   }
@@ -473,5 +476,54 @@ describe('PeriodosDoFornecedor', () => {
       await responder(5820, '9700.00');
       expect(texto(el.querySelector('.detalhe__conta'))).toBe('97:00 h × R$ 100,00 = R$ 9.700,00');
     });
+  });
+
+  describe('administrador (DN-47)', () => {
+    const TODOS: PainelDoFornecedor = {
+      ...PAINEL,
+      fornecedor: null,
+      fornecedores: [
+        { id: id(7), nome: 'Alfa Sistemas Ltda' },
+        { id: id(8), nome: 'Gama Tecnologia Ltda' },
+      ],
+      ordens: [
+        { ...FECHADA, documentos: NA_ETAPA.horas_a_validar },
+        { ...ABERTA, fornecedor: 'Gama Tecnologia Ltda' },
+      ],
+    };
+
+    it('vê as OS de todos, com o fornecedor em cada linha, e filtra por um', async () => {
+      await montar(TODOS, ADMIN);
+      expect(texto(el.querySelector('.cabecalho-pagina > div'))).toBe(
+        'Visão do fornecedor OS dos contratos de todos os fornecedores',
+      );
+      expect(linhas().map((l) => texto(l.querySelector('td')))).toEqual([
+        '2/2026 PRJ-001 Portal de Serviços Alfa Sistemas Ltda',
+        '5/2026 PRJ-001 Portal de Serviços Gama Tecnologia Ltda',
+      ]);
+
+      const filtro = el.querySelector<HTMLSelectElement>('#filtro-fornecedor')!;
+      filtro.value = id(8);
+      filtro.dispatchEvent(new Event('change'));
+      await atualizar();
+      const filtrado = pedido();
+      expect(filtrado.request.params.get('fornecedor')).toBe(id(8));
+      filtrado.flush({ ...TODOS, fornecedor: 'Gama Tecnologia Ltda', ordens: [] });
+      await atualizar();
+      expect(texto(el.querySelector('.cabecalho-pagina'))).toContain('Gama Tecnologia Ltda');
+      expect(texto(el.querySelector('.vazio'))).toBe('Nenhuma OS em dezembro de 2026.');
+    });
+
+    it('responde pelo fornecedor', async () => {
+      await montar(TODOS, ADMIN);
+      await clicar('Documentos');
+      expect(el.querySelector('app-validar-documento')).toBeTruthy();
+    });
+  });
+
+  it('a conta do fornecedor não tem o filtro nem o nome dela em cada linha', async () => {
+    await montar();
+    expect(el.querySelector('#filtro-fornecedor')).toBeNull();
+    expect(texto(linhas()[0])).not.toContain('Alfa Sistemas Ltda');
   });
 });

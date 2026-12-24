@@ -16,6 +16,16 @@ export const painelSchema = filtrosPainelSchema.extend({
 
 export type EntradaPainel = z.infer<typeof painelSchema>;
 
+/** `fornecedor` só vale para o administrador; a conta do fornecedor vê sempre o dela. */
+export const painelDoFornecedorSchema = z.object({
+  periodo: z.uuid().optional(),
+  fornecedor: z.uuid().optional(),
+});
+
+export type EntradaPainelDoFornecedor = z.infer<
+  typeof painelDoFornecedorSchema
+>;
+
 /** Os totais que a tela mostrou: fechar só vale se ainda forem esses (DN-37). */
 export const fecharSchema = z.object({
   minutos: z.int().min(0),

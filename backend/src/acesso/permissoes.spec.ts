@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { permissoesDe } from './permissoes.js';
 
+const TODAS = [
+  'apontamento:aprovar',
+  'apontamento:lancar',
+  'documento:responder',
+  'os:consultar_todas',
+  'os:gerenciar',
+  'periodo:administrar',
+  'periodo:consultar_fornecedor',
+  'periodo:fechar',
+];
+
 describe('permissoesDe', () => {
-  it('administrador faz o que o gestor faz e administra os períodos, sem lançar horas', () => {
-    expect(permissoesDe(['administrador'])).toEqual([
-      'apontamento:aprovar',
-      'os:consultar_todas',
-      'os:gerenciar',
-      'periodo:administrar',
-      'periodo:fechar',
-    ]);
+  it('administrador tem todas as permissões', () => {
+    expect(permissoesDe(['administrador'])).toEqual(TODAS);
   });
   it('gestor consulta todas as OS, gerencia, aprova horas e fecha as OS do período, sem reabrir', () => {
     expect(permissoesDe(['gestor'])).toEqual([
@@ -32,13 +37,15 @@ describe('permissoesDe', () => {
     expect(permissoesDe([])).toEqual([]);
   });
   it('com vários perfis, as permissões se somam sem repetir', () => {
-    expect(permissoesDe(['ate', 'gestor', 'administrador'])).toEqual([
+    expect(permissoesDe(['ate', 'gestor'])).toEqual([
       'apontamento:aprovar',
       'apontamento:lancar',
       'os:consultar_todas',
       'os:gerenciar',
-      'periodo:administrar',
       'periodo:fechar',
     ]);
+    expect(
+      permissoesDe(['ate', 'gestor', 'gestor_fornecedor', 'administrador']),
+    ).toEqual(TODAS);
   });
 });

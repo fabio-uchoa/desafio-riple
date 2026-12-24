@@ -17,15 +17,19 @@ export type Permissao =
   | 'periodo:consultar_fornecedor'
   | 'documento:responder';
 
-// O administrador faz tudo o que o gestor faz, em todas as unidades, e só ele cuida dos períodos e
-// reabre o que foi fechado. Lançar horas e responder pelo fornecedor continuam só de quem é de lá.
+// O administrador abre todas as telas (DN-47): faz o que o gestor faz, em todas as unidades, lança as
+// horas de qualquer pessoa e responde por qualquer fornecedor. Só ele cuida dos períodos e reabre o
+// que foi fechado.
 const POR_PERFIL: Record<Perfil, readonly Permissao[]> = {
   administrador: [
     'os:consultar_todas',
     'os:gerenciar',
+    'apontamento:lancar',
     'apontamento:aprovar',
     'periodo:fechar',
     'periodo:administrar',
+    'periodo:consultar_fornecedor',
+    'documento:responder',
   ],
   gestor: [
     'os:consultar_todas',
