@@ -1,5 +1,7 @@
 # Autenticação e perfis: plano
 
+> **Histórico:** plano já executado. O que o administrador faz mudou em 23/12 (DN-39, DN-46 e DN-47). O comportamento atual está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md).
+
 ## Contexto
 
 Hoje a API aceita qualquer chamada e toda tela age como administrador. Esta entrega cria o login (API e tela), sem cadastro de conta, e faz o perfil valer na Ordem de Serviço. Você escolheu os quatro perfis principais do Riple e permissões por perfil, sem recorte por unidade.

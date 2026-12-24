@@ -560,7 +560,7 @@ Campos brancos com borda média e rótulo sempre visível em cima.
 - **Seletor solto** (`.seletor`): o filtro de projeto na barra da folha, com 2.25rem. O "Alocar pessoa" na linha usa `.seletor--compacto`, com 2.125rem e 0.84375rem.
 
 ### Navigation
-- **Casco** (`.casco`): coluna grafite com a marca no topo, os links que as permissões da conta liberam ("Ordens de serviço", "Apontamentos" para o ATE, "Aprovação" para o gestor, "Situação dos serviços") e, no pé, o rótulo "Hoje" com a data em número estreito. Abaixo da data, separada por um Fio do Casco, vem a conta. Na entrada, sem sessão, ficam só a marca e a data.
+- **Casco** (`.casco`): coluna grafite com a marca no topo, os links que as permissões da conta liberam ("Ordens de serviço", "Apontamentos", "Aprovação", "Faturamento", "Períodos", "Visão do fornecedor", "Situação dos serviços"; o administrador vê todos) e, no pé, o rótulo "Hoje" com a data em número estreito. Abaixo da data, separada por um Fio do Casco, vem a conta. Na entrada, sem sessão, ficam só a marca e a data.
 - **Conta** (`.casco__conta`): nome em 0.875rem/600 branco, perfil em 0.8125rem na Névoa do Casco e o botão "Sair" (`.casco__sair`), sem fundo, com contorno de 1px na névoa e 2.125rem de altura (2.75rem no celular).
 - **Link do casco** (`.casco__link`): 2.625rem de altura, 0.9375rem, peso 500 e Névoa do Casco; no hover, fundo #252b34 e texto branco. O ativo (`aria-current="page"`) é a aba de papel com texto grafite em peso 600.
 - **Contagem do casco** (`.casco__contagem`): o total de OS à direita do link, em número estreito de peso 700; cobalto na aba ativa, névoa fora dela.

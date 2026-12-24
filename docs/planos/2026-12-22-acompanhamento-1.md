@@ -1,5 +1,7 @@
 # Plano das 7 tarefas, divididas em 4 conversas
 
+> **Histórico:** plano já executado. O acompanhamento de 23/12 mudou a reabertura e o que o administrador faz. O comportamento atual está em [Regras de negócio](../REGRAS_DE_NEGOCIO.md).
+
 ## Contexto
 
 A reunião de 22/12 pediu correções no que já está pronto e apontou o fechamento como próxima etapa. A entrega é em 24/12. As tarefas serão tocadas em conversas separadas. A divisão abaixo junta o que mexe nos mesmos arquivos e separa o que pode andar ao mesmo tempo.

@@ -1,8 +1,16 @@
 # Desafio Riple
 
-Reconstrução do Riple do zero, em uma semana (21 a 24/12/2026). O Riple é a plataforma de apontamento de horas de terceirizados, ordens de serviço, cotas de esforço, esteira de aprovação e faturamento de fornecedores.
+Reconstrução do Riple do zero, de 21 a 24/12/2026. O Riple é a plataforma de apontamento de horas de terceirizados, ordens de serviço, cotas de esforço, esteira de aprovação e faturamento de fornecedores.
 
 O código do Riple original serve apenas como referência para entender as regras de negócio. Nenhum código dele é copiado para cá.
+
+## Por onde começar
+
+- **Ver funcionando:** https://desafio-riple-production.up.railway.app, com os e-mails dos [logins de teste](#logins-de-teste). A senha do site é outra e não fica no repositório: peça ao Fabio.
+- **Rodar na sua máquina:** [Como subir](#como-subir) e, depois, o [roteiro de demonstração](#roteiro-de-demonstração-com-os-dados-de-exemplo).
+- **O que entrou e o que ficou de fora:** [Prioridades](docs/PRIORIDADES.md). O fluxo vai da OS aos documentos do faturamento. Ficaram de fora as telas de cadastro e as cotas de esforço.
+- **As regras e de onde vieram:** [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md), com as [dúvidas em aberto](docs/REGRAS_DE_NEGOCIO.md#dúvidas-em-aberto) no fim.
+- **Como o agente foi usado:** [Uso do agente](docs/USO_DO_AGENTE.md).
 
 ## Stack
 
@@ -110,7 +118,7 @@ Para não haver espera, desligue o Serverless nos dois serviços (Settings > Dep
 
 ### Dados de exemplo
 
-Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) por enquanto só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
+Os cadastros (fornecedor, contrato, ESP, projeto, unidade e pessoa) só existem pelos dados de exemplo do `npm run seed`, que também cria seis OS (1/2026 a 6/2026) pelas mesmas regras da API, uma em cada situação.
 
 O seed também cria quatro pessoas: Ana Souza e Diego Alves são gestores, Bruno Lima e Carla Dias são alocados. Ana, Bruno e Carla têm login (veja [Logins de teste](#logins-de-teste)); a conta do Diego é a inativa, então ele não entra. Há lançamentos de exemplo, todos com entrada e saída, nas três situações (pendente, aprovado e recusado): Carla, na OS `2/2026`, e Bruno, nas OS `3/2026` e `6/2026`. A OS `2/2026` fica com 96,00 h consumidas de 127,25 h, 75%, em atenção.
 
@@ -171,9 +179,14 @@ Rode `npm run seed` de novo antes, para partir dos dados de exemplo.
 9. Para o período inteiro, aprove e feche também a `3/2026` e a `6/2026`. Como administrador, abra "Períodos" e clique em "Fechar" em dezembro de 2026. Em "Faturamento", as OS perdem o botão "Reabrir", e a tela diz que é preciso reabrir o período primeiro.
 10. Ainda em "Períodos", clique em "Reabrir", escreva a justificativa e veja o registro em "Histórico". Em "Novo período", as datas do mês seguinte já vêm sugeridas e podem ser trocadas.
 
+#### Administrador em todas as telas
+
+1. Entre como administrador e abra "Apontamentos". Em "Pessoa", escolha Carla Dias e lance uma hora com data a partir de 21/12/2026 na `2/2026`: a linha mostra "Lançado por" com o nome do administrador. A Carla vê o mesmo.
+2. Abra "Visão do fornecedor": aparecem as OS de todos os fornecedores. Em "Fornecedor", escolha um para ver só as dele. Nos documentos de uma OS fechada, o administrador responde o relatório de horas e envia o RST como o fornecedor faria.
+
 #### Documentos do período
 
-Continua do roteiro acima, com a OS `2/2026` fechada. O caminho é o do Riple em OS por horas: relatório de horas, relatório de serviços técnicos (RST) e termo de aceite, um depois do outro. Como RST serve qualquer PDF fictício, até o relatório de horas baixado no passo 1.
+Continua do roteiro de faturamento, com a OS `2/2026` fechada. O caminho é o do Riple em OS por horas: relatório de horas, relatório de serviços técnicos (RST) e termo de aceite, um depois do outro. Como RST serve qualquer PDF fictício, até o relatório de horas baixado no passo 1.
 
 1. Entre como Ana Souza, abra "Faturamento" e clique em "Documentos" na `2/2026`. Baixe o relatório de horas: as horas de cada perfil e de cada pessoa somam o que foi fechado. Clique em "Disponibilizar ao fornecedor".
 2. Entre como o Gestor do Fornecedor. Em "Períodos", a linha da `2/2026` pede para validar o relatório de horas. Clique em "Documentos" e em "Rejeitar", escreva um motivo e confirme: o relatório some da tela dele.
